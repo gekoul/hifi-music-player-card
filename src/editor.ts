@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing } from 'lit';
 import { buildOutputs } from './discovery';
+import { isEcho } from './alexa';
 import type { CardConfig, HomeAssistant, OutputConfig } from './types';
 
 type Tab = 'players' | 'library' | 'look' | 'layout' | 'controls';
@@ -10,6 +11,7 @@ const LABELS: Record<string, string> = {
   browser_player: 'Add "This browser" as an output', default_output: 'Output selected on first load', output_helper: 'Sync output with an input_select helper (optional)',
   remember_output: 'Remember the chosen output in this browser', unavailable: 'Unavailable players',
   enabled: 'Show the media browser', sources: 'Sources (empty = all found)', start: 'Start folder (media-source path)', open: 'Drawer on load', height: 'Drawer height (px)',
+  alexa_fallback: 'Echo speakers without Music Assistant\'s Alexa skill: play radio through Alexa Media Player',
   view: 'View', audio_only: 'Hide video and image files', cache_hours: 'Cache the folder tree for (hours)',
   theme: 'Theme', themes: 'Themes offered in the theme menu (none ticked = all)', theme_switch: 'Show the theme menu', remember_theme: 'Remember the theme per browser', mode: 'Streamer colour mode', accent: 'Accent colour (hex)',
   brand: 'Brand text (Console, top left)', model: 'Model text (Console, top right)', background: 'Background', fonts: 'Fonts', placeholder_art: 'Placeholder artwork URL',
@@ -21,10 +23,13 @@ const LABELS: Record<string, string> = {
 const sel = (options: [string, string][]) => ({ select: { mode: 'dropdown', options: options.map(([value, label]) => ({ value, label })) } });
 
 export class HifiMusicPlayerCardEditor extends LitElement {
-  static override properties = { hass: { attribute: false }, _config: { state: true }, _tab: { state: true } };
+  static override properties = { hass: { attribute: false }, _config: { state: true }, _tab: { state: true }, _all: { state: true } };
   hass?: HomeAssistant;
   private _config!: CardConfig;
   private _tab: Tab = 'players';
+  /** basic page or every setting (remembered per browser) */
+  private _all = (() => { try { return localStorage.getItem('hifi_mpc_editor') === 'all'; } catch { return false; } })();
+  private _setAll(v: boolean) { this._all = v; try { localStorage.setItem('hifi_mpc_editor', v ? 'all' : 'basic'); } catch { /* not kept */ } }
 
   setConfig(c: CardConfig) { this._config = { ...c }; }
 
@@ -63,10 +68,22 @@ export class HifiMusicPlayerCardEditor extends LitElement {
   }
 
   // ── tabs ──
-  private _players() {
+  private _found() {
+    const c = this._config, d = c.discovery || {};
+    if (!this.hass || Array.isArray(c.outputs) || c.entity) return [];
+    return buildOutputs(this.hass, { ...c, discovery: { ...d, overrides: Object.fromEntries(Object.entries(d.overrides || {}).map(([k, v]) => [k, { ...v, hidden: false }])) }, browser_player: false });
+  }
+  /** the Echo switch, shown when an Echo is among the players */
+  private _echoSwitch(force = false) {
+    const c = this._config, ents = Array.isArray(c.outputs) ? c.outputs.map((o) => o.entity) : c.entity ? [c.entity] : this._found().map((o) => o.entity);
+    if (!force && !ents.some((e) => isEcho(this.hass, e))) return nothing;
+    return this._form({ alexa_fallback: c.alexa_fallback !== false }, [{ name: 'alexa_fallback', selector: { boolean: {} } }],
+      (v) => this._set(['alexa_fallback'], v.alexa_fallback ? undefined : false));
+  }
+  private _players(basic = false) {
     const c = this._config, manual = Array.isArray(c.outputs) || !!c.entity;
     const d = c.discovery || {};
-    const found = this.hass && !manual ? buildOutputs(this.hass, { ...c, discovery: { ...d, overrides: Object.fromEntries(Object.entries(d.overrides || {}).map(([k, v]) => [k, { ...v, hidden: false }])) }, browser_player: false }) : [];
+    const found = this._found();
     const ov = d.overrides || {};
     return html`
       <div class="row"><span class="lab">Outputs</span>
@@ -75,7 +92,7 @@ export class HifiMusicPlayerCardEditor extends LitElement {
           <button type="button" class=${manual ? 'on' : ''} @click=${() => { const n: any = { ...c, outputs: (found.length ? found : []).map((o) => ({ entity: o.entity, name: o.name })) }; delete n.entity; this._emit(n); }}>Choose by hand</button>
         </div></div>
       ${manual ? this._manual() : html`
-        ${this._form(d, [
+        ${basic ? nothing : this._form(d, [
           { name: 'source', selector: sel([['auto', 'Automatic: Music Assistant players if installed, otherwise speakers'], ['music_assistant', 'Music Assistant players only'], ['speakers', 'Anything that looks like a speaker'], ['all', 'Every media player']]) },
           { name: 'also', selector: { entity: { multiple: true, filter: { domain: 'media_player' } } } },
           { name: 'exclude', selector: { entity: { multiple: true, filter: { domain: 'media_player' } } } },
@@ -94,13 +111,13 @@ export class HifiMusicPlayerCardEditor extends LitElement {
           <button type="button" title="Move down" ?disabled=${i === found.length - 1} @click=${() => this._move(found.map((x) => x.id), i, 1)}>▼</button>
           <button type="button" title=${ov[o.id]?.hidden ? 'Show' : 'Hide'} @click=${() => this._set(['discovery', 'overrides', o.id, 'hidden'], ov[o.id]?.hidden ? undefined : true)}>${ov[o.id]?.hidden ? 'Show' : 'Hide'}</button>
         </div>`)}`}
-      ${this._form(c, [
+      ${basic ? html`${manual ? nothing : this._form(c, [{ name: 'browser_player', selector: { boolean: {} } }], (v) => this._merge(null, v))}${this._echoSwitch()}` : html`${this._echoSwitch(true)}${this._form(c, [
         ...(manual ? [] : [{ name: 'browser_player', selector: { boolean: {} } }]),
         { name: 'default_output', selector: { text: {} } },
         { name: 'remember_output', selector: { boolean: {} } },
         { name: 'unavailable', selector: sel([['dim', 'Dim'], ['hide', 'Hide']]) },
         { name: 'output_helper', selector: { entity: { filter: { domain: 'input_select' } } } },
-      ], (v) => this._merge(null, v))}`;
+      ], (v) => this._merge(null, v))}`}`;
   }
   private _move(ids: string[], i: number, d: number) {
     const order = [...ids];
@@ -147,22 +164,60 @@ export class HifiMusicPlayerCardEditor extends LitElement {
       for (const [k, x] of Object.entries(rest)) if (x !== undefined && x !== '' && !(Array.isArray(x) && !x.length)) clean[k] = x;
       this._set(['library'], Object.keys(clean).length ? clean : undefined);
     })}
+    ${on ? this._folders() : nothing}
     <p class="hint">Network shares (Samba/NFS) are added once in Home Assistant: Settings → System → Storage → Add network storage, usage "Media". They then appear under Folders.</p>`;
   }
+  /** Pinned folders at the top of the drawer */
+  private _folders() {
+    const l = this._config.library, cur = typeof l === 'object' ? l : {};
+    const list = cur.folders || [];
+    const put = (f: { path: string; name?: string }[]) => this._set(['library'], { ...cur, folders: f.length ? f : undefined });
+    const edit = (i: number, k: 'path' | 'name', v: string) => { const f = list.map((x) => ({ ...x })); (f[i] as any)[k] = v.trim() || undefined; put(f.filter((x) => x.path !== undefined)); };
+    return html`<div class="sub">Pinned folders</div>
+      ${list.map((f, i) => html`<div class="mo fo">
+        <input type="text" .value=${f.path || ''} placeholder="media-source://media_source/local/Music" aria-label="Folder path" @change=${(e: Event) => edit(i, 'path', (e.target as HTMLInputElement).value)}>
+        <input type="text" class="nm" .value=${f.name || ''} placeholder="Name" aria-label="Folder name" @change=${(e: Event) => edit(i, 'name', (e.target as HTMLInputElement).value)}>
+        <button type="button" title="Move up" ?disabled=${i === 0} @click=${() => { const f2 = [...list]; [f2[i - 1], f2[i]] = [f2[i], f2[i - 1]]; put(f2); }}>▲</button>
+        <button type="button" title="Remove" aria-label="Remove ${f.name || f.path}" @click=${() => put(list.filter((_, k) => k !== i))}>✕</button>
+      </div>`)}
+      <div class="adds"><button type="button" class="add" @click=${() => put([...list, { path: '' }])}>+ Add folder</button></div>
+      <p class="hint">A path from Home Assistant's media browser, e.g. <code>media-source://media_source/local/Music</code>.</p>`;
+  }
+  /** Accent colour: colour picker plus the value as text */
+  private _accent() {
+    const a = this._config.accent, hex = typeof a === 'string' && /^#[0-9a-f]{6}$/i.test(a) ? a : '';
+    const set = (v: string) => this._set(['accent'], v.trim() || undefined);
+    return html`<div class="row acc"><span class="lab">Accent colour</span>
+      <span class="accv">
+        <input type="color" .value=${hex || '#2ee6c8'} aria-label="Accent colour" @input=${(e: Event) => set((e.target as HTMLInputElement).value)}>
+        <input type="text" .value=${a === undefined ? '' : String(a)} placeholder="Theme default" aria-label="Accent colour value" @change=${(e: Event) => set((e.target as HTMLInputElement).value)}>
+        ${a === undefined ? nothing : html`<button type="button" class="add" @click=${() => set('')}>Default</button>`}
+      </span></div>`;
+  }
+  private _basic() {
+    const l = this._config.library, on = l !== false;
+    return html`
+      ${this._form(this._config, [{ name: 'theme', selector: sel([['streamer', 'Streamer'], ['console', 'VU Console'], ['helm', 'Helm']]) }], (v) => this._merge(null, v))}
+      ${this._accent()}
+      <div class="sub">Players</div>
+      ${this._players(true)}
+      <div class="sub">Media browser</div>
+      ${this._form({ enabled: on }, [{ name: 'enabled', selector: { boolean: {} } }], (v) => this._set(['library'], v.enabled ? (typeof l === 'object' ? l : undefined) : false))}
+      ${on ? this._folders() : nothing}`;
+  }
   private _look() {
-    return this._form(this._config, [
+    return html`${this._form(this._config, [
       { name: 'theme', selector: sel([['streamer', 'Streamer'], ['console', 'VU Console'], ['helm', 'Helm']]) },
       { name: 'themes', selector: { select: { multiple: true, mode: 'list', options: [{ value: 'streamer', label: 'Streamer' }, { value: 'console', label: 'VU Console' }, { value: 'helm', label: 'Helm' }] } } },
       { name: 'theme_switch', selector: { boolean: {} } },
       { name: 'remember_theme', selector: { boolean: {} } },
       { name: 'mode', selector: sel([['dark', 'Dark'], ['light', 'Light'], ['auto', 'Follow Home Assistant']]) },
-      { name: 'accent', selector: { text: {} } },
       { name: 'brand', selector: { text: {} } },
       { name: 'model', selector: { text: {} } },
       { name: 'background', selector: sel([['theme', 'Theme panel'], ['card', 'Card background'], ['transparent', 'Transparent']]) },
       { name: 'fonts', selector: sel([['web', 'Web fonts (Google Fonts)'], ['system', 'System fonts (offline)']]) },
       { name: 'placeholder_art', selector: { text: {} } },
-    ], (v) => this._merge(null, v));
+    ], (v) => this._merge(null, v))}${this._accent()}`;
   }
   private _layoutTab() {
     const s = this._config.show || {};
@@ -196,7 +251,11 @@ export class HifiMusicPlayerCardEditor extends LitElement {
   protected override render() {
     if (!this._config) return nothing;
     const tabs: [Tab, string][] = [['players', 'Players'], ['library', 'Library'], ['look', 'Look'], ['layout', 'Layout'], ['controls', 'Controls']];
-    return html`<div class="tabs" role="tablist">${tabs.map(([k, l]) => html`<button type="button" role="tab" aria-selected=${this._tab === k} class=${this._tab === k ? 'on' : ''} @click=${() => { this._tab = k; }}>${l}</button>`)}</div>
+    const mode = html`<div class="row top"><span class="hint">${this._all ? 'Every setting' : 'The main settings. Everything else keeps its default.'}</span>
+      <div class="seg"><button type="button" class=${this._all ? '' : 'on'} aria-pressed=${!this._all} @click=${() => this._setAll(false)}>Basic</button>
+        <button type="button" class=${this._all ? 'on' : ''} aria-pressed=${this._all} @click=${() => this._setAll(true)}>All settings</button></div></div>`;
+    if (!this._all) return html`${mode}<div class="body">${this._basic()}</div>`;
+    return html`${mode}<div class="tabs" role="tablist">${tabs.map(([k, l]) => html`<button type="button" role="tab" aria-selected=${this._tab === k} class=${this._tab === k ? 'on' : ''} @click=${() => { this._tab = k; }}>${l}</button>`)}</div>
       <div class="body">${this._tab === 'players' ? this._players() : this._tab === 'library' ? this._library() : this._tab === 'look' ? this._look() : this._tab === 'layout' ? this._layoutTab() : this._controls()}</div>`;
   }
 
@@ -220,7 +279,13 @@ input[type=text]{flex:1;min-width:0;padding:8px;border-radius:6px;border:1px sol
 .pl button,.mo button,.add{border:1px solid var(--divider-color);background:none;border-radius:6px;padding:6px 8px;cursor:pointer;color:var(--primary-text-color)}
 .pl button:disabled,.mo button:disabled{opacity:.3;cursor:default}
 .adds{display:flex;gap:8px;margin:8px 0 16px}
-.hint{font-size:12px;color:var(--secondary-text-color)}
+.hint{font-size:12px;color:var(--secondary-text-color);margin:0}
+.row.top{margin-bottom:16px}
+.fo .nm{flex:0 0 30%}
+.acc .accv{display:flex;align-items:center;gap:8px;flex:1;justify-content:flex-end}
+.acc .accv input[type=text]{flex:0 1 160px}
+input[type=color]{width:40px;height:34px;padding:2px;border:1px solid var(--divider-color);border-radius:6px;background:none;cursor:pointer}
+code{font-size:11px}
 ha-form{display:block;margin-bottom:12px}
 `;
 }

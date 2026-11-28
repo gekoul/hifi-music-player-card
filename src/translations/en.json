@@ -70,5 +70,13 @@
   "tuning": "Tuning in {title}…",
   "radio_not_found": "no stream for this station that a browser can play",
   "live_radio": "Live radio",
-  "stream_failed": "the stream did not start in this browser (station offline, or it only streams over plain http, which browsers block on a secure page)"
+  "stream_failed": "the stream did not start in this browser (station offline, or it only streams over plain http, which browsers block on a secure page)",
+  "radio_tag": "RADIO",
+  "echo_needs_skill": "this Echo needs Music Assistant's Alexa skill",
+  "echo_radio_only": "without Music Assistant's Alexa skill this Echo can only play radio stations",
+  "echo_no_amp": "this Echo can't play from Home Assistant: install Music Assistant's Alexa skill (or Alexa Media Player for radio)",
+  "echo_note_radio": "{output} can only play radio stations: Music Assistant needs its Alexa skill to play everything on an Echo. Radio plays through Alexa.",
+  "echo_note_none": "{output} can't play from Home Assistant: Music Assistant needs its Alexa skill to play on an Echo.",
+  "how_to": "How to set it up",
+  "dont_show": "Don't show again"
 }

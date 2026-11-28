@@ -23,6 +23,8 @@ export interface HassDevice {
   area_id?: string | null;
   name?: string | null;
   name_by_user?: string | null;
+  manufacturer?: string | null;
+  model?: string | null;
 }
 
 export interface HassArea {
@@ -119,6 +121,8 @@ export interface CardConfig {
   language?: string;
 
   library?: boolean | LibraryConfig;
+  /** Echo speakers without Music Assistant's Alexa skill: play radio through Alexa Media Player (default true) */
+  alexa_fallback?: boolean;
 }
 
 export interface Output {

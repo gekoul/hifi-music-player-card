@@ -1,0 +1,47 @@
+import { test, expect } from '@playwright/test';
+import { load } from './helpers';
+
+async function editor(page: any, cfg: Record<string, unknown>) {
+  await load(page, {}, 1200, '&echo=1');
+  await page.evaluate((c: any) => {
+    const w = window as any;
+    try { localStorage.removeItem('hifi_mpc_editor'); } catch { /* */ }
+    const ed = document.createElement('hifi-music-player-card-editor') as any;
+    ed.setConfig(c); ed.hass = w.hass; w.ed = ed; w.edCfg = null;
+    ed.addEventListener('config-changed', (e: any) => { w.edCfg = e.detail.config; });
+    document.body.appendChild(ed);
+  }, { type: 'custom:hifi-music-player-card', ...cfg });
+  await page.waitForFunction(() => (window as any).ed.shadowRoot?.querySelector('.body'));
+}
+const q = (page: any, js: string) => page.evaluate(`(() => { const R = window.ed.shadowRoot; return (${js}); })()`);
+
+test('the editor opens on the basic settings', async ({ page }) => {
+  await editor(page, {});
+  const txt = await q(page, `R.textContent`);
+  expect(txt).toContain('Accent colour');
+  expect(txt).toContain('Pinned folders');
+  expect(txt).toContain('Players found');
+  expect(await q(page, `!!R.querySelector('.tabs')`)).toBe(false);
+  // an Echo is among the players: its switch is offered
+  expect(await q(page, `[...R.querySelectorAll('ha-form')].some((f) => f.schema?.some((s) => s.name === 'alexa_fallback'))`)).toBe(true);
+  await q(page, `[...R.querySelectorAll('.seg button')].find((b) => b.textContent.includes('All settings')).click()`);
+  await page.waitForTimeout(100);
+  expect(await q(page, `R.querySelectorAll('.tabs button').length`)).toBe(5);
+});
+
+test('pinned folders and the accent colour are edited without YAML', async ({ page }) => {
+  await editor(page, { library: { height: 500 } });
+  await q(page, `[...R.querySelectorAll('.add')].find((b) => b.textContent.includes('Add folder')).click()`);
+  await page.waitForTimeout(50);
+  await q(page, `(() => { const i = R.querySelector('.fo input'); i.value = 'media-source://media_source/local/Music'; i.dispatchEvent(new Event('change')); })()`);
+  await page.waitForTimeout(50);
+  await q(page, `(() => { const i = R.querySelector('.fo input.nm'); i.value = 'Music'; i.dispatchEvent(new Event('change')); })()`);
+  await page.waitForTimeout(50);
+  expect(await page.evaluate(() => (window as any).edCfg.library)).toEqual({ height: 500, folders: [{ path: 'media-source://media_source/local/Music', name: 'Music' }] });
+  await q(page, `(() => { const i = R.querySelector('input[type=color]'); i.value = '#ff9c3a'; i.dispatchEvent(new Event('input')); })()`);
+  await page.waitForTimeout(50);
+  expect(await page.evaluate(() => (window as any).edCfg.accent)).toBe('#ff9c3a');
+  await q(page, `[...R.querySelectorAll('.acc .add')].find((b) => b.textContent === 'Default').click()`);
+  await page.waitForTimeout(50);
+  expect(await page.evaluate(() => 'accent' in (window as any).edCfg)).toBe(false);
+});

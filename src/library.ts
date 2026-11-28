@@ -4,6 +4,7 @@ import type { Localize } from './localize';
 import type { HomeAssistant, LibraryConfig, Output } from './types';
 import { LS, fixText, fmt } from './ui';
 import { WebPlayer, type Track } from './web-player';
+import { SKILL_HELP, ampTwin, dismissNotice, isEcho, knownRadioOnly, markRadioOnly, noticeDismissed, radioOnly, refused } from './alexa';
 import { radioCandidates, radioStreams, type HaRadio } from './radio';
 import { formatBadges, fromJellyHA, fromPath, type AudioFormat } from './quality';
 
@@ -86,7 +87,7 @@ const START_NAMES = /^(multimedia|music|μουσική|musik|musique|música)$/i
 export class HifiLibrary extends LitElement {
   static override properties = {
     hass: { attribute: false }, cfg: { attribute: false }, output: { attribute: false }, caps: { attribute: false },
-    t: { attribute: false }, theme: {}, outName: {}, storeKey: {}, now: { attribute: false }, quality: { type: Boolean },
+    t: { attribute: false }, theme: {}, outName: {}, storeKey: {}, now: { attribute: false }, quality: { type: Boolean }, alexa: { type: Boolean }, _echoNote: { state: true },
     _open: { state: true }, _cols: { state: true }, _toast: { state: true }, _narrow: { state: true },
   };
   hass?: HomeAssistant;
@@ -96,6 +97,9 @@ export class HifiLibrary extends LitElement {
   t!: Localize;
   theme = 'streamer';
   outName = '';
+  /** Echo without Music Assistant's Alexa skill: radio through Alexa Media Player */
+  alexa = true;
+  private _echoNote = 0;
   storeKey = 'hifi_lib';
   /** Show codec / HI-RES tags on track rows. */
   quality = true;
@@ -382,7 +386,7 @@ export class HifiLibrary extends LitElement {
     const gen = ++this._initGen;
     this._acted = false;
     const items: Item[] = [];
-    const pins = this.cfg.folders || [];
+    const pins = (this.cfg.folders || []).filter((f) => f?.path);
     if (pins.length) {
       items.push({ kind: 'head', t: this.t('pinned') });
       pins.forEach((p) => items.push({ src: 'ms', id: p.path, t: p.name || p.path.split('/').pop() || p.path, ic: 'mdi:folder-star', nav: true, play: true, mclass: 'directory' }));
@@ -615,6 +619,7 @@ export class HifiLibrary extends LitElement {
     if (!out || !this.hass) return;
     if (!enqueue) this._playGen++;   // stops a folder that is still being queued
     const name = this.outName, mix = order === 'shuffle';
+    const echo = !out.browser && isEcho(this.hass, out.entity);
     // speakers that shuffle by themselves: set it before playing a whole list
     const setShuffle = async (on: boolean) => {
       if (order && !out.browser && this.caps?.shuffle) await this.hass!.callService('media_player', 'shuffle_set', { entity_id: out.entity, shuffle: on }).catch(() => {});
@@ -641,6 +646,7 @@ export class HifiLibrary extends LitElement {
         this._say(t(mix ? 'shuffling_on' : 'playing_on', { output: name, title: it.t }), true);
         return;
       }
+      if (echo && radioOnly(out.entity!)) { await this._echoFallback(it, enqueue); return; }
       if (it.src === 'ma') {
         if (!out.ma) throw new Error('needs a Music Assistant player');
         await setShuffle(mix);
@@ -648,7 +654,7 @@ export class HifiLibrary extends LitElement {
           await this.hass.callService('music_assistant', 'play_media', { media_id: it.id, media_type: it.ctype, enqueue: enqueue || 'replace' }, { entity_id: out.entity });
         } catch (e) {
           // a station Music Assistant can't open any more: play the station's own stream on the same player instead
-          if (it.ctype !== 'radio') throw e;
+          if (it.ctype !== 'radio' || echo) throw e;
           const urls = await radioCandidates({ uri: it.id, name: it.t, img: it.img }, this._haRadio(), this._countries());
           if (!urls.length) throw e;
           await this.hass.callService('music_assistant', 'play_media', { media_id: urls[0], media_type: 'radio', enqueue: 'replace' }, { entity_id: out.entity });
@@ -674,8 +680,25 @@ export class HifiLibrary extends LitElement {
       }
       this._say(t(enqueue ? 'queued_on' : mix ? 'shuffling_on' : 'playing_on', { output: name, title: it.t }), true);
     } catch (e: any) {
+      // an Echo that refuses Music Assistant: no Alexa skill. Remember it and fall back to radio through Alexa
+      if (echo && !e?.echo && refused(e)) {
+        markRadioOnly(out.entity!); this._echoNote++; this.dispatchEvent(new CustomEvent('hifi-refresh', { bubbles: true, composed: true }));
+        try { await this._echoFallback(it, enqueue); return; } catch (e2: any) { e = e2; }
+      }
       this._say(t('cant_play', { output: name, title: it.t, error: String(e?.message || e) }), false);
     }
+  }
+  /** Radio on an Echo through Alexa Media Player: Alexa is asked to play the station by name. */
+  private async _echoFallback(it: Item, enqueue?: string) {
+    const t = this.t, out = this.output!;
+    const fail = (k: string) => Object.assign(new Error(t(k as any)), { echo: true });
+    if (!this.alexa) throw fail('echo_needs_skill');
+    const radio = it.ctype === 'radio' || /^media-source:\/\/radio_browser\//.test(it.id || '');
+    if (!radio || enqueue) throw fail('echo_radio_only');
+    const twin = ampTwin(this.hass, out.entity);
+    if (!twin) throw fail('echo_no_amp');
+    await this.hass!.callService('media_player', 'play_media', { entity_id: twin, media_content_id: `play ${it.t}`, media_content_type: 'custom' });
+    this._say(t('playing_on', { output: `${this.outName} (Alexa)`, title: it.t }), true);
   }
   private async _playJH(it: Item, enqueue: 'next' | 'add' | undefined, col?: Col, order?: 'shuffle' | 'inorder') {
     const out = this.output!, t = this.t, name = this.outName, mix = order === 'shuffle';
@@ -772,6 +795,19 @@ export class HifiLibrary extends LitElement {
     void this.updateComplete.then(() => { const m = this.renderRoot.querySelector('.mill'); if (m) m.scrollLeft = m.scrollWidth; });
   }
 
+  /** Once per browser: an Echo that needs the Alexa skill to play everything. */
+  private _echoBanner() {
+    const o = this.output;
+    void this._echoNote;
+    if (!o?.entity || o.browser || !knownRadioOnly(o.entity) || noticeDismissed() || !isEcho(this.hass, o.entity)) return nothing;
+    const t = this.t, amp = this.alexa && !!ampTwin(this.hass, o.entity);
+    return html`<div class="echo" role="note">
+      <span>${t(amp ? 'echo_note_radio' : 'echo_note_none', { output: this.outName })}</span>
+      <a href=${SKILL_HELP} target="_blank" rel="noopener noreferrer">${t('how_to')}</a>
+      <button type="button" @click=${() => { dismissNotice(); this._echoNote++; }}>${t('dont_show')}</button>
+    </div>`;
+  }
+
   // ── render ──
   protected override render() {
     if (!this.cfg) return nothing;
@@ -786,6 +822,7 @@ export class HifiLibrary extends LitElement {
           @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter') void this._search((e.target as HTMLInputElement).value.trim()); }}></label>` : nothing}
         <span class="on">${t('play_on').toLocaleUpperCase('el')} · <b>${this.outName}</b></span>
       </div>
+      ${this._open ? this._echoBanner() : nothing}
       ${this._open ? html`<div class="mill" style="--lh:${this.cfg.height ?? 420}px" @keydown=${this._onKey}>
         ${this._toast ? html`<div class="toast ${this._toast.ok ? 'ok' : ''}" role="status">${this._toast.text}</div>` : nothing}
         ${cols.map((c, k) => this._col(c, base + k, list, k === cols.length - 1))}
@@ -902,6 +939,10 @@ button:focus-visible,.r:focus-visible,input:focus-visible{outline:2px solid #7dd
 @media (hover:none){.col.last .acts{opacity:1;pointer-events:auto;position:static;transform:none;background:none;padding:0}}
 .msg{padding:14px 12px;font-size:11px;color:#7a7a7a}
 .more{padding:8px 12px;font-size:10px;color:var(--acc)}
+.echo{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 14px;font-size:12px;line-height:1.4;background:rgba(255,176,46,.1);border-bottom:1px solid rgba(255,176,46,.35);color:inherit}
+.echo span{flex:1 1 260px}
+.echo a{color:#ffb02e;font-weight:600}
+.echo button{border:1px solid rgba(255,176,46,.5);background:none;color:inherit;border-radius:6px;padding:3px 8px;font:inherit;cursor:pointer}
 .toast{position:sticky;left:12px;top:10px;z-index:3;align-self:flex-start;margin:10px 0 0 12px;max-width:min(560px,calc(100% - 24px));flex:none;position:absolute;padding:8px 12px;border-radius:8px;background:rgba(40,12,10,.96);border:1px solid rgba(255,90,78,.5);color:#ffb3ac;font-size:12px}
 .toast.ok{background:rgba(8,32,28,.96);border-color:var(--acc);color:#dffdf6}
 `;

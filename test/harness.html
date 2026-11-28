@@ -41,10 +41,20 @@ const tree = {
   'ms/ds': { title: 'Dire Straits', children: [node('01 Money for Nothing.mp3', 'ms/ds/1', 'music', false, true), node('02 Walk of Life.mp3', 'ms/ds/2', 'music', false, true), node('03 So Far Away.mp3', 'ms/ds/3', 'music', false, true)] },
 };
 window.calls = [];
+const devices = {};
+if (q.has('echo')) {
+  // an Echo in Music Assistant (no Alexa skill: every command fails) and the same Echo in Alexa Media Player
+  states['media_player.echo_pop_2'] = st('media_player.echo_pop_2', 'idle', { friendly_name: 'Echo Pop', supported_features: sf });
+  states['media_player.echo_pop'] = st('media_player.echo_pop', 'idle', { friendly_name: 'Echo Pop', supported_features: sf });
+  entities['media_player.echo_pop_2'] = { entity_id: 'media_player.echo_pop_2', platform: 'music_assistant', device_id: 'dev_ma_echo', area_id: 'kitchen' };
+  entities['media_player.echo_pop'] = { entity_id: 'media_player.echo_pop', platform: 'alexa_media', device_id: 'dev_amp_echo', area_id: 'kitchen' };
+  devices.dev_ma_echo = { id: 'dev_ma_echo', name: 'Echo Pop', manufacturer: 'Amazon', model: 'Echo Pop' };
+  devices.dev_amp_echo = { id: 'dev_amp_echo', name: 'Echo Pop', manufacturer: 'Amazon', model: 'Echo Pop' };
+}
 const hass = {
-  services: { jellyha: { search: {}, play_music: {}, get_item: {} } }, states, entities, areas, devices: {}, language: q.get('lang') || 'en', locale: { language: q.get('lang') || 'en' }, themes: { darkMode: true },
+  services: { jellyha: { search: {}, play_music: {}, get_item: {} } }, states, entities, areas, devices, language: q.get('lang') || 'en', locale: { language: q.get('lang') || 'en' }, themes: { darkMode: true },
   hassUrl: (p) => 'http://ha.local' + p,
-  callService: async (d, s, data, target) => { window.calls.push([d, s, data, target]); if (window.maRadioFails && d === 'music_assistant' && s === 'play_media' && String(data.media_id).startsWith('library://radio')) throw new Error('No playable items found'); return {}; },
+  callService: async (d, s, data, target) => { window.calls.push([d, s, data, target]); if ((target?.entity_id || data?.entity_id) === 'media_player.echo_pop_2') throw new Error('Failed to perform the action media_player/play_media. The command to the player failed'); if (window.maRadioFails && d === 'music_assistant' && s === 'play_media' && String(data.media_id).startsWith('library://radio')) throw new Error('No playable items found'); return {}; },
   callWS: async (m) => {
     if (m.type === 'media_source/browse_media' && m.media_content_id.startsWith('media-source://radio_browser/country/')) {
       if (window.noRadioBrowser) throw new Error('not found');

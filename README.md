@@ -56,7 +56,7 @@ brand: "The Smiths' House"
 
 ## Options
 
-Everything can be set in the visual editor. YAML reference:
+Everything can be set in the visual editor. It opens on **Basic** (theme, accent colour, players, media browser and pinned folders); **All settings** shows every option in tabs. YAML reference:
 
 ### Players
 
@@ -115,6 +115,7 @@ Everything can be set in the visual editor. YAML reference:
 | `reduced_motion` | `auto` | Follows the system setting; `true` freezes meters |
 | `pause_offscreen` | `true` | Stop drawing when the card is off screen |
 | `language` | HA language | `en` or `el` |
+| `alexa_fallback` | `true` | Echo speakers without Music Assistant's Alexa skill play radio through Alexa Media Player |
 | `key` | from the players | Name for what this card remembers per browser (output, theme, drawer). Set different keys when two cards with the same players should remember separately |
 
 ### Media browser
@@ -155,6 +156,16 @@ media browser carry a small codec tag (`FLAC`, `MP3`, `HR` for hi-res).
 - Other players report no format to Home Assistant, so nothing is shown rather than a guess.
 
 Turn it off with `show: { quality: false }`.
+
+## Echo speakers
+
+Music Assistant plays on an Echo only through its own Alexa skill, which you set up yourself (see the [Music Assistant guide](https://beta.music-assistant.io/player-support/alexa)). Without it, Music Assistant's Echo players refuse every command. The card then:
+
+- plays **radio** on the Echo through [Alexa Media Player](https://github.com/alandtse/alexa_media_player), when it is installed, by asking Alexa to play the station by name (Alexa's own radio service; not every station is there);
+- explains that music needs the skill, and shows a notice with a link to the guide (once per browser), and a RADIO tag on that Echo;
+- checks again after a day, so once the skill is set up the Echo plays everything.
+
+Turn this off with `alexa_fallback: false`.
 
 ## Network shares (Samba / NFS)
 

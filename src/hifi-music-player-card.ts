@@ -7,6 +7,7 @@ import { THEMES, compact, consoleWide, helmWide, mini, streamerWide, type Status
 import type { CardConfig, HomeAssistant, LibraryConfig, Output, PlayerView } from './types';
 import { LS, SH, SW, TEAL, AMBER, clamp, fmt } from './ui';
 import { WebPlayer } from './web-player';
+import { isEcho, knownRadioOnly } from './alexa';
 import { formatBadges, formatLine, formatShort, playingFormat } from './quality';
 import './library';
 import './editor';
@@ -478,7 +479,7 @@ export class HifiMusicPlayerCard extends LitElement {
       srcLine: o?.browser ? t('plays_in_tab') : [o?.area, this.hass?.states[o?.entity || '']?.attributes.friendly_name].filter(Boolean).join(' · '),
       key: this._keyAction, pick: (i) => this._pick(i), setTheme: (th) => this._setTheme(th), seek: this._onSeek,
       nextOutput: () => { const i = outs.findIndex((x) => x.id === this._selId); this._pick((i + 1) % outs.length); },
-      outName: (x) => (x.browser ? (Array.isArray(this._config.outputs) ? x.name : t('this_browser')) : x.name),
+      outName: (x) => (x.browser ? (Array.isArray(this._config.outputs) ? x.name : t('this_browser')) : x.name + (x.entity && knownRadioOnly(x.entity) && isEcho(this.hass, x.entity) ? ` · ${t('radio_tag')}` : '')),
     };
   }
 
@@ -508,12 +509,12 @@ export class HifiMusicPlayerCard extends LitElement {
     return html`<ha-card class=${cls} style=${style}>
       ${body}
       ${lib && this._layout !== 'mini' ? html`<hifi-library .hass=${this.hass} .cfg=${lib} .output=${vm.out} .caps=${vm.caps} .t=${this._t}
-        .theme=${this._theme} .outName=${vm.outName(vm.out || { id: '', name: '—' })} .storeKey=${this._key('lib')} .now=${now} .quality=${this._show('quality')}></hifi-library>` : nothing}
+        .theme=${this._theme} .outName=${vm.out ? (vm.out.browser ? vm.outName(vm.out) : vm.out.name) : '—'} .storeKey=${this._key('lib')} .now=${now} .quality=${this._show('quality')} .alexa=${this._config.alexa_fallback !== false} @hifi-refresh=${() => { this._tick++; }}></hifi-library>` : nothing}
       ${this._dlg ? html`<div class="dlg" role="dialog" aria-modal="true" aria-label=${vm.title}
           @click=${(e: Event) => { if (e.target === e.currentTarget) this._dlg = false; }} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') this._dlg = false; }}>
         <div class="dlg-in"><button type="button" class="dlg-x" aria-label="Close" @click=${() => { this._dlg = false; }}>✕</button>${compact(vm)}
         ${lib ? html`<hifi-library .hass=${this.hass} .cfg=${{ ...lib, view: 'list' }} .output=${vm.out} .caps=${vm.caps} .t=${this._t} .theme=${this._theme}
-          .outName=${vm.outName(vm.out || { id: '', name: '—' })} .storeKey=${this._key('lib')} .now=${now} .quality=${this._show('quality')}></hifi-library>` : nothing}</div></div>` : nothing}
+          .outName=${vm.out ? (vm.out.browser ? vm.outName(vm.out) : vm.out.name) : '—'} .storeKey=${this._key('lib')} .now=${now} .quality=${this._show('quality')} .alexa=${this._config.alexa_fallback !== false} @hifi-refresh=${() => { this._tick++; }}></hifi-library>` : nothing}</div></div>` : nothing}
     </ha-card>`;
   }
 

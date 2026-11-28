@@ -1,9 +1,9 @@
 import type { Page } from '@playwright/test';
 
-export async function load(page: Page, cfg: Record<string, unknown> = {}, width = 1200) {
+export async function load(page: Page, cfg: Record<string, unknown> = {}, width = 1200, extra = '') {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto(`/test/harness.html?w=${width}&cfg=${encodeURIComponent(JSON.stringify(cfg))}`);
+  await page.goto(`/test/harness.html?w=${width}&cfg=${encodeURIComponent(JSON.stringify(cfg))}${extra}`);
   await page.waitForFunction(() => (window as any).el?.shadowRoot?.querySelector('ha-card'));
   return errors;
 }

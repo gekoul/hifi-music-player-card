@@ -70,5 +70,13 @@
   "tuning": "Συντονισμός: {title}…",
   "radio_not_found": "δεν βρέθηκε ροή του σταθμού που να παίζει σε browser",
   "live_radio": "Ζωντανό ραδιόφωνο",
-  "stream_failed": "η ροή δεν ξεκίνησε στον browser (ο σταθμός είναι εκτός ή εκπέμπει μόνο με απλό http, που οι browsers μπλοκάρουν σε ασφαλή σελίδα)"
+  "stream_failed": "η ροή δεν ξεκίνησε στον browser (ο σταθμός είναι εκτός ή εκπέμπει μόνο με απλό http, που οι browsers μπλοκάρουν σε ασφαλή σελίδα)",
+  "radio_tag": "ΡΑΔΙΟ",
+  "echo_needs_skill": "αυτό το Echo χρειάζεται το Alexa skill του Music Assistant",
+  "echo_radio_only": "χωρίς το Alexa skill του Music Assistant αυτό το Echo παίζει μόνο ραδιοφωνικούς σταθμούς",
+  "echo_no_amp": "αυτό το Echo δεν παίζει από το Home Assistant: εγκαταστήστε το Alexa skill του Music Assistant (ή το Alexa Media Player για ραδιόφωνο)",
+  "echo_note_radio": "Το {output} παίζει μόνο ραδιόφωνο: το Music Assistant χρειάζεται το Alexa skill του για να παίζει τα πάντα σε Echo. Το ραδιόφωνο παίζει μέσω Alexa.",
+  "echo_note_none": "Το {output} δεν παίζει από το Home Assistant: το Music Assistant χρειάζεται το Alexa skill του για να παίζει σε Echo.",
+  "how_to": "Οδηγίες",
+  "dont_show": "Να μην εμφανιστεί ξανά"
 }
