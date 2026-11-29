@@ -7,7 +7,7 @@ import { THEMES, compact, outputSelect, consoleWide, helmWide, mini, streamerWid
 import type { CardConfig, HomeAssistant, LibraryConfig, Output, PlayerView } from './types';
 import { LS, SH, SW, TEAL, AMBER, clamp, fmt } from './ui';
 import { WebPlayer } from './web-player';
-import { isEcho, knownRadioOnly } from './alexa';
+import { ampTwin, isEcho, knownRadioOnly } from './alexa';
 import { formatBadges, formatLine, formatShort, playingFormat, type AudioFormat } from './quality';
 import { bufferState, drawDial, drawHealth, hhmmss, kbpsFrac, linkState, presetIndex, radioOn, streamText, type BufSample, type BufState, type Preset } from './radio-mode';
 import { streamFormat } from './radio';
@@ -670,6 +670,16 @@ export class HifiMusicPlayerCard extends LitElement {
     </ha-card>`;
   }
 
+  /** Alexa Media Player twins of Echo outputs: they play when an Echo has no Alexa skill, so their changes matter too. */
+  private _twinFor?: Output[];
+  private _twinIds: string[] = [];
+  private _twins() {
+    if (this._twinFor !== this._outputs) {
+      this._twinFor = this._outputs;
+      this._twinIds = this._outputs.filter((o) => o.entity && isEcho(this.hass, o.entity)).map((o) => ampTwin(this.hass, o.entity)).filter(Boolean) as string[];
+    }
+    return this._twinIds;
+  }
   protected override firstUpdated() { this._bindKnobs(); this._measure(); }
   /** Re-render only when something this card shows has changed, not on every state change in the house. */
   protected override shouldUpdate(ch: PropertyValues) {
@@ -678,6 +688,7 @@ export class HifiMusicPlayerCard extends LitElement {
     if (!old || !h || old.language !== h.language || old.locale?.language !== h.locale?.language || old.themes?.darkMode !== h.themes?.darkMode) return true;
     const ids = this._outputs.map((o) => o.entity).filter(Boolean) as string[];
     if (this._config.output_helper) ids.push(this._config.output_helper);
+    ids.push(...this._twins());
     if (ids.some((id) => old.states[id] !== h.states[id])) return true;
     // a media player appearing or disappearing changes what discovery finds
     return this._playerSig(h) !== this._playerSig(old);

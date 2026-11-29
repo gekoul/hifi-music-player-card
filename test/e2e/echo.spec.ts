@@ -62,3 +62,21 @@ test('other players are not affected', async ({ page }) => {
   await expect.poll(() => toast(page)).toContain('Sent to WiiM Attic');
   expect(await lib<boolean>(page, `(L) => !!L.querySelector('.echo')`)).toBe(false);
 });
+
+test('an Echo playing through Alexa is confirmed by the Alexa Media Player entity, without a false warning', async ({ page }) => {
+  await page.clock.install();
+  await load(page, {}, 1200, '&echo=1');
+  await pickEcho(page);
+  await openLibrary(page);
+  await openSection(page, 'Radio stations', 'Rock FM');
+  await playFirst(page);
+  await expect.poll(() => toast(page)).toContain('Sent to Echo Pop (Alexa)');
+  // Alexa starts the station: only the Alexa Media Player entity changes
+  await page.evaluate(() => {
+    const w = window as any, id = 'media_player.echo_pop', st = w.hass.states[id];
+    w.hass = { ...w.hass, states: { ...w.hass.states, [id]: { ...st, state: 'playing', last_updated: new Date().toISOString(), attributes: { ...st.attributes, media_title: 'Rock FM 96.9' } } } }; w.el.hass = w.hass;
+  });
+  await expect.poll(() => toast(page)).toContain('Playing on Echo Pop (Alexa)');
+  await page.clock.runFor(25000);
+  expect(await toast(page)).not.toContain("hasn't started");
+});

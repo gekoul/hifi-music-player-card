@@ -147,7 +147,7 @@ export class HifiLibrary extends LitElement {
     if (ch.has('_cols') && this._inited) { NAV.set(this.storeKey, this._cols); if (this._pathReady) this._savePath(); }
     // follow when the track changes, and once the columns have loaded (after opening, or coming back to the page)
     if (ch.has('now') || ch.has('_cols') || ch.has('_open')) this._followNow();
-    if (ch.has('now') || ch.has('output')) this._confirm();
+    if (ch.has('now') || ch.has('output') || (ch.has('hass') && this._pending?.watch)) this._confirm();
   }
 
   private _open = false;
@@ -821,7 +821,7 @@ export class HifiLibrary extends LitElement {
     const twin = ampTwin(this.hass, out.entity);
     if (!twin) throw fail('echo_no_amp');
     await this.hass!.callService('media_player', 'play_media', { entity_id: twin, media_content_id: `play ${it.t}`, media_content_type: 'custom' });
-    this._sent(it.t, false, `${this.outName} (Alexa)`);
+    this._sent(it.t, false, `${this.outName} (Alexa)`, twin);
   }
   private async _playJH(it: Item, enqueue: 'next' | 'add' | undefined, col?: Col, order?: 'shuffle' | 'inorder') {
     const out = this.output!, t = this.t, name = this.outName, mix = order === 'shuffle';
@@ -890,22 +890,31 @@ export class HifiLibrary extends LitElement {
    * A speaker was asked to play: say "Sent to …" now, and "Playing on …" once the speaker reports it plays.
    * If nothing changes on the speaker for a while, say so (the command was accepted but nothing started).
    */
-  private _pending?: { title: string; before: string; out: string; name: string; mix: boolean; tm: number };
-  private _sent(title: string, mix: boolean, name = this.outName) {
-    const n = this.now, before = n ? `${n.id || ''}|${n.title || ''}` : '';
+  private _pending?: { title: string; before: string; out: string; name: string; mix: boolean; tm: number; watch?: string };
+  /** `watch`: the entity that actually plays when it isn't the selected output (an Echo playing through Alexa Media Player). */
+  private _sent(title: string, mix: boolean, name = this.outName, watch?: string) {
+    const n = this.now, ws = watch ? this.hass?.states[watch] : undefined;
+    const before = watch ? `${ws?.state}|${ws?.attributes?.media_title || ''}|${ws?.last_updated || ''}` : n ? `${n.id || ''}|${n.title || ''}` : '';
     if (this._pending) clearTimeout(this._pending.tm);
     const tm = window.setTimeout(() => {
       if (this._pending?.tm !== tm) return;
       this._pending = undefined;
       this._say(this.t('not_started', { output: name, title }), false);
     }, 20000);
-    this._pending = { title, before, out: this.output?.id || '', name, mix, tm };
+    this._pending = { title, before, out: this.output?.id || '', name, mix, tm, watch };
     this._say(this.t('sent_to', { output: name, title }), true);
   }
   private _confirm() {
     const p = this._pending, n = this.now;
     if (!p) return;
     if (this.output?.id !== p.out) { clearTimeout(p.tm); this._pending = undefined; return; }
+    if (p.watch) {
+      const ws = this.hass?.states[p.watch];
+      if (!ws || ws.state !== 'playing' || `${ws.state}|${ws.attributes?.media_title || ''}|${ws.last_updated || ''}` === p.before) return;
+      clearTimeout(p.tm); this._pending = undefined;
+      this._say(this.t('playing_on', { output: p.name, title: ws.attributes?.media_title || p.title }), true);
+      return;
+    }
     if (!n) return;
     const key = `${n.id || ''}|${n.title || ''}`;
     if (key === p.before && normTitle(n.title) !== normTitle(p.title)) return;
