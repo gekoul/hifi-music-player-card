@@ -39,3 +39,21 @@ test('row buttons do not take room from folder names', async ({ page }) => {
   const cut = await lib<number>(page, `(L) => [...[...L.querySelectorAll('.col')][2].querySelectorAll('.rn')].filter((e) => e.scrollWidth > e.clientWidth + 1).length`);
   expect(cut).toBe(0);
 });
+
+test('coming back to the page shows the same folder with the playing track', async ({ page }) => {
+  await load(page);
+  await setPlaying(page, 'Money for Nothing');
+  await openAlbum(page);
+  await expect.poll(() => nowRow(page)).toBe('Money for Nothing');
+  // Home Assistant rebuilds the card when you return to a dashboard view
+  await page.evaluate(() => {
+    const w = window as any, old = w.el, box = old.parentNode;
+    old.remove();
+    const el = document.createElement('hifi-music-player-card') as any;
+    el.setConfig(old._config); el.hass = w.hass; box.appendChild(el); w.el = el;
+  });
+  await page.waitForFunction(() => (window as any).el.shadowRoot?.querySelector('hifi-library')?.shadowRoot?.querySelector('.col'));
+  await expect.poll(() => lib<string>(page, `(L) => [...L.querySelectorAll('.ct')].map((x) => x.textContent).join(' > ')`)).toContain('Brothers in Arms');
+  await expect.poll(() => nowRow(page)).toBe('Money for Nothing');
+  expect(await lib<string>(page, `(L) => [...L.querySelectorAll('.col')].pop().querySelector('.r.sel .rn')?.textContent`)).toBe('Money for Nothing');
+});

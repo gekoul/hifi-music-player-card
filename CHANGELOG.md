@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.0-beta.9 — 2026-11-29
+
+- Fix: after going to another dashboard view and back, the media browser started over and didn't show the playing track. It now opens where it was, with the playing track highlighted and scrolled into view.
+
 ## 1.0.0-beta.8 — 2026-11-29
 
 - **Echo speakers**: when Music Assistant's Alexa skill isn't set up, radio plays through Alexa Media Player (Alexa is asked to play the station by name). Music gives a clear message. A notice in the media browser links to the skill guide (once per browser), and the Echo gets a RADIO tag. Checked again after a day. New option `alexa_fallback`.

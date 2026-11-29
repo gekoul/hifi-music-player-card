@@ -79,6 +79,11 @@ const CLASS_ICON: Record<string, string> = {
 };
 const CACHE = 'hifi_lib_cache_v1';
 const MEM: Map<string, { t: number; n: any }> = (window as any).__hifiLibCache || ((window as any).__hifiLibCache = new Map());
+/**
+ * Where each card's media browser was (its columns), for this page session. Home Assistant rebuilds cards when you
+ * come back to a dashboard view: the new card carries on where the old one was instead of starting over.
+ */
+const NAV: Map<string, Col[]> = (window as any).__hifiLibNav || ((window as any).__hifiLibNav = new Map());
 /** Title for matching: no file extension, no leading track number, lower case. */
 const normTitle = (s?: string) => String(s || '').toLowerCase().replace(/\.(mp3|flac|m4a|aac|ogg|opus|wav|wma|alac|aiff?)$/, '').replace(/^\s*(\d{1,3}[\s.\-_)]+)+/, '').replace(/\s+/g, ' ').trim();
 const shuffled = <T,>(a: T[]): T[] => { const r = [...a]; for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
@@ -117,20 +122,25 @@ export class HifiLibrary extends LitElement {
   }
   private _nowKey = '';
   /** When the playing track changes, select it in the right-most column and scroll it into view. */
-  private _followNow() {
+  private _followNow(force = false) {
     const n = this.now, key = n ? `${n.id || ''}|${n.title || ''}|${n.artist || ''}` : '';
-    if (key === this._nowKey) return;
-    this._nowKey = key;
-    if (!key || !this._open) return;
+    if (key === this._nowKey && !force) return;
+    if (!key) { this._nowKey = ''; return; }
+    if (!this._open) return;
     const ci = this._cols.length - 1, col = this._cols[ci];
-    if (!col) return;
+    // the folders are still loading: check again when they are there
+    if (!col || col.loading) return;
+    this._nowKey = key;
     const ri = col.items.findIndex((x) => this._isNow(x));
-    if (ri < 0 || col.sel === ri) return;
-    col.sel = ri;
-    this._cols = [...this._cols];
+    if (ri < 0) return;
+    if (col.sel !== ri) { col.sel = ri; this._cols = [...this._cols]; }
     void this.updateComplete.then(() => this.renderRoot.querySelector(`.r[data-c="${ci}"][data-r="${ri}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
   }
-  protected override updated(ch: PropertyValues) { if (ch.has('now')) this._followNow(); }
+  protected override updated(ch: PropertyValues) {
+    if (ch.has('_cols') && this._inited) NAV.set(this.storeKey, this._cols);
+    // follow when the track changes, and once the columns have loaded (after opening, or coming back to the page)
+    if (ch.has('now') || ch.has('_cols') || ch.has('_open')) this._followNow();
+  }
 
   private _open = false;
   private _cols: Col[] = [];
@@ -153,7 +163,7 @@ export class HifiLibrary extends LitElement {
   protected override willUpdate(ch: PropertyValues) {
     if (ch.has('cfg')) {
       const sig = JSON.stringify(this.cfg);
-      if (this._inited && this._cfgSig && sig !== this._cfgSig) { this._inited = false; this._cols = []; this._jhRoot = undefined; }
+      if (this._inited && this._cfgSig && sig !== this._cfgSig) { this._inited = false; this._cols = []; this._jhRoot = undefined; NAV.delete(this.storeKey); }
       this._cfgSig = sig;
     }
     if (ch.has('cfg') && !this._inited && !this._openSet) {
@@ -385,13 +395,16 @@ export class HifiLibrary extends LitElement {
     this._inited = true;
     const gen = ++this._initGen;
     this._acted = false;
+    // coming back to the page: show the columns the browser had, while the sources are found again
+    const back = (NAV.get(this.storeKey) || []).filter((c) => !c.loading);
+    if (back.length > 1) { this._cols = back; this._acted = true; }
     const items: Item[] = [];
     const pins = (this.cfg.folders || []).filter((f) => f?.path);
     if (pins.length) {
       items.push({ kind: 'head', t: this.t('pinned') });
       pins.forEach((p) => items.push({ src: 'ms', id: p.path, t: p.name || p.path.split('/').pop() || p.path, ic: 'mdi:folder-star', nav: true, play: true, mclass: 'directory' }));
     }
-    this._cols = [{ title: this.t('sources'), items: [...items, { kind: 'msg', t: this.t('loading') }] }];
+    if (!this._acted) this._cols = [{ title: this.t('sources'), items: [...items, { kind: 'msg', t: this.t('loading') }] }];
     let root: BrowseNode | null = null;
     try { root = await this._browseMS('media-source://'); } catch { root = null; }
     // every top-level source has media_class "app": filter by source id only
@@ -444,7 +457,7 @@ export class HifiLibrary extends LitElement {
     if (!items.length) items.push({ kind: 'msg', t: this.t('nothing_here') });
     if (gen !== this._initGen) return;
     // the user may already have opened a pinned folder or searched while sources were being found: keep that
-    if (this._acted && this._cols.length > 1) { this._cols = [{ ...this._cols[0], items, sel: undefined }, ...this._cols.slice(1)]; this._hereFor = undefined; void this._here(); return; }
+    if (this._acted && this._cols.length > 1) { const sel = this._cols[0].sel, same = sel !== undefined && this._cols[0].items[sel]?.t === items[sel]?.t; this._cols = [{ ...this._cols[0], items, sel: same ? sel : undefined }, ...this._cols.slice(1)]; this._hereFor = undefined; void this._here(); return; }
     this._cols = [{ title: this.t('sources'), items }];
     this._hereFor = undefined; void this._here();
     if (this._acted) return;
