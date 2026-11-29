@@ -8,7 +8,9 @@ import type { CardConfig, HomeAssistant, LibraryConfig, Output, PlayerView } fro
 import { LS, SH, SW, TEAL, AMBER, clamp, fmt } from './ui';
 import { WebPlayer } from './web-player';
 import { isEcho, knownRadioOnly } from './alexa';
-import { formatBadges, formatLine, formatShort, playingFormat } from './quality';
+import { formatBadges, formatLine, formatShort, playingFormat, type AudioFormat } from './quality';
+import { bufferState, drawDial, drawHealth, hhmmss, kbpsFrac, linkState, presetIndex, radioOn, streamText, type BufSample, type BufState, type Preset } from './radio-mode';
+import { streamFormat } from './radio';
 import './library';
 import './editor';
 
@@ -75,6 +77,15 @@ export class HifiMusicPlayerCard extends LitElement {
   private _idle = false;
   private _wpSub = () => { if (this._out()?.browser) this._tick++; };
   private _rm = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  // radio mode
+  private _radio = false;
+  private _quiet = 0;
+  private _air0 = 0;
+  private _bh: BufSample[] = [];
+  private _bt = 0;
+  private _rt = 0;
+  private _ptr: { x: number | null } = { x: null };
+  private _fmtAsked = '';
 
   // ── Lovelace API ──
   static getConfigElement() { return document.createElement('hifi-music-player-card-editor'); }
@@ -379,10 +390,12 @@ export class HifiMusicPlayerCard extends LitElement {
       this._ct = t;
       const pos = this._pos(), dur = this._dur, p = dur ? clamp(pos / dur, 0, 1) : 0;
       const live = !dur && this._state === 'playing';
+      if (this._radio) { this._radioTimes(); } else {
       this.renderRoot.querySelectorAll<HTMLElement>('[data-k="el"]').forEach((e) => { e.textContent = fmt(pos); });
       this.renderRoot.querySelectorAll<HTMLElement>('[data-k="rm"]').forEach((e) => { e.textContent = dur ? '-' + fmt(dur - pos) : live ? this._t('live').toLocaleUpperCase('el') : ''; });
       this.renderRoot.querySelectorAll<HTMLElement>('[data-k="cel"]').forEach((e) => { e.textContent = fmt(pos); });
       this.renderRoot.querySelectorAll<HTMLElement>('[data-k="crm"]').forEach((e) => { e.textContent = dur ? '-' + fmt(dur - pos) : ''; });
+      }
       this.renderRoot.querySelectorAll<HTMLElement>('[data-k="pfill"],[data-k="cfill"]').forEach((e) => { const w = e.dataset.w!; e.style.width = w === '%' ? `${p * 100}%` : `${p * +w}px`; });
       this.renderRoot.querySelectorAll<HTMLElement>('[data-k="pdot"]').forEach((e) => { e.style.left = `${p * +e.dataset.w! - 6}px`; });
       // the seek bar as a slider for keyboards and screen readers
@@ -394,6 +407,14 @@ export class HifiMusicPlayerCard extends LitElement {
     }
     if (t - this._mt > 45) { this._mt = t; this._meters(); }
   }
+  /** Radio mode: listening time and the clock where the track times were. */
+  private _radioTimes() {
+    const [hh, mm, ss] = hhmmss(new Date()), air = fmt((Date.now() - this._air0) / 1000), oa = this._t('on_air').toLocaleUpperCase('el');
+    const set = (k: string, v: string) => this.renderRoot.querySelectorAll<HTMLElement>(`[data-k="${k}"]`).forEach((e) => { if (e.textContent !== v) e.textContent = v; });
+    if (this._theme === 'helm' && this._layout === 'wide') { set('el', `${hh}:${mm}`); set('rm', air); }
+    else { set('el', `${oa} ${air}`); set('rm', `${hh}:${mm}:${ss}`); }
+    set('cel', `${hh}:${mm}`); set('crm', `:${ss}  ${oa} ${air}`);
+  }
   private _motion(): 'real' | 'animated' | 'off' {
     const c = this._config;
     const reduce = c.reduced_motion === true || (c.reduced_motion !== false && this._rm?.matches);
@@ -403,7 +424,9 @@ export class HifiMusicPlayerCard extends LitElement {
   private _meters() {
     const m = this._m, playing = this._state === 'playing', mode = this._motion();
     const B = this._layout === 'wide' ? (this._theme === 'console' ? 180 : this._theme === 'helm' ? 80 : 120) : 72;
-    const real = mode !== 'off' && this._out()?.browser ? WebPlayer.levels(B) : null;
+    const lv = this._out()?.browser ? WebPlayer.levels(B) : null;
+    if (this._radioCheck(lv)) { this._radioMeters(); return; }
+    const real = mode !== 'off' ? lv : null;
     const fake = mode === 'animated' && playing && !real;
     const tgt = () => (fake ? 0.55 + Math.random() * 0.4 : 0);
     m.l = real ? Math.max(real.l, m.l * 0.82) : fake ? m.l * 0.45 + tgt() * 0.55 : m.l * 0.7;
@@ -478,10 +501,14 @@ export class HifiMusicPlayerCard extends LitElement {
     if (a.is_volume_muted) chips.push([t('muted').toLocaleUpperCase('el'), 'a']);
     const an = String(a.app_name || '');
     const pic = a.entity_picture_local || a.entity_picture || '';
+    const R = this._radio && live ? this._radioInfo(a, o, q ?? playingFormat(this.hass!, a, () => this.requestUpdate())) : undefined;
+    if (R) chips.splice(1, 0, [t('radio').toLocaleUpperCase('el'), '']);
     const outs = this._outputs;
     return {
       t, outputs: outs, out: o, sel: Math.max(0, outs.findIndex((x) => x.id === this._selId)),
-      status, title: String(title), artist: String(a.media_artist || ''), album: String(a.media_album_name || ''),
+      status, title: R ? R.song || R.station : String(title), artist: R ? (R.song ? R.station : '') : String(a.media_artist || ''),
+      album: R ? (R.preset >= 0 ? t('preset_n', { n: String(R.preset + 1) }) : '') : String(a.media_album_name || ''),
+      radio: R, fmt: q,
       art: pic && this.hass?.hassUrl && pic.startsWith('/') ? this.hass.hassUrl(pic) : pic,
       placeholder: this._config.placeholder_art,
       fmtLine: formatLine(q), fmtShort: formatShort(q), fmtBadges: formatBadges(q),
@@ -497,6 +524,108 @@ export class HifiMusicPlayerCard extends LitElement {
       nextOutput: () => { const i = outs.findIndex((x) => x.id === this._selId); this._pick((i + 1) % outs.length); },
       outName: (x) => (x.browser ? (Array.isArray(this._config.outputs) ? x.name : t('this_browser')) : x.name + (x.entity && knownRadioOnly(x.entity) && isEcho(this.hass, x.entity) ? ` · ${t('radio_tag')}` : '')),
     };
+  }
+
+  // ── radio mode ──
+  /** Presets for the tuner dial: `radio_presets`, else the stations played recently in this browser (by name). */
+  private _presets(): Preset[] {
+    const c = this._config.radio_presets;
+    if (Array.isArray(c) && c.length) return c.map((p) => (typeof p === 'string' ? { name: p } : p)).filter((p) => p && p.name);
+    let rec: { t?: string; ctype?: string; id?: string }[] = [];
+    try { rec = JSON.parse(LS.get(this._key('lib') + ':recent') || '[]'); } catch { /* none */ }
+    const names = rec.filter((x) => x.t && (x.ctype === 'radio' || /radio/i.test(String(x.id || '')))).map((x) => String(x.t));
+    return [...new Set(names)].slice(0, 8).sort((a, b) => a.localeCompare(b)).map((name) => ({ name }));
+  }
+  /** Station, song and stream details of a live stream. A song is shown only when the player reports one apart from the station. */
+  private _radioInfo(a: Record<string, any>, o: Output | undefined, f?: AudioFormat) {
+    const presets = this._presets();
+    const p = presetIndex(presets, a.media_title, a.media_artist, a.media_album_name, a.media_channel, a.media_content_id, a.source);
+    const browser = !!o?.browser;
+    const station = p >= 0 ? presets[p].name : String((browser ? a.media_title : a.media_channel || a.media_album_name || a.media_artist || a.media_title) || this._t('radio'));
+    let song = browser ? '' : String(a.media_title || '');
+    if (song && song.toLowerCase() === station.toLowerCase()) song = '';
+    return { station, song, preset: p, stream: streamText(f), signal: browser ? this._t('buffer') : this._t('link') };
+  }
+  private _bufNow(): BufState {
+    const o = this._out();
+    if (o?.browser) { const b = WebPlayer.buffer(); return b ? bufferState(b.ahead, b.stall, this._config.radio_buffer || 20) : linkState('idle'); }
+    return linkState(this._state);
+  }
+  /** Turns radio mode on or off; re-renders when it changes. */
+  private _radioCheck(real: { l: number; r: number; spec: number[] } | null): boolean {
+    const o = this._out(), browser = !!o?.browser, now = performance.now();
+    const live = !this._dur && (this._state === 'playing' || this._state === 'paused' || this._state === 'buffering');
+    const loud = !!real && (real.l > 0.003 || real.r > 0.003 || real.spec.some((v) => v > 0.003));
+    if (!live || loud || this._state !== 'playing') this._quiet = loud || !live ? 0 : this._quiet;
+    else if (!this._quiet) this._quiet = now;
+    const on = radioOn({ enabled: this._config.radio_mode !== 'off', live, browser, levels: loud, quietSince: this._quiet, now, wasOn: this._radio });
+    if (on !== this._radio) {
+      this._radio = on;
+      if (on) { this._air0 = Date.now(); this._bh = []; this._bt = 0; this._ptr = { x: null }; }
+      this._idle = false;
+      this.requestUpdate();
+    }
+    // codec and bitrate of a stream playing here, from the Radio Browser directory (once per stream)
+    if (on && browser) {
+      const c = WebPlayer.cur();
+      if (c?.url && !c.fmt?.kbps && this._fmtAsked !== c.url) {
+        this._fmtAsked = c.url; const id = c.id;
+        void streamFormat(c.url).then((f) => { if (f) WebPlayer.setFormat(id, f); });
+      }
+    }
+    return on;
+  }
+  private _radioMeters() {
+    const now = Date.now(), bf = this._bufNow();
+    if (now - this._bt >= 1000) { this._bt = now; this._bh.push({ f: bf.f, s: bf.s, stall: bf.stall }); if (this._bh.length > 120) this._bh.shift(); }
+    const t = this._t, root = this.renderRoot, acc = this._accent();
+    const a = this._view(this._out()).attributes;
+    const f = playingFormat(this.hass!, a, () => this.requestUpdate()), kb = f?.kbps;
+    const R = this._radioInfo(a, this._out(), f);
+    const labels = { buffer: t('buffer').toLocaleUpperCase('el'), link: t('link').toLocaleUpperCase('el'), now: t('now').toLocaleUpperCase('el'), stall: t('stall').toLocaleUpperCase('el'), ago: '−2:00' };
+    let moving = false;
+    // the slow parts (one bar a second) are drawn four times a second; the dial pointer every frame while it moves
+    const full = now - this._rt > 250; if (full) this._rt = now;
+    root.querySelectorAll<HTMLCanvasElement>('[data-cv="spc"]').forEach((cv) => {
+      const g = cv.getContext('2d'); if (!g) return;
+      const W = cv.width, H = cv.height, pal = cv.dataset.pal;
+      if (pal === 'c') {
+        moving = drawDial(g, W, H, this._presets(), R.preset, this._ptr, { scale: 'rgba(255,180,80,.35)', mark: 'rgba(255,200,120,.8)', text: '#c79a5a', on: '#ffe2b0', glow: acc, pointer: '#ff5a3c', font: "'Share Tech Mono',monospace", notInPresets: t('not_in_presets').toLocaleUpperCase('el') }) || moving;
+        return;
+      }
+      if (!full) return;
+      let fill: string | CanvasGradient = acc;
+      try { const gr = g.createLinearGradient(0, H, 0, 0); (pal === 'h' ? ['#cc99ff', '#ffcc99', '#ff9c3a'] : [acc, acc, '#c8fff3']).forEach((c2, i, l) => gr.addColorStop(i / (l.length - 1), c2)); fill = gr; } catch { /* plain */ }
+      drawHealth(g, W, H, this._bh, bf, {
+        fill, dim: pal === 'h' ? 'rgba(204,153,255,.10)' : 'rgba(128,128,128,.10)', stall: pal === 'h' ? '#ff5a4a' : 'rgba(255,90,90,.85)',
+        text: pal === 'h' ? '#ffcc99' : 'rgba(200,255,243,.8)', back: 'rgba(0,0,0,.7)', font: pal === 'h' ? "Antonio,'Arial Narrow',sans-serif" : "'Share Tech Mono',monospace",
+        full: this._config.radio_buffer || 20, bars: W >= 900 ? 120 : 60, labels: { ...labels, ago: W >= 900 ? '−2:00' : '−1:00' },
+      });
+    });
+    const last = this._bh.slice(-60), low = last.length ? Math.min(...last.map((x) => x.f)) : null;
+    if (full) root.querySelectorAll<HTMLCanvasElement>('[data-cv="mtr"]').forEach((mt) => {
+      const g = mt.getContext('2d'); if (!g) return;
+      const W = mt.width, N = 60, gap = 2, sw = (W - gap * (N - 1)) / N, helm = this._theme === 'helm';
+      g.clearRect(0, 0, W, mt.height);
+      const rows: [number, number | null, (f: number) => string][] = [
+        [kb ? Math.min(1, kb / 320) : 0, null, () => (helm ? '#99ccff' : acc)],
+        [bf.f, bf.kind === 'buf' ? low : null, (f) => (f < 0.15 ? '#ff5a5a' : f < 0.35 ? '#ffd166' : helm ? '#ffcc99' : acc)]];
+      rows.forEach(([lv, pk, col], ri) => {
+        const y = ri * 20;
+        for (let i = 0; i < N; i++) { const f = i / N; g.globalAlpha = f < lv ? 1 : 0.1; g.fillStyle = col(f); g.fillRect(i * (sw + gap), y, sw, 10); }
+        g.globalAlpha = 1; if (pk != null && pk > 0.02) { g.fillStyle = '#fff'; g.fillRect(Math.min(N - 1, Math.round(pk * N)) * (sw + gap), y, sw, 10); }
+      });
+    });
+    if (full) root.querySelectorAll<HTMLElement>('[data-k="rcap"]').forEach((e) => {
+      const b = bf.kind === 'buf' ? (bf.stall ? t('stalled') : t('ahead', { s: (bf.s || 0).toFixed(1) })) : bf.f > 0.5 ? t('link_ok') : t('link_weak');
+      e.textContent = `KB ${kb ? `${Math.round(kb)} kbps` : t('kbps_unknown')}   ·   BF ${b}${low != null && bf.kind === 'buf' ? `   ·   ▮ ${t('lowest_60')}` : ''}`;
+    });
+    const m = this._m;
+    m.nl += (bf.f - m.nl) * 0.18; m.nr += (kbpsFrac(kb) - m.nr) * 0.18;
+    ([['L', m.nl], ['R', m.nr]] as const).forEach(([c, lv]) => root.querySelectorAll<SVGLineElement>(`[data-ndl="${c}"]`).forEach((n) => {
+      n.setAttribute('transform', `rotate(${(-48 + lv * 90).toFixed(1)} ${n.getAttribute('x1')} ${n.getAttribute('y1')})`);
+    }));
+    return moving;
   }
 
   private _libCfg(): LibraryConfig | null {

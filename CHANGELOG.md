@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0-beta.12 — 2026-11-29
+
+- **Radio mode**: when a live stream plays without real levels (a stream from another server in this browser, or any speaker), the meters show real stream information instead of staying dark. Streamer: a 2-minute buffer-health graph, bitrate and buffer rows, time on air and the clock. VU Console: SIGNAL and KBPS needle meters, a tuner dial with your presets, a radio-style display. Helm: buffer health in the Helm colours, KB / BF rows, big clock with time on air. New options `radio_mode`, `radio_presets`, `radio_buffer`.
+- Bitrate and codec of radio streams playing in the browser, from the Radio Browser directory.
+- README: one-click **Add to HACS** button (My Home Assistant link) and radio-mode screenshots.
+- Fix: the Helm KHZ / BIT / KBPS blocks showed the wrong value when only the codec and bitrate were known.
+
 ## 1.0.0-beta.11 — 2026-11-29
 
 - **Play folders without opening them**: on touch screens the ▶ button shows on every album and folder row that can play, in every column (on desktops it shows on hover, as before).

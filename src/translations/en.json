@@ -86,5 +86,20 @@
   "close": "Close",
   "sent_to": "Sent to {output}: {title}",
   "not_started": "{output} hasn't started \"{title}\". Check that it is on and reachable.",
-  "position": "Position"
+  "position": "Position",
+  "signal": "Signal",
+  "bitrate": "Bitrate",
+  "buffer": "Buffer",
+  "link": "Link",
+  "on_air": "On air",
+  "now": "Now",
+  "stall": "Stall",
+  "stalled": "stalled",
+  "ahead": "{s} s ahead",
+  "lowest_60": "lowest in 60 s",
+  "link_ok": "link OK",
+  "link_weak": "link weak",
+  "kbps_unknown": "bitrate unknown",
+  "not_in_presets": "Station not in presets",
+  "preset_n": "Preset {n}"
 }

@@ -1,5 +1,7 @@
 # HiFi Music Player card
 
+[![Open your Home Assistant instance and open this repository inside HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=gekoul&repository=hifi-music-player-card&category=plugin)
+
 A Home Assistant dashboard card that looks and works like premium hi-fi gear. It has three themes and a theme menu on the card: **Streamer** (black glass), **VU Console** (brushed aluminium with needle meters) and **Helm** (a retro-futuristic control panel with pastel blocks and pill keys). It finds your players by itself and has a built-in media browser.
 
 ![Streamer theme](images/streamer.png)
@@ -11,6 +13,7 @@ A Home Assistant dashboard card that looks and works like premium hi-fi gear. It
 - **Media browser drawer**: local folders, Samba/NFS shares, Music Assistant, Jellyfin, Plex, DLNA servers and radio, in Finder-style columns. Play, play next, add to queue, Play all and Shuffle. The playing track is highlighted and followed.
 - **Audio format** on screen when it is known: `FLAC · 24-bit / 96 kHz · 4.6 Mbps`, with HI-RES and LOSSLESS badges.
 - **This browser** output: plays on the device showing the dashboard, with real level meters and spectrum. Radio stations included.
+- **Radio mode**: when a live stream gives no real audio levels, the meters show real stream information instead of staying dark: buffer health, bitrate, station, clock and time on air.
 - **Echo speakers**: radio through Alexa when Music Assistant's Alexa skill isn't set up, with a clear notice about it.
 - Lays itself out for any width: wide, compact (tablets) and mini (phones), with tap areas of at least 44 px on tablets and phones.
 - Visual editor with a **Basic** page, English and Greek, keyboard and screen-reader friendly.
@@ -18,6 +21,14 @@ A Home Assistant dashboard card that looks and works like premium hi-fi gear. It
 ## Install
 
 ### HACS (custom repository)
+
+**One click:** this button opens HACS in your Home Assistant with the repository filled in (it needs HACS installed and your Home Assistant address set on My Home Assistant the first time):
+
+[![Open your Home Assistant instance and open this repository inside HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=gekoul&repository=hifi-music-player-card&category=plugin)
+
+Then **Download**, and reload the browser.
+
+**By hand:**
 
 1. HACS → ⋮ → **Custom repositories** → add `https://github.com/gekoul/hifi-music-player-card`, type **Dashboard**.
 2. Install **HiFi Music Player** and reload the browser.
@@ -143,6 +154,9 @@ YAML reference. All of it is also in the editor.
 | `volume.max` | `1` | Top of the knob, e.g. `0.7` |
 | `volume.confirm_timeout` | `20` | Seconds the knob stays grey waiting for the player to confirm |
 | `visualizer` | `auto` | `auto`: real levels when available (This browser), otherwise still. `animated`: animate while playing. `off` |
+| `radio_mode` | `auto` | Live streams without real levels show stream information on the meters (see [Radio mode](#radio-mode)). `off` leaves the meters as `visualizer` says |
+| `radio_presets` | recently played | Stations on the Console tuner dial, in order: names, or `{name, freq, match}` (`freq` in MHz puts them on an FM scale; `match`: other text to recognise the station by) |
+| `radio_buffer` | `20` | Seconds of buffer that count as full on the meters |
 | `reduced_motion` | `auto` | Follows the system setting; `true` freezes meters |
 | `pause_offscreen` | `true` | Stop drawing when the card is off screen |
 | `language` | HA language | `en` or `el` |
@@ -214,6 +228,29 @@ Radio stations come from Music Assistant (its Radio section and favourites) and 
 - **This browser**: Music Assistant streams only to its own players, so the card finds the station's own stream, first through Home Assistant's Radio Browser integration (by station, or by name and logo), then through the public Radio Browser directory. https streams are tried first, then the station's other streams.
 - On an https dashboard, a station that streams only over plain http can't play in the browser (browsers block it). The card tells you when a stream doesn't start.
 - **Echo speakers**: see below.
+
+## Radio mode
+
+A radio stream from another server plays in the browser without levels (the server sends no CORS headers), and speakers never report levels. Rather than dark or made-up meters, the card then shows what is really known about the stream. It switches on when a live stream (no duration) plays and no levels arrive for 2 seconds; music with real levels keeps the real meters.
+
+| Theme | Spectrum | Meters | Times |
+| --- | --- | --- | --- |
+| **Streamer** | Buffer health: one bar per second for the last 2 minutes, red where the stream stalled | **KB** row: bitrate (of 320 kbps). **BF** row: buffer fill, with a mark at the lowest point of the last minute. A line under it says the values in words | Time on air on the left, the clock on the right |
+| **VU Console** | A tuner dial with your presets and a glowing pointer on the station | Left needle **SIGNAL** (buffer health 0–5); right needle **KBPS** (32–320). Same faces, radio scales | The display reads like a radio: song title (scrolling when long), `PS` station name and preset, clock and time on air, `RDS` |
+| **Helm** | Buffer health in the Helm colours | **KB** / **BF** rows | Big clock, **ON AIR** time below it; the **KBPS** side block shows the stream bitrate |
+
+Where the information comes from:
+
+- **Buffer** (This browser): how many seconds the browser has buffered ahead, and stalls. Speakers don't report a buffer, so the SIGNAL meter is labelled **LINK** and shows whether the speaker is playing or buffering.
+- **Bitrate and codec**: for streams playing in the browser, from the Radio Browser directory's entry for that stream address. Speakers don't report them, so the KBPS meter stays at rest rather than guess.
+- **Song title**: when the speaker reports one apart from the station (Music Assistant usually does). The browser can't read the song from a stream on another server.
+- **Presets**: `radio_presets`, or the stations you played recently in this browser, in alphabetical order.
+
+Turn it off with `radio_mode: off`.
+
+![Radio mode, Streamer](images/radio-streamer.png)
+![Radio mode, VU Console](images/radio-console.png)
+![Radio mode, Helm](images/radio-helm.png)
 
 ## Echo speakers
 

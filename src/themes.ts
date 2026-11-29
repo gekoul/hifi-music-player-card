@@ -2,6 +2,7 @@ import { html, nothing, type TemplateResult } from 'lit';
 import type { Caps } from './features';
 import type { Localize } from './localize';
 import type { Output } from './types';
+import type { AudioFormat } from './quality';
 import { AMBER, BRUSH, GLASS, HERO, KNOB_ALU, KNOB_DARK, MONO, VFD, WELL, WOOD, knob, pos, vu } from './ui';
 
 export type Status = 'playing' | 'paused' | 'idle' | 'unavailable';
@@ -28,6 +29,9 @@ export interface VM {
   short: string;          // console chip (app name or LIVE)
   fmtLine: string;        // FLAC · 24-bit / 96 kHz · 4.6 Mbps
   fmtShort: string;       // FLAC 24/96 4608K
+  fmt?: AudioFormat;
+  /** radio mode: a live stream with no real levels; the meters show stream information */
+  radio?: { station: string; song: string; preset: number; stream: string; signal: string };
   caps: Caps;
   shuffle: boolean;
   repeat: string;
@@ -55,6 +59,11 @@ export interface VM {
   nextOutput: () => void;
   outName: (o: Output) => string;
 }
+
+/** A line that scrolls when it is longer than `max` characters (the radio's song title on the Console display). */
+const marquee = (txt: string, style: string, max: number) => txt.length > max
+  ? html`<div class="vfd mq-w" style="${style}font-size:22px;letter-spacing:.1em"><span class="mq" style="--d:${Math.round(txt.length * 0.45)}s">${txt}&nbsp;&nbsp;&nbsp;•&nbsp;&nbsp;&nbsp;${txt}&nbsp;&nbsp;&nbsp;•&nbsp;&nbsp;&nbsp;</span></div>`
+  : html`<div class="vfd" style="${style}font-size:22px;letter-spacing:.1em">${txt}</div>`;
 
 const statusHTML = (vm: VM) => {
   const s = vm.status, t = vm.t;
@@ -141,10 +150,11 @@ export function streamerWide(vm: VM): TemplateResult {
         ${vm.caps.seek ? html`<div data-k="pdot" data-w=${IW} style="${pos(-6, -4, 12, 12)}border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.6)"></div>` : nothing}
       </div></div>
     ${vm.fmtLine ? html`<div class="s-fmt" style="${pos(X + 60, 214, IW - 120)}">${vm.fmtLine}</div>` : nothing}
-    <div class="s-time" data-k="el" style="${pos(X, 214)}">0:00</div><div class="s-time" data-k="rm" style="${pos(X + IW - 40, 214, 40)}text-align:right"></div>` : nothing}
+    <div class="s-time" data-k="el" style="${pos(X, 214)}">0:00</div><div class="s-time" data-k="rm" style="${vm.radio ? pos(X + IW - 120, 214, 120) : pos(X + IW - 40, 214, 40)}text-align:right"></div>` : nothing}
   ${sh('spectrum') ? html`<canvas data-cv="spc" data-pal="s" width=${IW * 2} height="108" style="${pos(X, 236, IW, 54)}"></canvas>` : nothing}
-  ${sh('meters') ? html`<div class="s-ch" style="${pos(X, 298)}">L</div><div class="s-ch" style="${pos(X, 308)}">R</div>
-    <canvas data-cv="mtr" width=${(IW - 14) * 2} height="40" style="${pos(X + 14, 300, IW - 14, 20)}"></canvas>` : nothing}
+  ${sh('meters') ? html`<div class="s-ch" style="${pos(X, 298)}">${vm.radio ? 'KB' : 'L'}</div><div class="s-ch" style="${pos(X, 308)}">${vm.radio ? 'BF' : 'R'}</div>
+    <canvas data-cv="mtr" width=${(IW - 14) * 2} height="40" style="${pos(X + 14, 300, IW - 14, 20)}"></canvas>
+    ${vm.radio ? html`<div class="s-ch s-rcap" data-k="rcap" style="${pos(X, 324, IW)}"></div>` : nothing}` : nothing}
   ${btns}
   ${vm.caps.stop ? html`<button type="button" class="tb pill" style="${pos(x + 6, 366, 70, 20)}" @click=${() => vm.key('stop')}>■ ${t('stop').toLocaleUpperCase('el')}</button>` : nothing}
   <div style="${pos(884, 40, 1, 380)}background:linear-gradient(180deg,transparent,rgba(128,128,128,.2),transparent)"></div>
@@ -179,7 +189,9 @@ export function consoleWide(vm: VM): TemplateResult {
   const step = n > 1 ? 120 / (n - 1) : 0;
   const selA = list ? -60 + vm.sel * step : 0;
   const on = (k: string) => (k === 'play' && vm.status === 'playing') || (k === 'pause' && vm.status === 'paused') || (k === 'stop' && vm.status === 'idle');
-  const mode = vm.status === 'playing' ? `▶ ${t('play').toLocaleUpperCase('el')}` : vm.status === 'paused' ? `❚❚ ${t('pause').toLocaleUpperCase('el')}` : vm.status === 'unavailable' ? `— ${t('offline').toLocaleUpperCase('el')}` : `■ ${t('stop').toLocaleUpperCase('el')}`;
+  const R = vm.radio;
+  const mode = R ? [`${vm.status === 'paused' ? '❚❚' : '▶'} ${t('radio').toLocaleUpperCase('el')}`, (vm.out ? vm.outName(vm.out) : '—').toLocaleUpperCase('el'), R.stream].filter(Boolean).join(' · ')
+    : vm.status === 'playing' ? `▶ ${t('play').toLocaleUpperCase('el')}` : vm.status === 'paused' ? `❚❚ ${t('pause').toLocaleUpperCase('el')}` : vm.status === 'unavailable' ? `— ${t('offline').toLocaleUpperCase('el')}` : `■ ${t('stop').toLocaleUpperCase('el')}`;
   const meters = sh('meters');
   const DX = meters ? 490 : 60, DW = meters ? 426 : 856;
   return html`
@@ -189,14 +201,16 @@ export function consoleWide(vm: VM): TemplateResult {
   <div style="position:absolute;right:30px;top:20px;z-index:3">${themeToggle(vm, '#0b0b0c')}</div>
   ${vm.brand ? html`<div class="c-brand" style="${pos(60, 26)}">${vm.brand}</div>` : nothing}
   ${vm.model ? html`<div class="c-lab" style="${pos(vm.themeSwitch ? 400 : 640, 29, 460)}text-align:${vm.themeSwitch ? 'right' : 'left'};font-size:10px;letter-spacing:.26em">${vm.model}</div>` : nothing}
-  <div class="${vm.light ? '' : 'dim'}">${meters ? html`${vu(60, 56, 200, 160, 'L', t('left'))}${vu(274, 56, 200, 160, 'R', t('right'))}` : nothing}</div>
+  <div class="${vm.light ? '' : 'dim'}">${meters ? (vm.radio ? html`${vu(60, 56, 200, 160, 'L', vm.radio.signal, 'signal', t('signal').toLocaleUpperCase('el'))}${vu(274, 56, 200, 160, 'R', t('bitrate'), 'kbps')}`
+    : html`${vu(60, 56, 200, 160, 'L', t('left'))}${vu(274, 56, 200, 160, 'R', t('right'))}`) : nothing}</div>
   <div style="${pos(DX, 56, DW, 160)}border-radius:6px;background:radial-gradient(ellipse at 50% 130%,#1a1006 0%,#050403 70%);overflow:hidden;${WELL}">
-    <div class="vfd-s" style="${pos(16, 12, DW - 32)}">${mode} · ${(vm.out ? vm.outName(vm.out) : '—').toLocaleUpperCase('el')}</div>
-    <div class="vfd" style="${pos(16, 32, DW - 32)}font-size:${tsize}px;letter-spacing:.1em">${vm.title.toLocaleUpperCase('el')}</div>
-    <div class="vfd-s" style="${pos(16, 62, DW - 32)}font-size:12px">${vm.artist.toLocaleUpperCase('el')}</div>
+    <div class="vfd-s" style="${pos(16, 12, DW - 32)}">${R ? mode : `${mode} · ${(vm.out ? vm.outName(vm.out) : '—').toLocaleUpperCase('el')}`}</div>
+    ${R ? marquee(vm.title.toLocaleUpperCase('el'), pos(16, 32, DW - 32, 30), 24)
+      : html`<div class="vfd" style="${pos(16, 32, DW - 32)}font-size:${tsize}px;letter-spacing:.1em">${vm.title.toLocaleUpperCase('el')}</div>`}
+    <div class="vfd-s" style="${pos(16, 62, DW - 32)}font-size:12px">${R ? `PS ${R.station.toLocaleUpperCase('el')}${R.preset >= 0 ? ` · P${R.preset + 1}` : ''}` : vm.artist.toLocaleUpperCase('el')}</div>
     <div class="vfd" data-k="cel" style="${pos(16, 86)}font-size:34px">0:00</div>
     <div class="vfd-s" data-k="crm" style="${pos(150, 100)}font-family:${VFD};font-size:15px;letter-spacing:0"></div>
-    <div class="vfd-s" style="${pos(DW - 236, 90, 220)}text-align:right;letter-spacing:.12em">${vm.fmtShort || vm.short}</div>
+    <div class="vfd-s" style="${pos(DW - 236, 90, 220)}text-align:right;letter-spacing:.12em">${R ? 'RDS' : vm.fmtShort || vm.short}</div>
     ${sh('seek') ? html`<div style="${pos(16, 134, DW - 32, 2)}background:rgba(255,200,120,.15)"><div data-k="cfill" data-w=${DW - 32} style="${pos(0, 0, 0, 2)}background:var(--acc);box-shadow:0 0 6px var(--acc)"></div></div>` : nothing}
     ${GLASS}
   </div>
@@ -236,9 +250,10 @@ export function helmWide(vm: VM): TemplateResult {
   const kw = keys.length ? Math.min(106, (776 - (keys.length - 1) * 6) / keys.length) : 0;
   const on = (k: string) => (k === 'play' && vm.status === 'playing') || (k === 'pause' && vm.status === 'paused') || (k === 'stop' && vm.status === 'idle');
   const segs = 24;
+  const f = vm.fmt, khz = f?.rate ? (Number.isInteger(f.rate / 1000) ? String(f.rate / 1000) : (f.rate / 1000).toFixed(1)) : '';
   const blocks: [string, string, string][] = [
-    [HC.or, t('output'), String(vm.sel + 1).padStart(2, '0')], [HC.pe, t('volume'), ''], [HC.la, 'KHZ', vm.fmtShort.split(' ')[1]?.split('/')[1] || '—'],
-    [HC.bl, 'BIT', vm.fmtShort.split(' ')[1]?.split('/')[0] || '—'], [HC.tn, 'KBPS', (vm.fmtShort.split(' ')[2] || '').replace('K', '') || '—']];
+    [HC.or, t('output'), String(vm.sel + 1).padStart(2, '0')], [HC.pe, t('volume'), ''], [HC.la, 'KHZ', khz || '—'],
+    [HC.bl, 'BIT', f?.bits ? String(f.bits) : '—'], [HC.tn, 'KBPS', f?.kbps ? String(Math.round(f.kbps)) : '—']];
   return html`
   <div class="hm" style="${pos(0, 0, 1200, 460)}background:#000"></div>
   <!-- top bar -->
@@ -257,9 +272,10 @@ export function helmWide(vm: VM): TemplateResult {
   <div class="hm-stat" style="${pos(146, 76, 520)}">${statusHTML(vm)}</div>
   <div class="hm-tt ${two ? 'two' : ''}" style="${pos(146, 100, 540)}font-size:${tsize}px">${vm.title.toLocaleUpperCase('el')}</div>
   <div class="hm-ar" style="${pos(146, 152 + dy, 540)}">${[vm.artist, vm.album].filter(Boolean).join(' / ').toLocaleUpperCase('el')}</div>
+  ${vm.radio?.stream && !(sh('quality') && vm.fmtLine) ? html`<div class="hm-fmt" style="${pos(146, 182 + dy, 540)}">${vm.radio.stream}</div>` : nothing}
   ${sh('quality') && vm.fmtLine ? html`<div class="hm-fmt" style="${pos(146, 182 + dy, 540)}">${vm.fmtLine.toLocaleUpperCase('el')}${vm.fmtBadges.map((b, i) => html`<span style="background:${[HC.ye, HC.la, HC.bl][i % 3]}">${b}</span>`)}</div>` : nothing}
   ${sh('seek') ? html`<div class="hm-clk" data-k="el" style="${pos(690, 92, 176)}">0:00</div>
-    <div class="hm-rem" style="${pos(690, 166, 176)}">${t('remaining').toLocaleUpperCase('el')} <span data-k="rm"></span></div>` : nothing}
+    <div class="hm-rem" style="${pos(690, 166, 176)}">${(vm.radio ? t('on_air') : t('remaining')).toLocaleUpperCase('el')} <span data-k="rm"></span></div>` : nothing}
   ${sh('spectrum') ? html`<canvas data-cv="spc" data-pal="h" width="1400" height="192" style="${pos(146, 214 + dy, 700, 96 - dy)}"></canvas>` : nothing}
   ${sh('seek') ? html`<div style="${pos(146, 320, 700, 10)}cursor:${c.seek ? 'pointer' : 'default'}" @click=${vm.seek} role="slider" data-sk tabindex=${vm.caps.seek ? 0 : -1} aria-label=${vm.t('position')} aria-valuemin="0" @keydown=${vm.seekKey}><div style="${pos(0, 2, 700, 6)}background:#20140a;border-radius:3px">
     <div data-k="pfill" data-w="700" style="${pos(0, 0, 0, 6)}background:var(--acc);border-radius:3px"></div></div></div>` : nothing}
@@ -268,7 +284,7 @@ export function helmWide(vm: VM): TemplateResult {
     <div data-vk="h" role="slider" tabindex="0" aria-label=${t('volume')} aria-valuemin="0" aria-valuemax="100" class="hm-vseg" style="${pos(898, 108, 290, 26)}">
       ${Array.from({ length: segs }, (_, i) => html`<i data-vseg=${i} style="left:${i * (290 / segs)}px;width:${290 / segs - 3}px;background:${i >= segs - 3 ? HC.rd : HC.pe}"></i>`)}
     </div>` : nothing}
-  ${sh('meters') ? html`<div class="hm-ch" style="${pos(898, 146)}">L</div><div class="hm-ch" style="${pos(898, 164)}">R</div>
+  ${sh('meters') ? html`<div class="hm-ch" style="${pos(898, 146)}">${vm.radio ? 'KB' : 'L'}</div><div class="hm-ch" style="${pos(898, 164)}">${vm.radio ? 'BF' : 'R'}</div>
     <canvas data-cv="mtr" width="548" height="40" style="${pos(914, 148, 274, 20)}"></canvas>` : nothing}
   ${sh('switches') ? html`${c.shuffle ? html`<div class="hm-lab" style="${pos(898, 192)}">${t('shuffle').toLocaleUpperCase('el')}</div>
       <button type="button" class="hm-pill ${vm.shuffle ? 'on' : ''}" aria-pressed=${vm.shuffle} style="${pos(990, 190, 56, 22)}" @click=${() => vm.key('shuffle')}>${vm.shuffle ? 'ON' : 'OFF'}</button>` : nothing}
@@ -289,14 +305,14 @@ export function compact(vm: VM): TemplateResult {
   const btns = transport(vm);
   return html`<div class="cp ${con ? 'con' : helm ? 'helm' : 'str'}">
     <div class="cp-top">
-      ${con ? (sh('meters') ? html`<div class="cp-vu ${vm.light ? '' : 'dim'}"><div class="cp-vuw">${vu(0, 0, 130, 100, 'L', t('left'))}</div><div class="cp-vuw">${vu(0, 0, 130, 100, 'R', t('right'))}</div></div>` : nothing)
+      ${con ? (sh('meters') ? html`<div class="cp-vu ${vm.light ? '' : 'dim'}"><div class="cp-vuw">${vm.radio ? vu(0, 0, 130, 100, 'L', vm.radio.signal, 'signal', t('signal').toLocaleUpperCase('el')) : vu(0, 0, 130, 100, 'L', t('left'))}</div><div class="cp-vuw">${vm.radio ? vu(0, 0, 130, 100, 'R', t('bitrate'), 'kbps') : vu(0, 0, 130, 100, 'R', t('right'))}</div></div>` : nothing)
         : helm ? html`<div class="cp-hblocks"><span style="background:#ff9c3a">${String(vm.sel + 1).padStart(2, '0')}</span><span style="background:#cc99ff"><b data-k="vv">—</b></span><span style="background:#99ccff">${vm.fmtShort.split(' ')[0] || ''}</span></div>`
         : sh('art') ? html`<div class="cp-art">${artBox(vm)}</div>` : nothing}
       <div class="cp-info ${con ? 'cp-vfd' : ''}">
         <div class="cp-status">${statusHTML(vm)}</div>
         <div class="cp-title">${con || helm ? vm.title.toLocaleUpperCase('el') : vm.title}</div>
         <div class="cp-artist">${con ? vm.artist.toLocaleUpperCase('el') : vm.artist}</div>
-        ${vm.fmtLine ? html`<div class="cp-fmt">${con ? vm.fmtShort : vm.fmtLine}</div>` : nothing}
+        ${vm.fmtLine ? html`<div class="cp-fmt">${con ? vm.fmtShort : vm.fmtLine}</div>` : vm.radio?.stream ? html`<div class="cp-fmt">${vm.radio.stream}</div>` : nothing}
         ${sh('chips') && !con ? html`<div class="cp-chips">${vm.chips.map(([c, k]) => html`<span class="chip ${k}">${c}</span>`)}</div>` : nothing}
         ${sh('seek') ? html`<div class="cp-seek" @click=${vm.seek} role="slider" data-sk tabindex=${vm.caps.seek ? 0 : -1} aria-label=${vm.t('position')} aria-valuemin="0" @keydown=${vm.seekKey}><div data-k="pfill" data-w="%" class="cp-fill"></div></div>
           <div class="cp-times"><span data-k="el">0:00</span><span data-k="rm"></span></div>` : nothing}
@@ -324,7 +340,7 @@ export function mini(vm: VM, open: () => void, withVolume = true): TemplateResul
   const t = vm.t, con = vm.theme === 'console', helm = vm.theme === 'helm';
   return html`<div class="mn ${con ? 'con' : helm ? 'helm' : 'str'}">
     <button type="button" class="mn-open" aria-label=${vm.title} @click=${open}>
-      ${con ? html`<div class="mn-vu ${vm.light ? '' : 'dim'}">${vu(0, 0, 72, 52, 'L', t('left'))}</div>` : helm ? html`<span class="mn-cap"></span>` : html`<div class="mn-art">${artBox(vm)}</div>`}
+      ${con ? html`<div class="mn-vu ${vm.light ? '' : 'dim'}">${vm.radio ? vu(0, 0, 72, 52, 'L', vm.radio.signal, 'signal', 'SIG') : vu(0, 0, 72, 52, 'L', t('left'))}</div>` : helm ? html`<span class="mn-cap"></span>` : html`<div class="mn-art">${artBox(vm)}</div>`}
       <span class="mn-txt"><span class="mn-title">${vm.title}</span><span class="mn-artist">${vm.artist || (vm.out ? vm.outName(vm.out) : '')}</span></span>
     </button>
     ${vm.caps.play || vm.caps.pause ? html`<button type="button" class="tb big" aria-label=${vm.status === 'playing' ? t('pause') : t('play')} @click=${() => vm.key('toggle')}>${vm.status === 'playing' ? '❚❚' : '▶'}</button>` : nothing}

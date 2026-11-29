@@ -116,6 +116,12 @@ export interface CardConfig {
   skip?: { back?: number; forward?: number };
   volume?: { step?: number; max?: number; confirm_timeout?: number };
   visualizer?: 'auto' | 'animated' | 'off';
+  /** live streams without real levels: show stream information on the meters (auto) or leave them still (off) */
+  radio_mode?: 'auto' | 'off';
+  /** stations for the Console tuner dial, in order; `freq` in MHz puts them on an FM scale. Default: recently played stations */
+  radio_presets?: (string | { name: string; freq?: number; match?: string })[];
+  /** seconds of buffer that count as a full buffer on the meters (default 20) */
+  radio_buffer?: number;
   reduced_motion?: 'auto' | boolean;
   pause_offscreen?: boolean;
   language?: string;
