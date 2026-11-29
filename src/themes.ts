@@ -300,9 +300,9 @@ export function helmWide(vm: VM): TemplateResult {
     </div>` : nothing}
   ${sh('meters') ? html`<div class="hm-ch" style="${pos(898, 146)}">${vm.radio ? 'KB' : 'L'}</div><div class="hm-ch" style="${pos(898, 164)}">${vm.radio ? 'BF' : 'R'}</div>
     <canvas data-cv="mtr" width="548" height="40" style="${pos(914, 148, 274, 20)}"></canvas>` : nothing}
-  ${sh('switches') ? html`${c.shuffle ? html`<div class="hm-lab" style="${pos(898, 192)}">${t('shuffle').toLocaleUpperCase('el')}</div>
+  ${sh('switches') ? html`${c.shuffle ? html`<div class="hm-lab cut" style="${pos(898, 192, 88)}" title=${t('shuffle')}>${t('shuffle').toLocaleUpperCase('el')}</div>
       <button type="button" class="hm-pill ${vm.shuffle ? 'on' : ''}" aria-pressed=${vm.shuffle} style="${pos(990, 190, 56, 22)}" @click=${() => vm.key('shuffle')}>${vm.shuffle ? 'ON' : 'OFF'}</button>` : nothing}
-    ${c.repeat ? html`<div class="hm-lab" style="${pos(1062, 192)}">${t('repeat').toLocaleUpperCase('el')}</div>
+    ${c.repeat ? html`<div class="hm-lab cut" style="${pos(1056, 192, 72)}" title=${t('repeat')}>${t('repeat').toLocaleUpperCase('el')}</div>
       <button type="button" class="hm-pill ${vm.repeat !== 'off' ? 'on' : ''}" style="${pos(1132, 190, 56, 22)}" @click=${() => vm.key('repeat')}>${vm.repeat.toLocaleUpperCase('el')}</button>` : nothing}` : nothing}
   ${sh('outputs') ? html`<div class="hm-lab or" style="${pos(898, 226)}">${t('play_on').toLocaleUpperCase('el')}</div>${spkBtn(vm, 'hm-pill', pos(1058, 222, 130, 22))}
     <div class="hm-outs" style="${pos(898, 250, 290, 108)}">${vm.outputs.map((o, i) => html`<button type="button" class="hm-out ${i === vm.sel ? 'on' : ''} ${o.na ? 'na' : ''}" @click=${() => vm.pick(i)}>${i === vm.sel ? '● ' : ''}${vm.outName(o).toLocaleUpperCase('el')}</button>`)}</div>` : nothing}

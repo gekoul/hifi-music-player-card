@@ -27,8 +27,8 @@ describe('localizer', () => {
   it('uses the HA language and falls back to English', () => {
     const el = localizer({ locale: { language: 'el' } } as any);
     expect(el('library')).toBe('Βιβλιοθήκη');
-    const fr = localizer({ locale: { language: 'fr' } } as any);
-    expect(fr('library')).toBe('Library');
+    const ja = localizer({ locale: { language: 'ja' } } as any);
+    expect(ja('library')).toBe('Library');
     expect(localizer(undefined, 'en')('playing_on', { output: 'WiiM', title: 'X' })).toBe('Playing on WiiM: X');
   });
   it('has the same keys in every language', async () => {

@@ -1,8 +1,13 @@
 import en from './translations/en.json';
 import el from './translations/el.json';
+import de from './translations/de.json';
+import fr from './translations/fr.json';
+import es from './translations/es.json';
+import it from './translations/it.json';
 import type { HomeAssistant } from './types';
 
-const LANGS: Record<string, Record<string, string>> = { en, el };
+/** To add a language: copy en.json to <code>.json, translate the values, add it here and to the editor's list. */
+export const LANGS: Record<string, Record<string, string>> = { en, el, de, fr, es, it };
 export type Key = keyof typeof en;
 
 export function localizer(hass?: HomeAssistant, forced?: string) {

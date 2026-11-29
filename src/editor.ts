@@ -245,7 +245,7 @@ export class HifiMusicPlayerCardEditor extends LitElement {
       { name: 'visualizer', selector: sel([['auto', 'Real levels only'], ['animated', 'Animate when no real levels'], ['off', 'Off']]) },
       { name: 'radio_mode', selector: sel([['auto', 'Stream information on the meters'], ['off', 'Off']]) },
       { name: 'pause_offscreen', selector: { boolean: {} } },
-      { name: 'language', selector: sel([['', 'Home Assistant language'], ['en', 'English'], ['el', 'Ελληνικά']]) },
+      { name: 'language', selector: sel([['', 'Home Assistant language'], ['en', 'English'], ['el', 'Ελληνικά'], ['de', 'Deutsch'], ['fr', 'Français'], ['es', 'Español'], ['it', 'Italiano']]) },
     ], (v) => this._merge(null, v))}`;
   }
 

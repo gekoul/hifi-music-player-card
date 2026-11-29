@@ -259,6 +259,8 @@ button:focus-visible,select:focus-visible,[role=slider]:focus-visible{box-shadow
 .spk-b:hover{background:var(--acc);color:var(--acc-ink,#000)}
 .spk-err{margin-top:12px;padding:8px 10px;border-radius:8px;background:rgba(255,90,78,.15);color:#ff8a80;font-size:12px}
 .tb.spkb{font-size:16px}.tb.pill.spkb{font-size:9px}
+.spkb{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 8px}
+.hm-lab.cut{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .light .cp.con .tb:not(.big),.light .mn.con .tb:not(.big){background:rgba(0,0,0,.06);color:#2b2e33;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
 .light .cp.con .cp-spc{background:#050506}
 .light .cp.helm .cp-spc{background:#e9e2d6}
