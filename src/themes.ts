@@ -226,7 +226,7 @@ export function consoleWide(vm: VM): TemplateResult {
     : nothing}
   ${sh('outputs') ? html`<div class="c-lab" style="${pos(912, 190, 120)}text-align:center;font-size:9px;letter-spacing:.3em">${t('output').toLocaleUpperCase('el')}</div>` : nothing}
   ${sh('volume') ? html`${knob('c', 1060, 330, 104, KNOB_ALU, 14, t('volume'))}
-    <div class="c-lab" style="${pos(990, 408, 140)}text-align:center;font-size:9px;letter-spacing:.3em">${t('volume').toLocaleUpperCase('el')} <b data-k="vv" style="color:#ffe2b0">—</b></div>` : nothing}
+    <div class="c-lab" style="${pos(990, 408, 140)}text-align:center;font-size:9px;letter-spacing:.3em">${t('volume').toLocaleUpperCase('el')} <b class="cvv" data-k="vv" style="color:#ffe2b0">—</b></div>` : nothing}
 `;
 }
 
@@ -255,7 +255,7 @@ export function helmWide(vm: VM): TemplateResult {
     [HC.or, t('output'), String(vm.sel + 1).padStart(2, '0')], [HC.pe, t('volume'), ''], [HC.la, 'KHZ', khz || '—'],
     [HC.bl, 'BIT', f?.bits ? String(f.bits) : '—'], [HC.tn, 'KBPS', f?.kbps ? String(Math.round(f.kbps)) : '—']];
   return html`
-  <div class="hm" style="${pos(0, 0, 1200, 460)}background:#000"></div>
+  <div class="hm hm-bg" style="${pos(0, 0, 1200, 460)}background:#000"></div>
   <!-- top bar -->
   <div style="${pill(12, 12, 90, 36, HC.or, 'left')}"></div><div style="${pos(108, 12, 260, 36)}background:${HC.pe}"></div><div style="${pos(374, 12, 60, 36)}background:${HC.la}"></div>
   <div class="hm-title" style="${pos(446, 12, 400, 36)}">${(vm.brand || t('audio_console')).toLocaleUpperCase('el')}</div>
@@ -277,7 +277,7 @@ export function helmWide(vm: VM): TemplateResult {
   ${sh('seek') ? html`<div class="hm-clk" data-k="el" style="${pos(690, 92, 176)}">0:00</div>
     <div class="hm-rem" style="${pos(690, 166, 176)}">${(vm.radio ? t('on_air') : t('remaining')).toLocaleUpperCase('el')} <span data-k="rm"></span></div>` : nothing}
   ${sh('spectrum') ? html`<canvas data-cv="spc" data-pal="h" width="1400" height="192" style="${pos(146, 214 + dy, 700, 96 - dy)}"></canvas>` : nothing}
-  ${sh('seek') ? html`<div style="${pos(146, 320, 700, 10)}cursor:${c.seek ? 'pointer' : 'default'}" @click=${vm.seek} role="slider" data-sk tabindex=${vm.caps.seek ? 0 : -1} aria-label=${vm.t('position')} aria-valuemin="0" @keydown=${vm.seekKey}><div style="${pos(0, 2, 700, 6)}background:#20140a;border-radius:3px">
+  ${sh('seek') ? html`<div style="${pos(146, 320, 700, 10)}cursor:${c.seek ? 'pointer' : 'default'}" @click=${vm.seek} role="slider" data-sk tabindex=${vm.caps.seek ? 0 : -1} aria-label=${vm.t('position')} aria-valuemin="0" @keydown=${vm.seekKey}><div class="hm-trk" style="${pos(0, 2, 700, 6)}background:#20140a;border-radius:3px">
     <div data-k="pfill" data-w="700" style="${pos(0, 0, 0, 6)}background:var(--acc);border-radius:3px"></div></div></div>` : nothing}
   <!-- right column -->
   ${sh('volume') ? html`<div class="hm-volp" style="${pill(898, 58, 290, 40, HC.or)}">${t('volume').toLocaleUpperCase('el')} <b data-k="vv">—</b></div>

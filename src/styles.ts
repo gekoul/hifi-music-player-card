@@ -219,4 +219,35 @@ button:focus-visible,select:focus-visible,[role=slider]:focus-visible{box-shadow
 .cl{overflow:visible}.cl .cnm{overflow:hidden;text-overflow:ellipsis;min-width:0}
 
 @media (prefers-reduced-motion: reduce){.tg .sw i,.ck{transition:none}}
+/* ── light colours (mode: light, or auto with a light Home Assistant theme) ── */
+/* VU Console: silver brushed face; the display window, the spectrum and the VU meters stay as on the real thing */
+.light .console .panel{background:repeating-linear-gradient(90deg,rgba(255,255,255,.18) 0 1px,rgba(0,0,0,.03) 1px 3px),linear-gradient(180deg,#eceef1 0%,#d5d9de 60%,#c5cad0 100%)!important;box-shadow:inset 0 1px 0 #fff,inset 0 -1px 0 rgba(0,0,0,.25),0 10px 24px rgba(0,0,0,.18)!important}
+.light .console .c-brand{color:#2b2e33}
+.light .console .c-lab,.light .console .tg .tl{color:#3a3e44;text-shadow:0 1px 0 rgba(255,255,255,.7)}
+.light .console .cl{color:#4f555c}.light .console .cl.on{color:#8a4b00;text-shadow:none}
+.light .console .cvv{color:#8a4b00!important}
+.light .console .tg .sw{background:#b9bec5}
+.light .cp.con,.light .mn.con{background:linear-gradient(180deg,#eceef1,#cdd2d8);color:#2b2e33}
+.light .osel.c{background:#f4f5f7;color:#2b2e33;border-color:#a9aeb5}
+/* Helm: warm paper background, the coloured blocks and keys as they are, darker text */
+.light .hm-bg{background:#f3eee6!important}
+.light .helm .hm-title{color:#c0560a}.light .helm .hm-stat{color:#b04e08}
+.light .helm .hm-tt{color:#1f1a14}.light .helm .hm-ar{color:#5b2f91}.light .helm .hm-fmt{color:#24578a}
+.light .helm .hm-clk{color:#c0560a}.light .helm .hm-rem,.light .helm .hm-ch{color:#7a4a14}
+.light .helm .hm-lab{color:#5b2f91}.light .helm .hm-lab.or{color:#b04e08}
+.light .helm .hm-pill{background:#ddd3c4;color:#3d2a12}.light .helm .hm-pill.on{background:#ff9c3a;color:#000}
+.light .helm .hm-out{background:#e6dcf2;color:#4b2a75}.light .helm .hm-out.on{background:#ff9c3a;color:#000}
+.light .helm .hm-vseg i{opacity:.3}.light .helm .hm-key.on{box-shadow:inset 0 0 0 3px #1f1a14}
+.light .cp.helm,.light .mn.helm{background:#f3eee6;color:#1f1a14}
+.light .cp.helm .cp-title{color:#1f1a14}.light .cp.helm .cp-artist{color:#5b2f91}.light .cp.helm .cp-status{color:#b04e08}
+.light .cp.helm .osel{background:#fff;color:#3d2a12}
+.light .tmenu.helm .tlist{background:#f3eee6}.light .tmenu.helm .tlist button{color:#3d2a12}
+.light .dlg-in{background:#f3f4f6;color:#14171a}
+.light .cp.con .tb:not(.big),.light .mn.con .tb:not(.big){background:rgba(0,0,0,.06);color:#2b2e33;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+.light .cp.con .cp-spc{background:#050506}
+.light .cp.helm .cp-spc{background:#e9e2d6}
+.light .cp.helm .chip{color:#5b2f91;border-color:#b9a3d6}
+.light .helm .hm-trk{background:#ddd3c4!important}
+.light .cp.str .cp-spc{background:rgba(0,0,0,.06)}
+.light .cp.str .osel.s,.light .ph-bar .osel.s{background:#fff;color:#14171a;border-color:rgba(0,0,0,.15)}
 `;

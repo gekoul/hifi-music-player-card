@@ -101,7 +101,7 @@ const START_NAMES = /^(multimedia|music|μουσική|musik|musique|música)$/i
 export class HifiLibrary extends LitElement {
   static override properties = {
     hass: { attribute: false }, cfg: { attribute: false }, output: { attribute: false }, caps: { attribute: false },
-    t: { attribute: false }, theme: {}, outName: {}, storeKey: {}, now: { attribute: false }, quality: { type: Boolean }, alexa: { type: Boolean }, forceOpen: { type: Boolean }, _echoNote: { state: true },
+    t: { attribute: false }, theme: {}, outName: {}, storeKey: {}, now: { attribute: false }, quality: { type: Boolean }, alexa: { type: Boolean }, forceOpen: { type: Boolean }, light: { type: Boolean }, _echoNote: { state: true },
     _open: { state: true }, _cols: { state: true }, _fold: { state: true }, _toast: { state: true }, _narrow: { state: true },
   };
   hass?: HomeAssistant;
@@ -115,6 +115,8 @@ export class HifiLibrary extends LitElement {
   alexa = true;
   /** always open, without the open/close bar button (phone view) */
   forceOpen = false;
+  /** light colours */
+  light = false;
   private _echoNote = 0;
   storeKey = 'hifi_lib';
   /** Show codec / HI-RES tags on track rows. */
@@ -1014,7 +1016,7 @@ export class HifiLibrary extends LitElement {
     const t = this.t, list = this.cfg.view === 'list' || this._narrow;
     const cols = list ? this._cols.slice(-1) : this._cols;
     const base = list ? this._cols.length - 1 : 0;
-    return html`<div class="lib ${this.theme}">
+    return html`<div class="lib ${this.theme} ${this.light ? 'lt' : ''}">
       <div class="bar">
         ${this.forceOpen ? nothing : html`<button type="button" class="tog" aria-expanded=${this._open} @click=${this._toggle}>
           <span class="chev ${this._open ? 'up' : ''}">▾</span>${(this._open ? t('close_library') : t('library')).toLocaleUpperCase('el')}</button>`}
@@ -1161,6 +1163,26 @@ button:focus-visible,.r:focus-visible,input:focus-visible{outline:2px solid #7dd
 .echo button{border:1px solid rgba(255,176,46,.5);background:none;color:inherit;border-radius:6px;padding:3px 8px;font:inherit;cursor:pointer}
 .toast{position:sticky;left:12px;top:10px;z-index:3;align-self:flex-start;margin:10px 0 0 12px;max-width:min(560px,calc(100% - 24px));flex:none;position:absolute;padding:8px 12px;border-radius:8px;background:rgba(40,12,10,.96);border:1px solid rgba(255,90,78,.5);color:#ffb3ac;font-size:12px}
 .toast.ok{background:rgba(8,32,28,.96);border-color:var(--acc);color:#dffdf6}
+/* light colours */
+.lib.lt{color:#22262b}
+.lib.lt.streamer{background:linear-gradient(180deg,#f7f8fa,#eceff2);box-shadow:inset 0 1px 0 #fff,0 0 0 1px rgba(0,0,0,.08)}
+.lib.lt.console{background:linear-gradient(180deg,#eceef1,#d5d9de)}
+.lib.lt.helm{background:#f3eee6}
+.lib.lt .col{background:rgba(255,255,255,.55);border-right-color:rgba(0,0,0,.06)}.lib.lt .col:first-child{background:rgba(0,0,0,.03)}
+.lib.lt.helm .col{background:#f3eee6}.lib.lt.helm .col:first-child{background:#ece4f5}
+.lib.lt .ch{border-bottom-color:rgba(0,0,0,.07)}.lib.lt .mill{border-top-color:rgba(0,0,0,.07)}
+.lib.lt .ct,.lib.lt .hd{color:#5b636c}.lib.lt.helm .ct,.lib.lt.helm .hd{color:#5b2f91}
+.lib.lt .rn{color:#1d2125}.lib.lt.helm .rn{color:#1f1a14}.lib.lt .rs{color:#5f6770}
+.lib.lt .r:hover{background:rgba(0,0,0,.04)}.lib.lt .r.sel .rn{color:#000}
+.lib.lt .q{background:#fff;border-color:#c9ced4;color:#7a838c}.lib.lt .q input{color:#14171a}
+.lib.lt.streamer .tog{background:rgba(0,0,0,.05);color:#2b3035;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)}
+.lib.lt .on{color:#5b646d}
+.lib.lt .acts{background:linear-gradient(90deg,transparent,#f1f3f5 16px)}.lib.lt.helm .acts{background:linear-gradient(90deg,transparent,#f3eee6 16px)}
+.lib.lt .rp,.lib.lt .rq,.lib.lt.helm .rp,.lib.lt.helm .rq{background:#fff}.lib.lt .rq{border-color:#b8bec5;color:#4a5158}
+.lib.lt .msg{color:#6b737d}.lib.lt .cn{color:#8a929a}.lib.lt .qt{color:#4a5158;border-color:#c3c8ce}
+.lib.lt .rows::-webkit-scrollbar-thumb,.lib.lt .mill::-webkit-scrollbar-thumb{background:#c9ced4}
+.lib.lt .echo{background:rgba(255,176,46,.15)}
+.lib.lt .ri{background:#e3e6ea}.lib.lt .r.dir .ri{background:none}.lib.lt .ri ha-icon{color:#5b636c}
 `;
 }
 

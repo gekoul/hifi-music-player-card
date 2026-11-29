@@ -13,7 +13,7 @@ const LABELS: Record<string, string> = {
   enabled: 'Show the media browser', sources: 'Sources (empty = all found)', start: 'Start folder (media-source path)', open: 'Drawer on load', height: 'Drawer height (px)',
   alexa_fallback: 'Echo speakers without Music Assistant\'s Alexa skill: play radio through Alexa Media Player',
   view: 'View', audio_only: 'Hide video and image files', cache_hours: 'Cache the folder tree for (hours)',
-  theme: 'Theme', themes: 'Themes offered in the theme menu (none ticked = all)', theme_switch: 'Show the theme menu', remember_theme: 'Remember the theme per browser', mode: 'Streamer colour mode', accent: 'Accent colour (hex)',
+  theme: 'Theme', themes: 'Themes offered in the theme menu (none ticked = all)', theme_switch: 'Show the theme menu', remember_theme: 'Remember the theme per browser', mode: 'Colours (all themes)', accent: 'Accent colour (hex)',
   brand: 'Brand text (Console, top left)', model: 'Model text (Console, top right)', background: 'Background', fonts: 'Fonts', placeholder_art: 'Placeholder artwork URL',
   layout: 'Layout', max_height: 'Maximum height (px)', idle_text: 'Text when nothing plays',
   art: 'Artwork', spectrum: 'Spectrum', meters: 'Level meters / VU', seek: 'Seek bar', outputs: 'Output selector', switches: 'Switches (Console)', chips: 'Badges', volume: 'Volume knob', quality: 'Audio format (codec, resolution, bitrate)',
