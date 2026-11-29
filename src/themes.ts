@@ -54,6 +54,9 @@ export interface VM {
   /** the selected player has Music Assistant's favourite button; `faved`: pressed for this track */
   fav: boolean;
   faved: boolean;
+  /** the Speakers panel can do something for the selected output */
+  speakers: boolean;
+  openSpeakers: () => void;
   key: (k: string) => void;
   pick: (i: number) => void;
   setTheme: (t: ThemeId) => void;
@@ -110,6 +113,8 @@ export const artBox = (vm: VM) => html`${vm.placeholder ? html`<img alt="" src=$
   ${vm.art ? html`<img alt="" src=${vm.art} style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" @error=${(e: Event) => { (e.target as HTMLElement).hidden = true; }}>` : nothing}`;
 
 interface Btn { k: string; ic: string; label: string; size: number }
+const spkBtn = (vm: VM, cls: string, style = '', label = true) => vm.speakers ? html`<button type="button" class="${cls} spkb" style=${style}
+  title=${vm.t('speakers')} aria-label=${vm.t('speakers')} aria-haspopup="dialog" @click=${vm.openSpeakers}>${label ? `⧉ ${vm.t('speakers').toLocaleUpperCase('el')}` : '⧉'}</button>` : nothing;
 const favBtn = (vm: VM, cls: string, style = '') => vm.fav ? html`<button type="button" class="${cls} fav ${vm.faved ? 'act' : ''}" style=${style} aria-pressed=${vm.faved}
   title=${vm.t(vm.faved ? 'in_favourites' : 'add_favourite')} aria-label=${vm.t(vm.faved ? 'in_favourites' : 'add_favourite')} @click=${() => vm.key('fav')}>${vm.faved ? '♥' : '♡'}</button>` : nothing;
 
@@ -167,7 +172,7 @@ export function streamerWide(vm: VM): TemplateResult {
   <div style="${pos(884, 40, 1, 380)}background:linear-gradient(180deg,transparent,rgba(128,128,128,.2),transparent)"></div>
   ${sh('volume') ? html`${knob('s', 1035, 140, 120, KNOB_DARK, 18, t('volume'))}
     <div class="s-vol" style="${pos(955, 230, 160)}">${t('volume').toLocaleUpperCase('el')} <b data-k="vv">—</b></div>` : nothing}
-  ${sh('outputs') ? html`<div class="s-lab" style="${pos(912, 258)}">${t('play_on').toLocaleUpperCase('el')}</div>
+  ${sh('outputs') ? html`<div class="s-lab" style="${pos(912, 258)}">${t('play_on').toLocaleUpperCase('el')}</div>${spkBtn(vm, 'tb pill', pos(1052, 252, 100, 20))}
     ${many ? outputSelect(vm, 's', pos(912, 276, 240, 30)) : vm.outputs.map((o, i) => html`<button type="button" class="ob ${i === vm.sel ? 'on' : ''} ${o.na ? 'na' : ''}" style="${pos(912 + (i % 2) * 124, 274 + Math.floor(i / 2) * 31, 116, 26)}" @click=${() => vm.pick(i)}><span class="od"></span>${vm.outName(o)}</button>`)}` : nothing}
 `;
 }
@@ -232,7 +237,7 @@ export function consoleWide(vm: VM): TemplateResult {
     ${vm.outputs.map((o, i) => html`<button type="button" class="cl ${i === vm.sel ? 'on' : ''} ${o.na ? 'na' : ''}" style="${pos(1030, 70 + i * (n > 1 ? 136 / (n - 1) : 0), 128)}" @click=${() => vm.pick(i)}><i class="cd"></i><span class="cnm">${vm.outName(o).toLocaleUpperCase('el')}</span></button>`)}`
     : outputSelect(vm, 'c', pos(940, 110, 210, 30)))
     : nothing}
-  ${sh('outputs') ? html`<div class="c-lab" style="${pos(912, 190, 120)}text-align:center;font-size:9px;letter-spacing:.3em">${t('output').toLocaleUpperCase('el')}</div>` : nothing}
+  ${sh('outputs') ? html`<div class="c-lab" style="${pos(912, 190, 120)}text-align:center;font-size:9px;letter-spacing:.3em">${t('output').toLocaleUpperCase('el')}</div>${spkBtn(vm, 'tb pill', pos(922, 212, 100, 20))}` : nothing}
   ${sh('volume') ? html`${knob('c', 1060, 330, 104, KNOB_ALU, 14, t('volume'))}
     <div class="c-lab" style="${pos(990, 408, 140)}text-align:center;font-size:9px;letter-spacing:.3em">${t('volume').toLocaleUpperCase('el')} <b class="cvv" data-k="vv" style="color:#ffe2b0">—</b></div>` : nothing}
 `;
@@ -299,7 +304,7 @@ export function helmWide(vm: VM): TemplateResult {
       <button type="button" class="hm-pill ${vm.shuffle ? 'on' : ''}" aria-pressed=${vm.shuffle} style="${pos(990, 190, 56, 22)}" @click=${() => vm.key('shuffle')}>${vm.shuffle ? 'ON' : 'OFF'}</button>` : nothing}
     ${c.repeat ? html`<div class="hm-lab" style="${pos(1062, 192)}">${t('repeat').toLocaleUpperCase('el')}</div>
       <button type="button" class="hm-pill ${vm.repeat !== 'off' ? 'on' : ''}" style="${pos(1132, 190, 56, 22)}" @click=${() => vm.key('repeat')}>${vm.repeat.toLocaleUpperCase('el')}</button>` : nothing}` : nothing}
-  ${sh('outputs') ? html`<div class="hm-lab or" style="${pos(898, 226)}">${t('play_on').toLocaleUpperCase('el')}</div>
+  ${sh('outputs') ? html`<div class="hm-lab or" style="${pos(898, 226)}">${t('play_on').toLocaleUpperCase('el')}</div>${spkBtn(vm, 'hm-pill', pos(1058, 222, 130, 22))}
     <div class="hm-outs" style="${pos(898, 250, 290, 108)}">${vm.outputs.map((o, i) => html`<button type="button" class="hm-out ${i === vm.sel ? 'on' : ''} ${o.na ? 'na' : ''}" @click=${() => vm.pick(i)}>${i === vm.sel ? '● ' : ''}${vm.outName(o).toLocaleUpperCase('el')}</button>`)}</div>` : nothing}
   <!-- bottom bar: transport -->
   <div style="${pill(12, 372, 90, 76, HC.la, 'left')}"></div>
@@ -334,7 +339,7 @@ export function compact(vm: VM): TemplateResult {
         ${favBtn(vm, 'tb')}
         ${vm.caps.mute ? html`<button type="button" class="tb ${vm.muted ? 'act' : ''}" aria-label=${t('mute')} @click=${() => vm.key('mute')}>${vm.muted ? '🔇' : '🔈'}</button>` : nothing}</div>
       <div class="cp-right">
-        ${sh('outputs') ? outputSelect(vm, con ? 'c' : 's') : nothing}
+        ${sh('outputs') ? html`${outputSelect(vm, con ? 'c' : 's')}${spkBtn(vm, 'tb', '', false)}` : nothing}
         ${sh('volume') ? (helm ? html`<div data-vk="h" role="slider" tabindex="0" aria-label=${t('volume')} class="hm-vseg cp-hvseg">
             ${Array.from({ length: 16 }, (_, i) => html`<i data-vseg=${i} style="left:${i * 10}px;width:7px;background:${i >= 14 ? '#ff5a4a' : '#ffcc99'}"></i>`)}</div>`
           : html`<div class="cp-knob">${knob('k', 44, 44, 64, con ? KNOB_ALU : KNOB_DARK, 12, t('volume'))}</div>`) : nothing}

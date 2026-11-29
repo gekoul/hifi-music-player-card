@@ -1,5 +1,6 @@
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { buildOutputs } from './discovery';
+import { F } from './features';
 import { BROWSER_CAPS, caps, type Caps } from './features';
 import { localizer, type Localize } from './localize';
 import { cardStyles } from './styles';
@@ -36,7 +37,7 @@ export class HifiMusicPlayerCard extends LitElement {
     _theme: { state: true },
     _layout: { state: true },
     _selId: { state: true },
-    _dlg: { state: true }, _dlgTab: { state: true },
+    _dlg: { state: true }, _dlgTab: { state: true }, _spk: { state: true },
     _menu: { state: true },
     _light: { state: true },
     _tick: { state: true },
@@ -48,6 +49,8 @@ export class HifiMusicPlayerCard extends LitElement {
   private _layout: 'wide' | 'compact' | 'mini' = 'wide';
   private _selId?: string;
   private _dlg = false;
+  /** the Speakers panel: play on several speakers, move the music to another one */
+  private _spk = false;
   /** phone view: the player or the media browser */
   private _dlgTab: 'player' | 'lib' = 'lib';
   private _menu = false;
@@ -277,6 +280,43 @@ export class HifiMusicPlayerCard extends LitElement {
     };
     map[k]?.();
   };
+  // ── speakers: groups and moving the music ──
+  private _grouping(o?: Output) { return !!o?.entity && !o.browser && ((Number(this.hass?.states[o.entity]?.attributes?.supported_features) || 0) & F.GROUPING) === F.GROUPING; }
+  /** Other speakers this one can play together with (same integration, grouping supported, online). */
+  private _joinable(o?: Output) { return this._grouping(o) ? this._outputs.filter((x) => x.id !== o!.id && !x.na && this._grouping(x) && x.integration === o!.integration) : []; }
+  /** Speakers the music can move to: Music Assistant moves a queue between its own players. */
+  private _movable(o?: Output) { return o?.ma ? this._outputs.filter((x) => x.id !== o.id && !x.na && x.ma && x.entity) : []; }
+  private _spkAvail(o?: Output) { return this._joinable(o).length > 0 || this._movable(o).length > 0; }
+  private _members(o?: Output): string[] { const m = o?.entity ? this.hass?.states[o.entity]?.attributes?.group_members : undefined; return Array.isArray(m) ? m : []; }
+  private async _join(o: Output, x: Output, on: boolean) {
+    try {
+      if (on) await this.hass!.callService('media_player', 'join', { entity_id: o.entity, group_members: [...new Set([...this._members(o).filter((e) => e !== o.entity), x.entity])] });
+      else await this.hass!.callService('media_player', 'unjoin', { entity_id: x.entity });
+    } catch (e: any) { this._spkMsg = String(e?.message || e); this._tick++; }
+  }
+  private async _move(o: Output, x: Output) {
+    try {
+      await this.hass!.callService('music_assistant', 'transfer_queue', { source_player: o.entity, auto_play: true }, { entity_id: x.entity });
+      this._spk = false;
+      this._pick(this._outputs.indexOf(x));
+    } catch (e: any) { this._spkMsg = String(e?.message || e); this._tick++; }
+  }
+  private _spkMsg = '';
+  private _speakers(vm: VM) {
+    const o = vm.out, t = this._t;
+    if (!o) return nothing;
+    const join = this._joinable(o), move = this._movable(o), mem = this._members(o);
+    const close = () => { this._spk = false; this._spkMsg = ''; };
+    return html`<div class="dlg spk" role="dialog" aria-modal="true" aria-label=${t('speakers')} @click=${(e: Event) => { if (e.target === e.currentTarget) close(); }} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') close(); }}>
+      <div class="spk-in ${this._theme}">
+        <div class="spk-h"><b>${t('speakers')}</b><button type="button" class="dlg-x" aria-label=${t('close')} @click=${close}>✕</button></div>
+        ${join.length ? html`<div class="spk-s">${t('play_together', { output: vm.outName(o) })}</div>
+          ${join.map((x) => { const on = mem.includes(x.entity!); return html`<label class="spk-r"><input type="checkbox" .checked=${on} @change=${(e: Event) => this._join(o, x, (e.target as HTMLInputElement).checked)}><span>${vm.outName(x)}</span>${x.area ? html`<small>${x.area}</small>` : nothing}</label>`; })}` : nothing}
+        ${move.length && vm.status !== 'idle' ? html`<div class="spk-s">${t('move_to')}</div>
+          <div class="spk-m">${move.map((x) => html`<button type="button" class="spk-b" @click=${() => this._move(o, x)}>${vm.outName(x)}</button>`)}</div>` : nothing}
+        ${this._spkMsg ? html`<div class="spk-err" role="alert">${this._spkMsg}</div>` : nothing}
+      </div></div>`;
+  }
   /** Music Assistant's "Favorite current song" button of the player's device, if there is one. */
   private _favKey = '';
   private _favCache = new Map<string, string | undefined>();
@@ -534,6 +574,7 @@ export class HifiMusicPlayerCard extends LitElement {
       toggleLibrary: () => { (this.renderRoot.querySelector('hifi-library') as any)?.toggle(); }, hasLibrary: !!this._libCfg(),
       setVol: (f) => this._sendVol(f * this._maxVol()),
       chips, short: live ? t('live').toLocaleUpperCase('el') : o?.browser ? 'BROWSER' : (an.length > 9 ? an.split(/\s+/).map((w) => w[0]).join('') : an).toLocaleUpperCase('el'),
+      speakers: this._spkAvail(o), openSpeakers: () => { this._spk = true; },
       fav: !!this._favBtn(o), faved: !!o && this._favKey === `${o.entity}|${a.media_title}`,
       caps: this._caps(o), shuffle: !!a.shuffle, repeat: String(a.repeat || 'off'), muted: !!a.is_volume_muted,
       light: this._light, brand: this._config.brand || '', model: this._config.model || '',
@@ -686,6 +727,7 @@ export class HifiMusicPlayerCard extends LitElement {
             : html`<hifi-library .hass=${this.hass} .cfg=${{ ...lib, view: 'list', height: Math.max(260, window.innerHeight - 150) }} .output=${vm.out} .caps=${vm.caps} .t=${this._t} .theme=${this._theme} .forceOpen=${true}
               .outName=${vm.out ? (vm.out.browser ? vm.outName(vm.out) : vm.out.name) : '—'} .storeKey=${this._key('lib')} .now=${now} .quality=${this._show('quality')} .light=${this._mode() === 'light'} .alexa=${this._config.alexa_fallback !== false} @hifi-refresh=${() => { this._tick++; }}></hifi-library>`}</div>
         </div></div>` : nothing}
+      ${this._spk ? this._speakers(vm) : nothing}
     </ha-card>`;
   }
 
@@ -723,6 +765,7 @@ export class HifiMusicPlayerCard extends LitElement {
   }
   protected override updated(ch: PropertyValues) {
     if (ch.has('_dlg') && this._dlg) this.renderRoot.querySelector<HTMLElement>('.dlg-x')?.focus();
+    if (ch.has('_spk') && this._spk) this.renderRoot.querySelector<HTMLElement>('.spk .dlg-x')?.focus();
     this._idle = false;   // canvases may be new: draw them once
     this.toggleAttribute('fonts', false);
     if (this._config?.fonts === 'system') this.setAttribute('fonts', 'system');

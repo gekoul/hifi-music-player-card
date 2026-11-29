@@ -114,5 +114,8 @@
   "favourite": "Favourite",
   "add_favourite": "Add to favourites",
   "in_favourites": "Added to favourites",
-  "fav_short": "FAV"
+  "fav_short": "FAV",
+  "speakers": "Speakers",
+  "play_together": "Play together with {output}",
+  "move_to": "Move the music to"
 }

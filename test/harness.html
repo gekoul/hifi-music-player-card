@@ -43,6 +43,14 @@ const tree = {
 };
 window.calls = [];
 const devices = {};
+if (q.has('group')) {
+  // a second Music Assistant speaker; both can group
+  const G = sf | 524288;
+  states['media_player.wiim_pro_6a20'].attributes.supported_features = G;
+  states['media_player.wiim_pro_6a20'].attributes.group_members = ['media_player.wiim_pro_6a20'];
+  states['media_player.soundbar_ma'] = st('media_player.soundbar_ma', 'idle', { friendly_name: 'Soundbar', supported_features: G, group_members: ['media_player.soundbar_ma'] });
+  entities['media_player.soundbar_ma'] = { entity_id: 'media_player.soundbar_ma', platform: 'music_assistant', area_id: 'living' };
+}
 if (q.has('echo')) {
   // an Echo in Music Assistant (no Alexa skill: every command fails) and the same Echo in Alexa Media Player
   states['media_player.echo_pop_2'] = st('media_player.echo_pop_2', 'idle', { friendly_name: 'Echo Pop', supported_features: sf });
@@ -55,7 +63,8 @@ if (q.has('echo')) {
 const hass = {
   services: { jellyha: { search: {}, play_music: {}, get_item: {} } }, states, entities, areas, devices, language: q.get('lang') || 'en', locale: { language: q.get('lang') || 'en' }, themes: { darkMode: true },
   hassUrl: (p) => 'http://ha.local' + p,
-  callService: async (d, s, data, target) => { window.calls.push([d, s, data, target]); if (s === 'clear_playlist') window.queueCleared = true; if ((target?.entity_id || data?.entity_id) === 'media_player.echo_pop_2') throw new Error('Failed to perform the action media_player/play_media. The command to the player failed'); if (window.maRadioFails && d === 'music_assistant' && s === 'play_media' && String(data.media_id).startsWith('library://radio')) throw new Error('No playable items found'); return {}; },
+  callService: async (d, s, data, target) => { window.calls.push([d, s, data, target]); if (d === 'media_player' && s === 'join') { const L = window.hass.states[data.entity_id]; window.hass = { ...window.hass, states: { ...window.hass.states, [data.entity_id]: { ...L, attributes: { ...L.attributes, group_members: [data.entity_id, ...data.group_members] } } } }; window.el.hass = window.hass; }
+    if (d === 'media_player' && s === 'unjoin') { const id = 'media_player.wiim_pro_6a20', L = window.hass.states[id]; window.hass = { ...window.hass, states: { ...window.hass.states, [id]: { ...L, attributes: { ...L.attributes, group_members: L.attributes.group_members.filter((e) => e !== data.entity_id) } } } }; window.el.hass = window.hass; } if (s === 'clear_playlist') window.queueCleared = true; if ((target?.entity_id || data?.entity_id) === 'media_player.echo_pop_2') throw new Error('Failed to perform the action media_player/play_media. The command to the player failed'); if (window.maRadioFails && d === 'music_assistant' && s === 'play_media' && String(data.media_id).startsWith('library://radio')) throw new Error('No playable items found'); return {}; },
   callWS: async (m) => {
     if (m.type === 'media_source/browse_media' && m.media_content_id.startsWith('media-source://radio_browser/country/')) {
       if (window.noRadioBrowser) throw new Error('not found');

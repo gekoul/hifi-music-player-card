@@ -114,5 +114,8 @@
   "favourite": "Αγαπημένο",
   "add_favourite": "Προσθήκη στα αγαπημένα",
   "in_favourites": "Προστέθηκε στα αγαπημένα",
-  "fav_short": "ΑΓΑΠ."
+  "fav_short": "ΑΓΑΠ.",
+  "speakers": "Ηχεία",
+  "play_together": "Παίξε μαζί με το {output}",
+  "move_to": "Μετακίνηση της μουσικής στο"
 }
