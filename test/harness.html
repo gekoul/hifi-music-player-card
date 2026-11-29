@@ -11,7 +11,7 @@ customElements.define('ha-icon', class extends HTMLElement { static get observed
 const q = new URLSearchParams(location.search);
 const W = +(q.get('w') || 1200);
 const now = new Date().toISOString();
-const sf = 1|2|4|8|16|32|512|4096|16384|32768|131072|262144|2097152;
+const sf = 1|2|4|8|16|32|512|4096|8192|16384|32768|131072|262144|2097152;
 const st = (id, s, a) => ({ entity_id: id, state: s, attributes: a });
 const states = {
   'media_player.wiim_pro_6a20': st('media_player.wiim_pro_6a20', 'playing', { friendly_name: 'WiiM Attic', supported_features: sf, volume_level: 0.42, media_title: 'Brothers in Arms', media_artist: 'Dire Straits', media_album_name: 'Brothers in Arms', media_duration: 420, media_position: 95, media_position_updated_at: now, app_name: 'Music Assistant', media_content_type: 'music', shuffle: false, repeat: 'off' }),
@@ -54,7 +54,7 @@ if (q.has('echo')) {
 const hass = {
   services: { jellyha: { search: {}, play_music: {}, get_item: {} } }, states, entities, areas, devices, language: q.get('lang') || 'en', locale: { language: q.get('lang') || 'en' }, themes: { darkMode: true },
   hassUrl: (p) => 'http://ha.local' + p,
-  callService: async (d, s, data, target) => { window.calls.push([d, s, data, target]); if ((target?.entity_id || data?.entity_id) === 'media_player.echo_pop_2') throw new Error('Failed to perform the action media_player/play_media. The command to the player failed'); if (window.maRadioFails && d === 'music_assistant' && s === 'play_media' && String(data.media_id).startsWith('library://radio')) throw new Error('No playable items found'); return {}; },
+  callService: async (d, s, data, target) => { window.calls.push([d, s, data, target]); if (s === 'clear_playlist') window.queueCleared = true; if ((target?.entity_id || data?.entity_id) === 'media_player.echo_pop_2') throw new Error('Failed to perform the action media_player/play_media. The command to the player failed'); if (window.maRadioFails && d === 'music_assistant' && s === 'play_media' && String(data.media_id).startsWith('library://radio')) throw new Error('No playable items found'); return {}; },
   callWS: async (m) => {
     if (m.type === 'media_source/browse_media' && m.media_content_id.startsWith('media-source://radio_browser/country/')) {
       if (window.noRadioBrowser) throw new Error('not found');
@@ -67,6 +67,7 @@ const hass = {
       if (m.entity_id === 'media_player.wiim_kitchen' || m.entity_id === 'media_player.wiim_pro_1') return { title: 'WiiM', children: [node('Presets', 'wiim_library/library_root/favorites', 'directory', true, false), node('Queue', 'wiim_library/library_root/playlists', 'directory', true, false), node('Camera', 'media-source://camera', 'app', true, false)] };
       return { title: 'x', children: [] };
     }
+    if (m.type === 'call_service' && m.service === 'get_queue') { const e = m.target.entity_id; return { response: { [e]: window.queueCleared ? { items: 0 } : { items: 12, current_item: { name: 'Brothers in Arms', media_item: { name: 'Brothers in Arms' } }, next_item: { name: 'Money for Nothing', media_item: { name: 'Money for Nothing' } } } } }; }
     if (m.type === 'config_entries/get') return [{ entry_id: 'MAENTRY', state: 'loaded' }];
     if (m.type === 'call_service' && m.service === 'get_library' && m.service_data.media_type === 'radio') return { response: { items: [{ name: 'Rock FM 96.9', media_type: 'radio', uri: 'library://radio/7', image: 'https://img.example/rockfm969logo.png' }] } };
     if (m.type === 'call_service' && m.service === 'get_library') return { response: { items: [{ name: 'Love over Gold', media_type: 'album', uri: 'library://album/1', artists: [{ name: 'Dire Straits' }] }] } };

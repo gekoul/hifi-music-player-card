@@ -22,7 +22,7 @@ test('recently played albums and stations come back at the top of Sources', asyn
   await lib(page, `(L) => [...L.querySelectorAll('.col')].pop().querySelector('.pa').click()`);   // Play all
   await page.reload();
   await page.waitForFunction(() => (window as any).el?.shadowRoot?.querySelector('hifi-library')?.shadowRoot?.querySelector('.r[data-c="0"]'));
-  expect(await lib<string>(page, `(L) => L.querySelector('.r[data-c="0"]').innerText`)).toContain('Recently played');
+  expect(await lib<string>(page, `(L) => L.querySelector('.col').innerText`)).toContain('Recently played');
   await clickRow(page, 0, 'Recently played');
   expect(await lib<string>(page, `(L) => [...L.querySelectorAll('.col')][1].innerText`)).toContain('Brothers in Arms');
   await page.evaluate(() => { (window as any).calls.length = 0; });

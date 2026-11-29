@@ -101,5 +101,14 @@
   "link_weak": "ασθενής σύνδεση",
   "kbps_unknown": "άγνωστος ρυθμός bit",
   "not_in_presets": "Ο σταθμός δεν είναι στις προεπιλογές",
-  "preset_n": "Προεπιλογή {n}"
+  "preset_n": "Προεπιλογή {n}",
+  "up_next": "Επόμενα",
+  "now_playing": "Παίζει τώρα",
+  "queue_empty": "Δεν υπάρχει τίποτα στη σειρά",
+  "queue_ma_only": "Τα επόμενα φαίνονται για τα players του Music Assistant και αυτόν τον browser",
+  "queue_more": "και άλλα {n} στη σειρά",
+  "move_up": "Πάνω",
+  "move_down": "Κάτω",
+  "remove": "Αφαίρεση",
+  "clear_queue": "Άδειασμα σειράς"
 }

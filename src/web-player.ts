@@ -132,6 +132,24 @@ class WebPlayerImpl {
     this.idx -= 2; this.next();
   }
   cur(): Track | undefined { return this.queue[this.idx]; }
+  /** Up next: play queue entry `i` now. */
+  jump(i: number) { if (i < 0 || i >= this.queue.length) return; this.idx = i - 1; this.next(); }
+  /** Up next: take entry `i` out (the playing track moves on to the next one). */
+  remove(i: number) {
+    if (i < 0 || i >= this.queue.length) return;
+    if (i === this.idx) { this.queue.splice(i, 1); this.idx--; this.next(); return; }
+    this.queue.splice(i, 1);
+    if (i < this.idx) this.idx--;
+    this.emit();
+  }
+  /** Up next: move entry `i` one place up (-1) or down (+1); the playing track keeps playing. */
+  move(i: number, d: -1 | 1) {
+    const j = i + d;
+    if (i < 0 || j < 0 || i >= this.queue.length || j >= this.queue.length) return;
+    [this.queue[i], this.queue[j]] = [this.queue[j], this.queue[i]];
+    if (this.idx === i) this.idx = j; else if (this.idx === j) this.idx = i;
+    this.emit();
+  }
 
   cmd(k: string, arg?: number) {
     const a = this.media();

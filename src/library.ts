@@ -18,7 +18,9 @@ interface Item {
   dur?: number;
   nav?: boolean;      // opens a column
   play?: boolean;     // can be played
-  src?: 'ms' | 'ma' | 'pb' | 'sec' | 'jh' | 'rec';
+  src?: 'ms' | 'ma' | 'pb' | 'sec' | 'jh' | 'rec' | 'queue' | 'wq' | 'mq';
+  /** place in this browser's queue (Up next) */
+  qi?: number;
   id?: string;        // media_content_id / MA uri / section key
   ctype?: string;     // media_content_type / MA media type
   mclass?: string;
@@ -45,6 +47,8 @@ interface Col {
   paged?: { media_type: string; offset: number; size: number; more?: boolean };
   /** items that stand alone (Recently played): playing one does not queue its neighbours */
   solo?: boolean;
+  /** Up next of a Music Assistant player: offer "Clear the queue" */
+  clear?: string;
 }
 interface BrowseNode {
   title: string;
@@ -147,6 +151,7 @@ export class HifiLibrary extends LitElement {
     if (ch.has('_cols') && this._inited) { NAV.set(this.storeKey, this._cols); if (this._pathReady) this._savePath(); }
     // follow when the track changes, and once the columns have loaded (after opening, or coming back to the page)
     if (ch.has('now') || ch.has('_cols') || ch.has('_open')) this._followNow();
+    if (ch.has('now') || ch.has('output')) this._refreshQueue();
     if (ch.has('now') || ch.has('output') || (ch.has('hass') && this._pending?.watch)) this._confirm();
   }
 
@@ -406,7 +411,7 @@ export class HifiLibrary extends LitElement {
     this._fold = f; LS.set(this.storeKey + ':fold', JSON.stringify([...f]));
   }
   private _ser(it?: Item): Saved | null {
-    if (!it || it.kind || (it as any).here || it.src === 'rec') return null;
+    if (!it || it.kind || (it as any).here || it.src === 'rec' || it.src === 'wq' || it.src === 'mq') return null;
     if (it.src === 'jh') {
       if (it.jk === 'dir') {
         const n = it.jdir!;
@@ -457,6 +462,38 @@ export class HifiLibrary extends LitElement {
     }
     return opened > 0;
   }
+  /**
+   * Up next. This browser: the whole queue, with play, move up / down and remove. A Music Assistant player:
+   * what plays now and next, and how many tracks are queued (Home Assistant gives no more than that), with
+   * "Clear the queue" when the player supports it.
+   */
+  private async _fillQueue(nc: Col) {
+    const o = this.output, t = this.t;
+    nc.wide = true; nc.clear = undefined;
+    if (o?.browser) {
+      const q = WebPlayer.queue, i0 = Math.max(0, WebPlayer.idx);
+      nc.items = q.slice(i0).map((tr, k) => ({ src: 'wq' as const, qi: i0 + k, t: tr.title || tr.url.split('/').pop() || '—', s: k === 0 ? t('now_playing') : tr.artist, img: tr.art, ic: k === 0 ? 'mdi:play' : 'mdi:music-note', play: true }));
+      if (!nc.items.length) nc.items = [{ kind: 'msg', t: t('queue_empty') }];
+      return;
+    }
+    if (!o?.entity || !o.ma) { nc.items = [{ kind: 'msg', t: t('queue_ma_only') }]; return; }
+    const r = await this._svc('music_assistant', 'get_queue', {}, { entity_id: o.entity }).catch(() => null);
+    const q = r?.[o.entity] || {};
+    const row = (x: any, s: string): Item => ({ src: 'mq', t: fixText(x?.name || x?.media_item?.name) || '—', s, img: x?.image || x?.media_item?.image || undefined, ic: 'mdi:music-note', play: false });
+    nc.items = [q.current_item && row(q.current_item, t('now_playing')), q.next_item && row(q.next_item, t('up_next'))].filter(Boolean) as Item[];
+    const n = Number(q.items) || 0;
+    if (n > nc.items.length) nc.items.push({ kind: 'msg', t: t('queue_more', { n: n - nc.items.length }) });
+    if (!nc.items.length) nc.items = [{ kind: 'msg', t: t('queue_empty') }];
+    else if (((this.hass?.states[o.entity]?.attributes?.supported_features || 0) & 8192)) nc.clear = o.entity;
+  }
+  /** Refill an open Up next column (after a change, or when the track changes). */
+  private _refreshQueue() {
+    const ci = this._cols.findIndex((c) => c.parent?.src === 'queue');
+    if (ci < 0) return;
+    const c = this._cols[ci];
+    void this._fillQueue(c).then(() => { this._cols = [...this._cols]; });
+  }
+  private _qAct(e: Event, f: () => void) { e.stopPropagation(); f(); this._refreshQueue(); }
   /** Recently played: albums, folders, playlists and stations (a track counts as its album or folder). */
   private _remember(it: Item, col?: Col) {
     const track = !it.nav && it.ctype !== 'radio' && !/radio_browser/.test(it.id || '');
@@ -482,6 +519,7 @@ export class HifiLibrary extends LitElement {
     const back = (NAV.get(this.storeKey) || []).filter((c) => !c.loading);
     if (back.length > 1) { this._cols = back; this._acted = true; }
     const items: Item[] = [];
+    items.push({ src: 'queue', t: this.t('up_next'), ic: 'mdi:playlist-play', nav: true });
     if (this._load<Saved[]>(':recent', []).length) items.push({ src: 'rec', t: this.t('recently_played'), ic: 'mdi:history', nav: true });
     const pins = (this.cfg.folders || []).filter((f) => f?.path);
     if (pins.length) {
@@ -601,6 +639,8 @@ export class HifiLibrary extends LitElement {
       const kids = (n.children || []).filter((x) => this._audioOnly(x) && !(it.id === undefined && x.media_content_id.startsWith('media-source://')) && !['app', 'game'].includes(x.media_class));
       nc.items = kids.map((x) => this._msItem(x, 'pb', it.entity));
       if (kids.some((x) => x.can_play && !x.can_expand)) { nc.wide = true; nc.playAll = it.id ? it : undefined; }
+    } else if (it.src === 'queue') {
+      await this._fillQueue(nc);
     } else if (it.src === 'rec') {
       const list = this._load<Saved[]>(':recent', []);
       nc.items = (await Promise.all(list.map((v) => this._revive(v).catch(() => null)))).filter(Boolean) as Item[];
@@ -737,6 +777,7 @@ export class HifiLibrary extends LitElement {
   private async _play(it: Item, enqueue?: 'next' | 'add', col?: Col, order?: 'shuffle' | 'inorder') {
     const out = this.output, t = this.t;
     if (!out || !this.hass) return;
+    if (it.src === 'wq') { WebPlayer.jump(it.qi!); this._refreshQueue(); return; }
     if (!enqueue) this._remember(order && col?.playAll ? col.playAll : it, col);
     if (col?.solo) col = undefined;
     if (!enqueue) this._playGen++;   // stops a folder that is still being queued
@@ -998,6 +1039,7 @@ export class HifiLibrary extends LitElement {
       <div class="ch">
         ${list && ci > 0 ? html`<button type="button" class="back" aria-label=${t('back')} @click=${() => { this._cols = this._cols.slice(0, ci); }}>‹</button>` : nothing}
         <span class="ct">${c.title}</span>${ci && count ? html`<span class="cn">${count}${c.paged?.more ? '+' : ''}</span>` : nothing}
+        ${c.clear ? html`<button type="button" class="pa" @click=${() => { void this.hass!.callService('media_player', 'clear_playlist', { entity_id: c.clear }).then(() => this._refreshQueue()); }}>${t('clear_queue').toLocaleUpperCase('el')}</button>` : nothing}
         ${c.playAll ? html`<button type="button" class="pa" title=${t('play_all')} @click=${() => this._play(c.playAll!, undefined, c, 'inorder')}>▶ ${t('play_all').toLocaleUpperCase('el')}</button>
           <button type="button" class="pa" title=${t('shuffle_play')} aria-label="${t('shuffle_play')} ${c.title}" @click=${() => this._play(c.playAll!, undefined, c, 'shuffle')}>⇄ ${t('shuffle').toLocaleUpperCase('el')}</button>` : nothing}
       </div>
@@ -1012,7 +1054,11 @@ export class HifiLibrary extends LitElement {
                 <span class="ri"><ha-icon icon=${it.ic || 'mdi:music'}></ha-icon>${it.img ? html`<img src=${it.img} loading="lazy" alt="" @error=${(e: Event) => (e.target as HTMLElement).remove()}>` : nothing}</span>
                 <span class="rt"><span class="rn">${it.t}</span>${it.s ? html`<span class="rs">${it.s}</span>` : nothing}</span>
                 ${this._isNow(it) ? html`<span class="eq" aria-label=${t('playing')}><i></i><i></i><i></i></span>` : nothing}
-                ${ci && it.play ? html`<span class="acts"><button type="button" class="rp" title=${t('play')} aria-label="${t('play')} ${it.t}" @click=${(e: Event) => { e.stopPropagation(); void this._play(it, undefined, c); }}>▶</button>
+                ${it.src === 'wq' ? html`<span class="acts qa">${it.qi === WebPlayer.idx ? nothing : html`<button type="button" class="rp" title=${t('play')} aria-label="${t('play')} ${it.t}" @click=${(e: Event) => this._qAct(e, () => WebPlayer.jump(it.qi!))}>▶</button>
+                  <button type="button" class="rq" title=${t('move_up')} aria-label="${t('move_up')} ${it.t}" ?disabled=${it.qi! <= WebPlayer.idx + 1} @click=${(e: Event) => this._qAct(e, () => WebPlayer.move(it.qi!, -1))}>↑</button>
+                  <button type="button" class="rq" title=${t('move_down')} aria-label="${t('move_down')} ${it.t}" ?disabled=${it.qi! >= WebPlayer.queue.length - 1} @click=${(e: Event) => this._qAct(e, () => WebPlayer.move(it.qi!, 1))}>↓</button>`}
+                  <button type="button" class="rq" title=${t('remove')} aria-label="${t('remove')} ${it.t}" @click=${(e: Event) => this._qAct(e, () => WebPlayer.remove(it.qi!))}>✕</button></span>`
+                : ci && it.play ? html`<span class="acts"><button type="button" class="rp" title=${t('play')} aria-label="${t('play')} ${it.t}" @click=${(e: Event) => { e.stopPropagation(); void this._play(it, undefined, c); }}>▶</button>
                   ${(it.src !== 'jh' && this.caps?.enqueue) || (it.src === 'ma' && this.output?.ma) || (it.src === 'jh' && this.output?.browser) ? html`<button type="button" class="rq" title=${t('play_next')} aria-label="${t('play_next')} ${it.t}" @click=${(e: Event) => { e.stopPropagation(); void this._play(it, 'next', c); }}>⤵</button>
                   <button type="button" class="rq" title=${t('add_queue')} aria-label="${t('add_queue')} ${it.t}" @click=${(e: Event) => { e.stopPropagation(); void this._play(it, 'add', c); }}>+</button>` : nothing}</span>` : nothing}
                 ${this.quality && it.fmt?.codec && !it.nav ? html`<span class="qt" title=${[it.fmt.codec, ...formatBadges(it.fmt)].join(' · ')}>${it.fmt.codec}${it.fmt.hires ? html`<b>HR</b>` : nothing}</span>` : nothing}
@@ -1098,6 +1144,8 @@ button:focus-visible,.r:focus-visible,input:focus-visible{outline:2px solid #7dd
 .qt b{color:var(--acc);font-weight:700}
 .rd{font-size:10px;color:#6f6f6f;font-family:ui-monospace,Menlo,Consolas,monospace}
 .rc{color:#555;font-size:14px;width:10px;text-align:center}
+.rq:disabled{opacity:.3;cursor:default}
+.qa{opacity:1!important;pointer-events:auto!important;position:static!important;transform:none!important;background:none!important;padding:0!important}
 .rp,.rq{flex:none;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;background:#15171a}
 .rp{border:1px solid var(--acc);color:var(--acc)}.rq{border:1px solid #444;color:#aaa}
 .rp:hover{background:var(--acc);color:var(--acc-ink,#000)}.rq:hover{color:#fff;border-color:#888}

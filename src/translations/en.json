@@ -101,5 +101,14 @@
   "link_weak": "link weak",
   "kbps_unknown": "bitrate unknown",
   "not_in_presets": "Station not in presets",
-  "preset_n": "Preset {n}"
+  "preset_n": "Preset {n}",
+  "up_next": "Up next",
+  "now_playing": "Now playing",
+  "queue_empty": "Nothing queued",
+  "queue_ma_only": "Up next is shown for Music Assistant players and This browser",
+  "queue_more": "and {n} more in the queue",
+  "move_up": "Move up",
+  "move_down": "Move down",
+  "remove": "Remove",
+  "clear_queue": "Clear the queue"
 }
