@@ -102,6 +102,7 @@ button:focus-visible,select:focus-visible,[role=slider]:focus-visible{box-shadow
 .tb.big{font-size:22px;background:#f4f6f8;color:#0c0d0f;box-shadow:0 0 18px color-mix(in srgb,var(--acc) 35%,transparent),0 6px 14px rgba(0,0,0,.6)}
 .tb.pill{border-radius:10px;font-size:9px;letter-spacing:.14em;background:transparent;color:#aab2bb;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
 .tb:active{transform:scale(.95)}
+.tb.fav{font-size:16px}.tb.fav.act{color:#ff5a6e;box-shadow:inset 0 0 0 1px #ff5a6e}
 .ob{border-radius:8px;display:flex;align-items:center;gap:8px;padding:0 10px;font:600 11px var(--hf);text-align:left;white-space:nowrap;overflow:hidden;background:rgba(255,255,255,.04);color:#aab2bb;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
 .ob .od{flex:none;width:6px;height:6px;border-radius:50%;background:#4a5058}
 .ob.on{background:color-mix(in srgb,var(--acc) 12%,transparent);color:#fff;box-shadow:inset 0 0 0 1px var(--acc)}.ob.on .od{background:var(--acc);box-shadow:0 0 6px var(--acc)}

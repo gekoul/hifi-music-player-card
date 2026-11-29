@@ -51,6 +51,9 @@ export interface VM {
   fmtBadges: string[];
   skip: { back: number; forward: number };
   srcLine: string;
+  /** the selected player has Music Assistant's favourite button; `faved`: pressed for this track */
+  fav: boolean;
+  faved: boolean;
   key: (k: string) => void;
   pick: (i: number) => void;
   setTheme: (t: ThemeId) => void;
@@ -107,6 +110,9 @@ export const artBox = (vm: VM) => html`${vm.placeholder ? html`<img alt="" src=$
   ${vm.art ? html`<img alt="" src=${vm.art} style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" @error=${(e: Event) => { (e.target as HTMLElement).hidden = true; }}>` : nothing}`;
 
 interface Btn { k: string; ic: string; label: string; size: number }
+const favBtn = (vm: VM, cls: string, style = '') => vm.fav ? html`<button type="button" class="${cls} fav ${vm.faved ? 'act' : ''}" style=${style} aria-pressed=${vm.faved}
+  title=${vm.t(vm.faved ? 'in_favourites' : 'add_favourite')} aria-label=${vm.t(vm.faved ? 'in_favourites' : 'add_favourite')} @click=${() => vm.key('fav')}>${vm.faved ? '♥' : '♡'}</button>` : nothing;
+
 function transport(vm: VM): Btn[] {
   const c = vm.caps, t = vm.t, b: Btn[] = [];
   if (c.shuffle) b.push({ k: 'shuffle', ic: '⇄', label: t('shuffle'), size: 30 });
@@ -141,6 +147,7 @@ export function streamerWide(vm: VM): TemplateResult {
   <div class="s-src" style="${pos(40, 394, 300)}">${vm.srcLine}</div>` : nothing}
   <div class="s-status" style="${pos(X, 44)}">${statusHTML(vm)}</div>
   ${sh('chips') ? html`<div style="${pos(X, 64, IW, 22)}display:flex;gap:6px">${vm.chips.map(([c, k]) => html`<span class="chip ${k}">${c}</span>`)}</div>` : nothing}
+  ${favBtn(vm, 'tb', pos(X + IW - 32, 56, 32, 32))}
   <div class="s-title" style="${pos(X, 96, IW)}">${vm.title}</div>
   <div class="s-artist" style="${pos(X, 144, IW)}">${vm.artist}</div>
   <div class="s-album" style="${pos(X, 170, IW)}">${vm.album}</div>
@@ -179,6 +186,7 @@ export function consoleWide(vm: VM): TemplateResult {
   if (c.stop) keys.push(['stop', '■', t('stop')]);
   if (c.seek) keys.push(['ff', '▶▶', `${vm.skip.forward}s`]);
   if (c.next) keys.push(['next', '⏭', t('next')]);
+  if (vm.fav) keys.push(['fav', vm.faved ? '♥' : '♡', t('favourite')]);
   const kw = keys.length ? Math.min(114, (856 - (keys.length - 1) * 8) / keys.length) : 0;
   const sw: [string, string, boolean][] = [];
   if (c.shuffle) sw.push(['shuffle', t('shuffle'), vm.shuffle]);
@@ -188,7 +196,7 @@ export function consoleWide(vm: VM): TemplateResult {
   const n = vm.outputs.length, list = n <= 9;
   const step = n > 1 ? 120 / (n - 1) : 0;
   const selA = list ? -60 + vm.sel * step : 0;
-  const on = (k: string) => (k === 'play' && vm.status === 'playing') || (k === 'pause' && vm.status === 'paused') || (k === 'stop' && vm.status === 'idle');
+  const on = (k: string) => (k === 'play' && vm.status === 'playing') || (k === 'pause' && vm.status === 'paused') || (k === 'stop' && vm.status === 'idle') || (k === 'fav' && vm.faved);
   const R = vm.radio;
   const mode = R ? [`${vm.status === 'paused' ? '❚❚' : '▶'} ${t('radio').toLocaleUpperCase('el')}`, (vm.out ? vm.outName(vm.out) : '—').toLocaleUpperCase('el'), R.stream].filter(Boolean).join(' · ')
     : vm.status === 'playing' ? `▶ ${t('play').toLocaleUpperCase('el')}` : vm.status === 'paused' ? `❚❚ ${t('pause').toLocaleUpperCase('el')}` : vm.status === 'unavailable' ? `— ${t('offline').toLocaleUpperCase('el')}` : `■ ${t('stop').toLocaleUpperCase('el')}`;
@@ -216,7 +224,7 @@ export function consoleWide(vm: VM): TemplateResult {
   </div>
   ${sh('spectrum') ? html`<div style="${pos(60, 238, 856, 70)}border-radius:6px;background:#050506;overflow:hidden;${WELL}">
     <canvas data-cv="spc" data-pal="c" width="1664" height="100" style="${pos(12, 10, 832, 50)}"></canvas>${GLASS}</div>` : nothing}
-  ${keys.map(([k, ic, l], i) => html`<button type="button" class="ck ${on(k) ? 'on' : ''}" style="${pos(60 + i * (kw + 8), 334, kw, 42)}" aria-label=${l} @click=${() => vm.key(k)}><span>${ic}</span><span>${l.toLocaleUpperCase('el')}</span></button>`)}
+  ${keys.map(([k, ic, l], i) => html`<button type="button" class="ck ${on(k) ? 'on' : ''}" style="${pos(60 + i * (kw + 8), 334, kw, 42)}" aria-label=${k === 'fav' ? t(vm.faved ? 'in_favourites' : 'add_favourite') : l} @click=${() => vm.key(k)}><span>${ic}</span><span>${l.toLocaleUpperCase('el')}</span></button>`)}
   ${sh('switches') ? sw.map(([k, l, v], i) => html`<button type="button" class="tg ${v ? 'on' : ''}" aria-pressed=${v} style="${pos(60 + i * 150, 396)}" @click=${() => vm.key(k)}><span class="sw"><i></i></span><span class="tl">${l.toLocaleUpperCase('el')}</span></button>`) : nothing}
   ${sh('outputs') ? (list ? html`
     <button type="button" aria-label=${t('next_output')} style="${pos(936, 96, 72, 72)}border-radius:50%;cursor:pointer;background:radial-gradient(circle at 45% 30%,#f6f7f8,#b8bcc2 60%,#7c8188);box-shadow:inset 0 2px 2px rgba(255,255,255,.8),0 4px 8px rgba(0,0,0,.6),0 0 0 1px #000" @click=${vm.nextOutput}>
@@ -247,8 +255,9 @@ export function helmWide(vm: VM): TemplateResult {
   if (c.stop) keys.push(['stop', '■', t('stop'), HC.rd]);
   if (c.seek) keys.push(['ff', '▶▶', `${vm.skip.forward} S`, HC.bl]);
   if (c.next) keys.push(['next', '⏭', t('next'), HC.la]);
+  if (vm.fav) keys.push(['fav', vm.faved ? '♥' : '♡', t('fav_short'), HC.rd]);
   const kw = keys.length ? Math.min(106, (776 - (keys.length - 1) * 6) / keys.length) : 0;
-  const on = (k: string) => (k === 'play' && vm.status === 'playing') || (k === 'pause' && vm.status === 'paused') || (k === 'stop' && vm.status === 'idle');
+  const on = (k: string) => (k === 'play' && vm.status === 'playing') || (k === 'pause' && vm.status === 'paused') || (k === 'stop' && vm.status === 'idle') || (k === 'fav' && vm.faved);
   const segs = 24;
   const f = vm.fmt, khz = f?.rate ? (Number.isInteger(f.rate / 1000) ? String(f.rate / 1000) : (f.rate / 1000).toFixed(1)) : '';
   const blocks: [string, string, string][] = [
@@ -294,7 +303,7 @@ export function helmWide(vm: VM): TemplateResult {
     <div class="hm-outs" style="${pos(898, 250, 290, 108)}">${vm.outputs.map((o, i) => html`<button type="button" class="hm-out ${i === vm.sel ? 'on' : ''} ${o.na ? 'na' : ''}" @click=${() => vm.pick(i)}>${i === vm.sel ? '● ' : ''}${vm.outName(o).toLocaleUpperCase('el')}</button>`)}</div>` : nothing}
   <!-- bottom bar: transport -->
   <div style="${pill(12, 372, 90, 76, HC.la, 'left')}"></div>
-  ${keys.map(([k, ic, l, col], i) => html`<button type="button" class="hm-key ${on(k) ? 'on' : ''}" aria-label=${l} style="${pos(108 + i * (kw + 6), 372, kw, 76)}background:${col}" @click=${() => vm.key(k)}><span>${ic}</span><span>${l.toLocaleUpperCase('el')}</span></button>`)}
+  ${keys.map(([k, ic, l, col], i) => html`<button type="button" class="hm-key ${on(k) ? 'on' : ''}" aria-label=${k === 'fav' ? t(vm.faved ? 'in_favourites' : 'add_favourite') : l} style="${pos(108 + i * (kw + 6), 372, kw, 76)}background:${col}" @click=${() => vm.key(k)}><span>${ic}</span><span>${l.toLocaleUpperCase('el')}</span></button>`)}
   ${vm.hasLibrary ? html`<button type="button" class="hm-lib" style="${pill(898, 372, 290, 76, HC.pu, 'right')}" @click=${vm.toggleLibrary}>${t('library').toLocaleUpperCase('el')} ▾</button>`
     : html`<div style="${pill(898, 372, 290, 76, HC.pu, 'right')}"></div>`}`;
 }
@@ -322,6 +331,7 @@ export function compact(vm: VM): TemplateResult {
     <div class="cp-bot">
       <div class="cp-tr">${btns.map((b) => html`<button type="button" class="tb ${b.size === 62 ? 'big' : ''} ${(b.k === 'shuffle' && vm.shuffle) || (b.k === 'repeat' && vm.repeat !== 'off') ? 'act' : ''}" aria-label=${b.label} @click=${() => vm.key(b.k)}>${b.ic}</button>`)}
         ${vm.caps.stop ? html`<button type="button" class="tb" aria-label=${t('stop')} @click=${() => vm.key('stop')}>■</button>` : nothing}
+        ${favBtn(vm, 'tb')}
         ${vm.caps.mute ? html`<button type="button" class="tb ${vm.muted ? 'act' : ''}" aria-label=${t('mute')} @click=${() => vm.key('mute')}>${vm.muted ? '🔇' : '🔈'}</button>` : nothing}</div>
       <div class="cp-right">
         ${sh('outputs') ? outputSelect(vm, con ? 'c' : 's') : nothing}

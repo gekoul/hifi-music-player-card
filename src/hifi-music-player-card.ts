@@ -249,6 +249,12 @@ export class HifiMusicPlayerCard extends LitElement {
     const o = this._out(); if (!o) return;
     const a = this._view(o).attributes, sk = this._skip();
     if (k === 'light') { this._light = !this._light; LS.set(this._key('light'), this._light ? '1' : '0'); return; }
+    if (k === 'fav') {
+      const b = this._favBtn(o); if (!b) return;
+      void this.hass!.callService('button', 'press', { entity_id: b });
+      this._favKey = `${o.entity}|${a.media_title}`; this._tick++;
+      return;
+    }
     if (k === 'toggle') k = this._state === 'playing' ? (this._caps(o).pause ? 'pause' : 'stop') : 'play';
     if (o.browser) {
       if (k === 'rew') WebPlayer.cmd('seek', this._pos() - sk.back);
@@ -271,6 +277,18 @@ export class HifiMusicPlayerCard extends LitElement {
     };
     map[k]?.();
   };
+  /** Music Assistant's "Favorite current song" button of the player's device, if there is one. */
+  private _favKey = '';
+  private _favCache = new Map<string, string | undefined>();
+  private _favBtn(o?: Output): string | undefined {
+    if (!o?.entity || o.browser || !o.ma || !this.hass) return undefined;
+    if (!this._favCache.has(o.entity)) {
+      const dev = this.hass.entities?.[o.entity]?.device_id;
+      const b = dev ? Object.values(this.hass.entities || {}).find((e) => e.device_id === dev && e.platform === 'music_assistant' && e.entity_id.startsWith('button.') && /favou?rite/i.test(e.entity_id)) : undefined;
+      this._favCache.set(o.entity, b?.entity_id);
+    }
+    return this._favCache.get(o.entity);
+  }
   private _skip() { return { back: this._config.skip?.back ?? 10, forward: this._config.skip?.forward ?? 30 }; }
   private _step() { return this._config.volume?.step ?? 0.02; }
   private _maxVol() { return clamp(this._config.volume?.max ?? 1, 0.05, 1); }
@@ -516,6 +534,7 @@ export class HifiMusicPlayerCard extends LitElement {
       toggleLibrary: () => { (this.renderRoot.querySelector('hifi-library') as any)?.toggle(); }, hasLibrary: !!this._libCfg(),
       setVol: (f) => this._sendVol(f * this._maxVol()),
       chips, short: live ? t('live').toLocaleUpperCase('el') : o?.browser ? 'BROWSER' : (an.length > 9 ? an.split(/\s+/).map((w) => w[0]).join('') : an).toLocaleUpperCase('el'),
+      fav: !!this._favBtn(o), faved: !!o && this._favKey === `${o.entity}|${a.media_title}`,
       caps: this._caps(o), shuffle: !!a.shuffle, repeat: String(a.repeat || 'off'), muted: !!a.is_volume_muted,
       light: this._light, brand: this._config.brand || '', model: this._config.model || '',
       show: this._show, themeSwitch: this._show('theme_switch'), theme: this._theme, skip: this._skip(),

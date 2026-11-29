@@ -83,12 +83,13 @@ test('keyboard: the theme menu comes first, the seek bar is a slider, search fin
   await load(page);
   await page.click('body', { position: { x: 1, y: 1 } });
   const order: string[] = [];
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < 3; i++) {
     await page.keyboard.press('Tab');
     order.push(await page.evaluate(() => { let a: any = document.activeElement; while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement; return a.getAttribute('aria-label') || a.textContent.trim(); }));
   }
   expect(order[0]).toContain('Theme');
-  expect(order[1]).toBe('Position');
+  expect(order[1]).toBe('Add to favourites');   // the heart sits above the title
+  expect(order[2]).toBe('Position');
   await page.evaluate(() => { (window as any).calls.length = 0; });
   await page.keyboard.press('ArrowRight');
   await expect.poll(async () => (await calls(page)).find((c: any[]) => c[1] === 'media_seek')?.[2].seek_position).toBeGreaterThan(120);

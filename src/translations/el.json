@@ -110,5 +110,9 @@
   "move_up": "Πάνω",
   "move_down": "Κάτω",
   "remove": "Αφαίρεση",
-  "clear_queue": "Άδειασμα σειράς"
+  "clear_queue": "Άδειασμα σειράς",
+  "favourite": "Αγαπημένο",
+  "add_favourite": "Προσθήκη στα αγαπημένα",
+  "in_favourites": "Προστέθηκε στα αγαπημένα",
+  "fav_short": "ΑΓΑΠ."
 }

@@ -110,5 +110,9 @@
   "move_up": "Move up",
   "move_down": "Move down",
   "remove": "Remove",
-  "clear_queue": "Clear the queue"
+  "clear_queue": "Clear the queue",
+  "favourite": "Favourite",
+  "add_favourite": "Add to favourites",
+  "in_favourites": "Added to favourites",
+  "fav_short": "FAV"
 }

@@ -24,7 +24,8 @@ const states = {
   'input_select.music_output': st('input_select.music_output', 'WiiM Attic', { options: ['WiiM Attic', 'Kitchen Echo'] }),
 };
 const entities = {
-  'media_player.wiim_pro_6a20': { entity_id: 'media_player.wiim_pro_6a20', platform: 'music_assistant', area_id: 'attic' },
+  'media_player.wiim_pro_6a20': { entity_id: 'media_player.wiim_pro_6a20', platform: 'music_assistant', area_id: 'attic', device_id: 'dev_ma_wiim' },
+  'button.wiim_attic_favorite_current_song': { entity_id: 'button.wiim_attic_favorite_current_song', platform: 'music_assistant', device_id: 'dev_ma_wiim' },
   'media_player.wiim_pro_1': { entity_id: 'media_player.wiim_pro_1', platform: 'linkplay', area_id: 'attic' },
   'media_player.kitchen_echo': { entity_id: 'media_player.kitchen_echo', platform: 'alexa_devices', area_id: 'kitchen' },
   'media_player.tv': { entity_id: 'media_player.tv', platform: 'samsungtv', area_id: 'living' },
