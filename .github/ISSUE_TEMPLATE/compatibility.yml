@@ -20,8 +20,20 @@ body:
         - label: Volume
         - label: Mute
         - label: Shuffle / repeat
-        - label: Playing from the media browser
+        - label: Playing from the media browser (folder, album)
+        - label: Playing a radio station
         - label: Queue (play next / add)
+        - label: Up next lists what plays now and next
+        - label: "Speakers: play together with another speaker"
+        - label: "Speakers: move the music to another speaker"
+        - label: Favourite button (Music Assistant)
+        - label: The card says "Playing on …" after "Sent to …"
+  - type: input
+    id: version
+    attributes: { label: Card version, description: "Settings → Marketplace → HiFi Music Player" }
+  - type: input
+    id: ha
+    attributes: { label: Home Assistant version }
   - type: textarea
     id: notes
-    attributes: { label: Notes }
+    attributes: { label: Notes, description: "What failed, the message the card showed, and any error from Settings → System → Logs. See COMPATIBILITY.md." }

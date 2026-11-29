@@ -15,8 +15,9 @@ A Home Assistant dashboard card that looks and works like premium hi-fi gear. It
 - **This browser** output: plays on the device showing the dashboard, with real level meters and spectrum. Radio stations included.
 - **Radio mode**: when a live stream gives no real audio levels, the meters show real stream information instead of staying dark: buffer health, bitrate, station, clock and time on air.
 - **Echo speakers**: radio through Alexa when Music Assistant's Alexa skill isn't set up, with a clear notice about it.
+- **Speakers**: play on several speakers together, or move the music to another speaker. **Up next** shows the queue. **♡** adds the playing track to Music Assistant favourites.
 - Lays itself out for any width: wide, compact (tablets) and mini (phones), with tap areas of at least 44 px on tablets and phones.
-- Visual editor with a **Basic** page, English and Greek, keyboard and screen-reader friendly.
+- Dark and light colours in every theme. Visual editor with a **Basic** page. English, Greek, German, French, Spanish and Italian. Keyboard and screen-reader friendly.
 
 ## Install
 
@@ -88,9 +89,11 @@ Everything can be set in the visual editor (edit the dashboard, click the card, 
 
 | Theme | Look |
 | --- | --- |
-| **Streamer** | Black glass, large artwork, spectrum and level meters. Dark, light or following Home Assistant (`mode`). |
+| **Streamer** | Black glass, large artwork, spectrum and level meters. |
 | **VU Console** | Brushed aluminium, two needle VU meters, a display window, your brand and model text on the face. |
 | **Helm** | Retro-futuristic control panel: coloured side blocks (output, volume, kHz, bit, kbps), pill keys, a segmented volume bar. Long titles wrap onto two lines; blocks without a value stay plain colour. |
+
+Every theme has dark and light colours: `mode: light`, or `mode: auto` to follow Home Assistant's dark / light setting (the light VU Console has a silver face, the light Helm a warm paper background). The media browser follows.
 
 The **theme menu** (top right of the card) switches between them; each browser remembers its choice. Limit the menu with `themes`, hide it with `theme_switch: false`. Each theme has its own layout for wide cards, tablets (compact) and phones (mini).
 
@@ -128,7 +131,7 @@ YAML reference. All of it is also in the editor.
 | `themes` | all | Themes offered in the theme menu, e.g. `[streamer, helm]` |
 | `theme_switch` | `true` | Show the theme menu on the card |
 | `remember_theme` | `true` | Remember the theme per browser |
-| `mode` | `dark` | Streamer colours: `dark`, `light`, `auto` (follows Home Assistant) |
+| `mode` | `dark` | Colours of every theme and the media browser: `dark`, `light`, `auto` (follows Home Assistant) |
 | `accent` | per theme | Accent colour, e.g. `"#7dd3fc"` (teal for Streamer, amber for Console, orange for Helm) |
 | `spectrum_colors` | from accent | List of colours, bottom to top |
 | `brand`, `model` | empty | Text printed on the Console face (Helm shows `brand` in its top bar) |
@@ -159,7 +162,7 @@ YAML reference. All of it is also in the editor.
 | `radio_buffer` | `20` | Seconds of buffer that count as full on the meters |
 | `reduced_motion` | `auto` | Follows the system setting; `true` freezes meters |
 | `pause_offscreen` | `true` | Stop drawing when the card is off screen |
-| `language` | HA language | `en` or `el` |
+| `language` | HA language | `en`, `el`, `de`, `fr`, `es` or `it`. To add a language, see [CONTRIBUTING.md](CONTRIBUTING.md) |
 | `key` | from the players | Name for what this card remembers per browser (output, theme, drawer). Set different keys when two cards with the same players should remember separately |
 
 ### Media browser
@@ -190,6 +193,18 @@ YAML reference. All of it is also in the editor.
 - Keyboard: arrow keys move between rows and columns, Enter plays. On the player, Tab goes theme menu → seek bar (← → to skip, Home / End) → transport → volume (arrow keys) → outputs → media browser.
 - On phones, tapping the mini player opens a full-screen view: the media browser, the output selector, and a **Player** tab with all the controls. A small now-playing bar stays at the top.
 - Track rows show a small codec tag (`FLAC`, `MP3`, `HR` for hi-res) when it is known.
+- **Up next** at the top of Sources shows the queue. For This browser: the whole queue, with ▶ (play now), ↑ ↓ (move) and ✕ (remove). For Music Assistant players: what plays now and next and how many more are queued (Home Assistant reports no more than that), with **Clear the queue**.
+
+## Speakers
+
+The **⧉ Speakers** button next to the outputs (it shows only when there is something to do) opens a panel:
+
+- **Play together with …**: tick other speakers to play the same music on them. Only speakers of the same integration that support grouping are listed (Music Assistant players, Sonos, and similar). Untick to take one out.
+- **Move the music to …**: Music Assistant moves what is playing, with its queue, to another of its players and carries on there. The card switches to that speaker.
+
+## Favourites
+
+On Music Assistant players the card shows **♡** (a heart above the title in Streamer, a FAVOURITE / FAV key in VU Console and Helm). It adds the playing track or station to Music Assistant's favourites, through the player's *Favorite current song* button, and turns into **♥**.
 
 ### How it finds your music
 
@@ -293,7 +308,7 @@ Turn this off with `alexa_fallback: false` (or the switch in the editor). Withou
 | Echo through Music Assistant without the Alexa skill | Radio through Alexa Media Player |
 | Sonos, Google Cast, DLNA, HEOS, MusicCast, Bluesound, Spotify, Apple TV, Kodi, Plex | Not yet tested — reports welcome |
 
-Use the **Player compatibility** issue form to add yours.
+What works per feature, and how to test and report your player: [COMPATIBILITY.md](COMPATIBILITY.md). Use the **Player compatibility** issue form to add yours.
 
 ## Development
 

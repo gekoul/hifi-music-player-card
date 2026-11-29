@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.0-rc.1 — 2026-11-29
+
+Release candidate for 1.0.0.
+
+- **Up next**: the queue at the top of Sources. This browser: the whole queue, with play, move up / down and remove. Music Assistant players: now, next and how many more, with Clear the queue.
+- **Light colours for every theme**: `mode: light` / `auto` now also gives VU Console a silver face and Helm a warm paper background; the media browser and the phone view follow.
+- **Favourite**: ♡ adds the playing track or station to Music Assistant favourites.
+- **Speakers panel**: play on several speakers together (grouping), and move the music to another Music Assistant player (queue transfer).
+- **Languages**: German, French, Spanish and Italian, a test that every language has every key, and a translation guide (CONTRIBUTING.md).
+- **Compatibility**: COMPATIBILITY.md with results per feature and how to test a player; a fuller report form.
+- Fix: an Echo playing radio through Alexa no longer gets a false "hasn't started" warning.
+
 ## 1.0.0-beta.12 — 2026-11-29
 
 - **Radio mode**: when a live stream plays without real levels (a stream from another server in this browser, or any speaker), the meters show real stream information instead of staying dark. Streamer: a 2-minute buffer-health graph, bitrate and buffer rows, time on air and the clock. VU Console: SIGNAL and KBPS needle meters, a tuner dial with your presets, a radio-style display. Helm: buffer health in the Helm colours, KB / BF rows, big clock with time on air. New options `radio_mode`, `radio_presets`, `radio_buffer`.
