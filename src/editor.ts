@@ -18,7 +18,7 @@ const LABELS: Record<string, string> = {
   layout: 'Layout', max_height: 'Maximum height (px)', idle_text: 'Text when nothing plays',
   art: 'Artwork', spectrum: 'Spectrum', meters: 'Level meters / VU', seek: 'Seek bar', outputs: 'Output selector', switches: 'Switches (Console)', chips: 'Badges', volume: 'Volume knob', quality: 'Audio format (codec, resolution, bitrate)',
   back: 'Skip back (s)', forward: 'Skip forward (s)', step: 'Volume step (0–1)', max: 'Maximum volume (0–1)', confirm_timeout: 'Wait for the player to confirm volume (s)',
-  visualizer: 'Visualiser', reduced_motion: 'Reduced motion', pause_offscreen: 'Pause animation when off screen', language: 'Language',
+  visualizer: 'Visualiser', radio_mode: 'Radio mode', reduced_motion: 'Reduced motion', pause_offscreen: 'Pause animation when off screen', language: 'Language',
 };
 const sel = (options: [string, string][]) => ({ select: { mode: 'dropdown', options: options.map(([value, label]) => ({ value, label })) } });
 
@@ -243,6 +243,7 @@ export class HifiMusicPlayerCardEditor extends LitElement {
     ], (v) => this._merge(['volume'], v))}
     ${this._form(this._config, [
       { name: 'visualizer', selector: sel([['auto', 'Real levels only'], ['animated', 'Animate when no real levels'], ['off', 'Off']]) },
+      { name: 'radio_mode', selector: sel([['auto', 'Stream information on the meters'], ['off', 'Off']]) },
       { name: 'pause_offscreen', selector: { boolean: {} } },
       { name: 'language', selector: sel([['', 'Home Assistant language'], ['en', 'English'], ['el', 'Ελληνικά']]) },
     ], (v) => this._merge(null, v))}`;

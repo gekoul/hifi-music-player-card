@@ -134,3 +134,24 @@ export async function radioStreams(st: { uri?: string; name: string; img?: strin
   const a = typeof document !== 'undefined' ? document.createElement('audio') : null;
   return orderUrls(await radioCandidates(st, ha, countries), typeof location !== 'undefined' && location.protocol === 'https:', !!a?.canPlayType('application/vnd.apple.mpegurl'));
 }
+
+const fmtCache = new Map<string, Promise<{ codec?: string; kbps?: number } | undefined>>();
+/**
+ * Codec and bitrate of a radio stream, as the Radio Browser directory lists it for that stream address
+ * (http and https forms are both tried). Undefined when the directory doesn't know the stream.
+ */
+export function streamFormat(url: string): Promise<{ codec?: string; kbps?: number } | undefined> {
+  const key = String(url || '').replace(/^https?:\/\//i, '').replace(/\/$/, '');
+  if (!key) return Promise.resolve(undefined);
+  if (!fmtCache.has(key)) {
+    fmtCache.set(key, (async () => {
+      for (const u of [`https://${key}`, `http://${key}`]) {
+        const r = await api<RbStation[]>(`/json/stations/byurl?url=${encodeURIComponent(u)}`);
+        const s = r?.find((x) => x.bitrate || x.codec);
+        if (s) return { codec: s.codec && s.codec.toUpperCase() !== 'UNKNOWN' ? s.codec.toUpperCase() : undefined, kbps: s.bitrate || undefined };
+      }
+      return undefined;
+    })());
+  }
+  return fmtCache.get(key)!;
+}

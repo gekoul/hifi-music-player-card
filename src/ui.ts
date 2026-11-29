@@ -1,4 +1,5 @@
 import { html, svg, nothing, type TemplateResult } from 'lit';
+import { KBPS_SCALE } from './radio-mode';
 
 export const SW = 1200;
 export const SH = 460;
@@ -47,29 +48,48 @@ export function knob(id: string, cx: number, cy: number, d: number, face: string
 }
 
 /** Needle VU meter face. The needle (data-ndl) is rotated from -48° to +42° by the card. */
-export function vu(x: number, y: number, w: number, h: number, ch: 'L' | 'R', label: string): TemplateResult {
+/**
+ * Needle meter face. `scale`: the music VU scale, or the radio scales: SIGNAL 0–5 (buffer health; red when low)
+ * and KBPS 32–320 (stream bitrate). Same needle and angles (-48°..42°) in all three.
+ */
+export function vu(x: number, y: number, w: number, h: number, ch: 'L' | 'R', label: string, scale: 'vu' | 'signal' | 'kbps' = 'vu', title?: string): TemplateResult {
   const R = Math.min(h + 6, (w / 2 - 16) / Math.sin(48 * Math.PI / 180));
   const cx = w / 2, cy = R < h + 6 ? R + 38 * (h / 160) : h + 40;
   const small = h < 120;
-  const marks: [number, number][] = [[-20, -48], [-10, -32], [-7, -22], [-5, -14], [-3, -4], [-2, 2], [-1, 8], [0, 16], [1, 24], [2, 32], [3, 42]];
   const P = (r: number, a: number) => [cx + r * Math.sin(a * Math.PI / 180), cy - r * Math.cos(a * Math.PI / 180)];
   const arc = (r: number, a0: number, a1: number, col: string, sw: number) => {
     const [x0, y0] = P(r, a0), [x1, y1] = P(r, a1);
     return svg`<path d="M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}" fill="none" stroke=${col} stroke-width=${sw}></path>`;
   };
-  const ticks = marks.map(([v, a]) => {
-    const col = v > 0 ? '#b3261e' : '#2a2622';
+  const tick = (a: number, col: string, sw: number, txt?: string | number, fs = 11) => {
     const [x1, y1] = P(R - 14, a), [x2, y2] = P(R, a), [tx, ty] = P(R + 12, a);
-    return svg`<line x1=${x1.toFixed(1)} y1=${y1.toFixed(1)} x2=${x2.toFixed(1)} y2=${y2.toFixed(1)} stroke=${col} stroke-width=${[-20, -10, 0, 3].includes(v) ? 2 : 1.3}></line>
-      ${small && ![-20, -10, 0, 3].includes(v) ? nothing : svg`<text x=${tx.toFixed(1)} y=${(ty + 4).toFixed(1)} text-anchor="middle" font-family="Inter,sans-serif" font-size=${small ? 9 : 11} font-weight="600" fill=${col}>${Math.abs(v)}</text>`}`;
-  });
+    return svg`<line x1=${x1.toFixed(1)} y1=${y1.toFixed(1)} x2=${x2.toFixed(1)} y2=${y2.toFixed(1)} stroke=${col} stroke-width=${sw}></line>
+      ${txt === undefined ? nothing : svg`<text x=${tx.toFixed(1)} y=${(ty + 4).toFixed(1)} text-anchor="middle" font-family="Inter,sans-serif" font-size=${small ? 9 : fs} font-weight="600" fill=${col}>${txt}</text>`}`;
+  };
+  let face: unknown[];
+  if (scale === 'signal') {
+    face = [arc(R - 7, -48, -30, '#b3261e', 5), arc(R - 7, -30, 42, '#2a2622', 1.4)];
+    for (let v = 0; v <= 10; v++) { const col = v < 2 ? '#b3261e' : '#2a2622', maj = v % 2 === 0; face.push(tick(-48 + v * 9, col, maj ? 2 : 1.1, maj && (!small || v % 4 === 0) ? v / 2 : undefined)); }
+  } else if (scale === 'kbps') {
+    face = [arc(R - 7, -48, 42, '#2a2622', 1.4), arc(R - 7, 12, 42, '#2a6b4f', 5)];
+    KBPS_SCALE.forEach((k, i) => {
+      const col = k >= 192 ? '#2a6b4f' : '#2a2622';
+      face.push(tick(-48 + i * 15, col, 2, !small || i % 3 === 0 ? k : undefined, 10));
+      if (i < KBPS_SCALE.length - 1) face.push(tick(-48 + i * 15 + 7.5, '#2a2622', 1.1));
+    });
+  } else {
+    const marks: [number, number][] = [[-20, -48], [-10, -32], [-7, -22], [-5, -14], [-3, -4], [-2, 2], [-1, 8], [0, 16], [1, 24], [2, 32], [3, 42]];
+    face = [arc(R - 7, -48, 16, '#2a2622', 1.4), arc(R - 7, 16, 42, '#b3261e', 5),
+      ...marks.map(([v, a]) => { const big = [-20, -10, 0, 3].includes(v); return tick(a, v > 0 ? '#b3261e' : '#2a2622', big ? 2 : 1.3, small && !big ? undefined : Math.abs(v)); })];
+  }
+  const name = title || (scale === 'signal' ? 'SIGNAL' : scale === 'kbps' ? 'KBPS' : 'VU');
   const gid = `vf${ch}${w}`;
   return html`<div class="vu" style="${pos(x, y, w, h)}border-radius:6px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(0,0,0,.5),0 0 0 3px #0b0b0c,0 0 0 4px rgba(255,255,255,.08),0 0 24px rgba(255,190,90,.18)">
     <svg aria-hidden="true" width=${w} height=${h} viewBox="0 0 ${w} ${h}" style="position:absolute;inset:0">
       <defs><radialGradient id=${gid} cx=".5" cy=".85" r=".9"><stop offset="0" stop-color="#fff3d6"></stop><stop offset=".6" stop-color="#f3dfb0"></stop><stop offset="1" stop-color="#cfb27a"></stop></radialGradient></defs>
       <rect width=${w} height=${h} fill="url(#${gid})"></rect>
-      ${arc(R - 7, -48, 16, '#2a2622', 1.4)}${arc(R - 7, 16, 42, '#b3261e', 5)}${ticks}
-      <text x=${cx} y=${h - (small ? 30 : 54)} text-anchor="middle" font-family="Inter,sans-serif" font-size=${small ? 14 : 20} font-weight="800" fill="#2a2622" letter-spacing="2">VU</text>
+      ${face}
+      <text x=${cx} y=${h - (small ? 30 : 54)} text-anchor="middle" font-family="Inter,sans-serif" font-size=${(small ? 14 : 20) * (name.length > 3 ? 0.72 : 1)} font-weight="800" fill="#2a2622" letter-spacing="2">${name}</text>
       ${small ? nothing : svg`<text x=${cx} y=${h - 34} text-anchor="middle" font-family="Inter,sans-serif" font-size="9" font-weight="700" fill="#5a4c34" letter-spacing="3">${label.toLocaleUpperCase('el')}</text>`}
       <line data-ndl=${ch} x1=${cx} y1=${cy} x2=${cx} y2=${cy - R - 2} stroke="#121212" stroke-width="1.8" transform="rotate(-48 ${cx} ${cy})"></line>
       <circle cx=${cx} cy=${Math.min(cy, h + 4)} r=${R < h + 6 ? 16 * (h / 160) : 20} fill="#1a1612"></circle>

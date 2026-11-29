@@ -168,6 +168,24 @@ class WebPlayerImpl {
     };
   }
 
+  /**
+   * Seconds buffered ahead of the play position and whether playback is stalled waiting for data.
+   * Works for streams from any server (no CORS needed). null when nothing is loaded.
+   */
+  buffer(): { ahead: number; stall: boolean } | null {
+    const a = this.active;
+    if (!a || !a.getAttribute('src')) return null;
+    let ahead = 0;
+    try { const b = a.buffered; for (let i = 0; i < b.length; i++) if (b.start(i) <= a.currentTime + 0.5 && b.end(i) >= a.currentTime) ahead = b.end(i) - a.currentTime; } catch { /* none */ }
+    return { ahead, stall: !a.paused && (a.readyState < 3 || a.seeking) };
+  }
+  /** Sets what is known about the current track's format once a lookup finishes (radio). */
+  setFormat(id: string | undefined, f: AudioFormat | undefined) {
+    const c = this.cur();
+    if (!c || !f || (id && c.id !== id)) return;
+    c.fmt = { ...f, ...c.fmt }; this.emit();
+  }
+
   /** Real levels while the analysed element plays; null otherwise. */
   levels(B: number): Levels | null {
     const an = this.an;
