@@ -3,7 +3,7 @@ import { buildOutputs } from './discovery';
 import { BROWSER_CAPS, caps, type Caps } from './features';
 import { localizer, type Localize } from './localize';
 import { cardStyles } from './styles';
-import { THEMES, compact, consoleWide, helmWide, mini, streamerWide, type Status, type ThemeId, type VM } from './themes';
+import { THEMES, compact, outputSelect, consoleWide, helmWide, mini, streamerWide, type Status, type ThemeId, type VM } from './themes';
 import type { CardConfig, HomeAssistant, LibraryConfig, Output, PlayerView } from './types';
 import { LS, SH, SW, TEAL, AMBER, clamp, fmt } from './ui';
 import { WebPlayer } from './web-player';
@@ -34,7 +34,7 @@ export class HifiMusicPlayerCard extends LitElement {
     _theme: { state: true },
     _layout: { state: true },
     _selId: { state: true },
-    _dlg: { state: true },
+    _dlg: { state: true }, _dlgTab: { state: true },
     _menu: { state: true },
     _light: { state: true },
     _tick: { state: true },
@@ -46,6 +46,8 @@ export class HifiMusicPlayerCard extends LitElement {
   private _layout: 'wide' | 'compact' | 'mini' = 'wide';
   private _selId?: string;
   private _dlg = false;
+  /** phone view: the player or the media browser */
+  private _dlgTab: 'player' | 'lib' = 'lib';
   private _menu = false;
   private _closeMenu = (e: Event) => { if (this._menu && !e.composedPath().some((n) => (n as HTMLElement).classList?.contains('tmenu'))) this._menu = false; };
   private _light = true;
@@ -497,7 +499,7 @@ export class HifiMusicPlayerCard extends LitElement {
     const cls = `${this._mode() === 'light' && this._theme === 'streamer' ? 'light' : ''} bg-${bg}`;
     const style = `--acc:${acc};--acc-ink:${ink(acc)}`;
     if (!this._outputs.length) return html`<ha-card class=${cls} style=${style}><div class="empty">${this._t('no_players')}</div></ha-card>`;
-    const lib = this._libCfg();
+    const lib = this._libCfg(), t = this._t;
     const na = this._view(vm.out).attributes;
     const now = vm.status === 'playing' || vm.status === 'paused' ? { id: na.media_content_id ? String(na.media_content_id) : undefined, title: na.media_title, artist: na.media_artist } : undefined;
     let body: TemplateResult;
@@ -505,16 +507,23 @@ export class HifiMusicPlayerCard extends LitElement {
       body = html`<div class="wrap" style="height:${SH * this._scale}px"><div class="st ${this._theme}" style="transform:scale(${this._scale})">
         ${this._theme === 'console' ? consoleWide(vm) : this._theme === 'helm' ? helmWide(vm) : streamerWide(vm)}</div></div>`;
     } else if (this._layout === 'compact') body = compact(vm);
-    else body = mini(vm, () => { this._dlg = true; });
+    else body = mini(vm, () => { this._dlg = true; this._dlgTab = lib ? 'lib' : 'player'; });
     return html`<ha-card class=${cls} style=${style}>
       ${body}
       ${lib && this._layout !== 'mini' ? html`<hifi-library .hass=${this.hass} .cfg=${lib} .output=${vm.out} .caps=${vm.caps} .t=${this._t}
         .theme=${this._theme} .outName=${vm.out ? (vm.out.browser ? vm.outName(vm.out) : vm.out.name) : '—'} .storeKey=${this._key('lib')} .now=${now} .quality=${this._show('quality')} .alexa=${this._config.alexa_fallback !== false} @hifi-refresh=${() => { this._tick++; }}></hifi-library>` : nothing}
       ${this._dlg ? html`<div class="dlg" role="dialog" aria-modal="true" aria-label=${vm.title}
           @click=${(e: Event) => { if (e.target === e.currentTarget) this._dlg = false; }} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') this._dlg = false; }}>
-        <div class="dlg-in"><button type="button" class="dlg-x" aria-label="Close" @click=${() => { this._dlg = false; }}>✕</button>${compact(vm)}
-        ${lib ? html`<hifi-library .hass=${this.hass} .cfg=${{ ...lib, view: 'list' }} .output=${vm.out} .caps=${vm.caps} .t=${this._t} .theme=${this._theme}
-          .outName=${vm.out ? (vm.out.browser ? vm.outName(vm.out) : vm.out.name) : '—'} .storeKey=${this._key('lib')} .now=${now} .quality=${this._show('quality')} .alexa=${this._config.alexa_fallback !== false} @hifi-refresh=${() => { this._tick++; }}></hifi-library>` : nothing}</div></div>` : nothing}
+        <div class="dlg-in ${this._theme}">
+          <div class="ph-top">${mini(vm, () => { this._dlgTab = 'player'; }, false)}<button type="button" class="dlg-x" aria-label=${t('close')} @click=${() => { this._dlg = false; }}>✕</button></div>
+          <div class="ph-bar"><span class="lab">${t('play_on').toLocaleUpperCase('el')}</span>${outputSelect(vm, this._theme === 'console' ? 'c' : 's')}
+            ${lib ? html`<div class="ph-tabs" role="tablist">
+              <button type="button" role="tab" aria-selected=${this._dlgTab === 'player'} @click=${() => { this._dlgTab = 'player'; }}>${t('player').toLocaleUpperCase('el')}</button>
+              <button type="button" role="tab" aria-selected=${this._dlgTab === 'lib'} @click=${() => { this._dlgTab = 'lib'; }}>${t('library').toLocaleUpperCase('el')}</button></div>` : nothing}</div>
+          <div class="ph-body">${this._dlgTab === 'player' || !lib ? compact(vm)
+            : html`<hifi-library .hass=${this.hass} .cfg=${{ ...lib, view: 'list', height: Math.max(260, window.innerHeight - 150) }} .output=${vm.out} .caps=${vm.caps} .t=${this._t} .theme=${this._theme} .forceOpen=${true}
+              .outName=${vm.out ? (vm.out.browser ? vm.outName(vm.out) : vm.out.name) : '—'} .storeKey=${this._key('lib')} .now=${now} .quality=${this._show('quality')} .alexa=${this._config.alexa_fallback !== false} @hifi-refresh=${() => { this._tick++; }}></hifi-library>`}</div>
+        </div></div>` : nothing}
     </ha-card>`;
   }
 

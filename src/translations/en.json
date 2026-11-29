@@ -78,5 +78,10 @@
   "echo_note_radio": "{output} can only play radio stations: Music Assistant needs its Alexa skill to play everything on an Echo. Radio plays through Alexa.",
   "echo_note_none": "{output} can't play from Home Assistant: Music Assistant needs its Alexa skill to play on an Echo.",
   "how_to": "How to set it up",
-  "dont_show": "Don't show again"
+  "dont_show": "Don't show again",
+  "recently_played": "Recently played",
+  "radio_ma": "Radio stations",
+  "radio_rb": "Radio · Radio Browser",
+  "player": "Player",
+  "close": "Close"
 }

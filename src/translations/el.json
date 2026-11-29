@@ -78,5 +78,10 @@
   "echo_note_radio": "Το {output} παίζει μόνο ραδιόφωνο: το Music Assistant χρειάζεται το Alexa skill του για να παίζει τα πάντα σε Echo. Το ραδιόφωνο παίζει μέσω Alexa.",
   "echo_note_none": "Το {output} δεν παίζει από το Home Assistant: το Music Assistant χρειάζεται το Alexa skill του για να παίζει σε Echo.",
   "how_to": "Οδηγίες",
-  "dont_show": "Να μην εμφανιστεί ξανά"
+  "dont_show": "Να μην εμφανιστεί ξανά",
+  "recently_played": "Παίχτηκαν πρόσφατα",
+  "radio_ma": "Ραδιοφωνικοί σταθμοί",
+  "radio_rb": "Ραδιόφωνο · Radio Browser",
+  "player": "Έλεγχος",
+  "close": "Κλείσιμο"
 }

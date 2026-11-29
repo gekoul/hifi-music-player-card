@@ -80,7 +80,7 @@ const themeToggle = (vm: VM, _dark?: string) => vm.themeSwitch && vm.themes.leng
   </div>` : nothing}
 </div>` : nothing;
 
-const outputSelect = (vm: VM, cls: string, style = '') => html`<select class="osel ${cls}" style=${style} aria-label=${vm.t('output')} @change=${(e: Event) => vm.pick(+(e.target as HTMLSelectElement).value)}>
+export const outputSelect = (vm: VM, cls: string, style = '') => html`<select class="osel ${cls}" style=${style} aria-label=${vm.t('output')} @change=${(e: Event) => vm.pick(+(e.target as HTMLSelectElement).value)}>
   ${groups(vm.outputs).map(([g, list]) => g ? html`<optgroup label=${g}>${list.map(([o, i]) => html`<option value=${i} ?selected=${i === vm.sel}>${vm.outName(o)}</option>`)}</optgroup>`
     : list.map(([o, i]) => html`<option value=${i} ?selected=${i === vm.sel}>${vm.outName(o)}</option>`))}
 </select>`;
@@ -204,7 +204,7 @@ export function consoleWide(vm: VM): TemplateResult {
   ${sh('outputs') ? (list ? html`
     <button type="button" aria-label=${t('next_output')} style="${pos(936, 96, 72, 72)}border-radius:50%;cursor:pointer;background:radial-gradient(circle at 45% 30%,#f6f7f8,#b8bcc2 60%,#7c8188);box-shadow:inset 0 2px 2px rgba(255,255,255,.8),0 4px 8px rgba(0,0,0,.6),0 0 0 1px #000" @click=${vm.nextOutput}>
       <div style="${pos(34, 5, 4, 12)}border-radius:2px;background:#2b2e33;transform-origin:2px 31px;transform:rotate(${selA}deg)"></div></button>
-    ${vm.outputs.map((o, i) => html`<button type="button" class="cl ${i === vm.sel ? 'on' : ''} ${o.na ? 'na' : ''}" style="${pos(1030, 70 + i * (n > 1 ? 136 / (n - 1) : 0), 128)}" @click=${() => vm.pick(i)}><i class="cd"></i>${vm.outName(o).toLocaleUpperCase('el')}</button>`)}`
+    ${vm.outputs.map((o, i) => html`<button type="button" class="cl ${i === vm.sel ? 'on' : ''} ${o.na ? 'na' : ''}" style="${pos(1030, 70 + i * (n > 1 ? 136 / (n - 1) : 0), 128)}" @click=${() => vm.pick(i)}><i class="cd"></i><span class="cnm">${vm.outName(o).toLocaleUpperCase('el')}</span></button>`)}`
     : outputSelect(vm, 'c', pos(940, 110, 210, 30)))
     : nothing}
   ${sh('outputs') ? html`<div class="c-lab" style="${pos(912, 190, 120)}text-align:center;font-size:9px;letter-spacing:.3em">${t('output').toLocaleUpperCase('el')}</div>` : nothing}
@@ -317,7 +317,7 @@ export function compact(vm: VM): TemplateResult {
 }
 
 // ─────────────────────────── mini (one row) ───────────────────────────
-export function mini(vm: VM, open: () => void): TemplateResult {
+export function mini(vm: VM, open: () => void, withVolume = true): TemplateResult {
   const t = vm.t, con = vm.theme === 'console', helm = vm.theme === 'helm';
   return html`<div class="mn ${con ? 'con' : helm ? 'helm' : 'str'}">
     <button type="button" class="mn-open" aria-label=${vm.title} @click=${open}>
@@ -326,7 +326,7 @@ export function mini(vm: VM, open: () => void): TemplateResult {
     </button>
     ${vm.caps.play || vm.caps.pause ? html`<button type="button" class="tb big" aria-label=${vm.status === 'playing' ? t('pause') : t('play')} @click=${() => vm.key('toggle')}>${vm.status === 'playing' ? '❚❚' : '▶'}</button>` : nothing}
     ${vm.caps.next ? html`<button type="button" class="tb" aria-label=${t('next')} @click=${() => vm.key('next')}>⏭</button>` : nothing}
-    ${vm.show('volume') ? html`<button type="button" class="tb" aria-label="${t('volume')} −" @click=${() => vm.key('voldown')}>−</button><b class="mn-vv" data-k="vv">—</b><button type="button" class="tb" aria-label="${t('volume')} +" @click=${() => vm.key('volup')}>+</button>` : nothing}
+    ${withVolume && vm.show('volume') ? html`<button type="button" class="tb" aria-label="${t('volume')} −" @click=${() => vm.key('voldown')}>−</button><b class="mn-vv" data-k="vv">—</b><button type="button" class="tb" aria-label="${t('volume')} +" @click=${() => vm.key('volup')}>+</button>` : nothing}
   </div>`;
 }
 

@@ -27,7 +27,7 @@ button:focus-visible,select:focus-visible,[role=slider]:focus-visible{box-shadow
 /* in the compact layout the button sits at the bottom of the card: open the menu upwards so it is not clipped */
 .cp .tlist{top:auto;bottom:calc(100% + 6px)}
 .tlist .ck{margin-left:auto;width:8px;height:8px;border-radius:50%;background:var(--acc);box-shadow:0 0 6px var(--acc)}
-.cp-hvseg{position:relative;width:160px;height:26px}.cp-hvseg i{height:26px}
+.cp-hvseg{position:relative;width:160px;height:44px}.cp-hvseg i{height:30px;top:7px}
 .sw3{display:flex;border-radius:4px;overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.15)}.sw3 i{width:12px;height:18px}
 .tmenu.helm .tlist{background:#000;border-radius:0 0 18px 18px;box-shadow:0 0 0 2px #9966cc}
 .tmenu.helm .tlist button{font:500 16px Antonio,'Arial Narrow',sans-serif;letter-spacing:.06em;color:#ffcc99;text-transform:uppercase}
@@ -55,7 +55,7 @@ button:focus-visible,select:focus-visible,[role=slider]:focus-visible{box-shadow
 .hm-pill{border-radius:11px;background:#333;color:#ffcc99;font:500 13px Antonio,'Arial Narrow',sans-serif;letter-spacing:.08em}
 .hm-pill.on{background:#ff9c3a;color:#000}
 .hm-outs{display:flex;flex-direction:column;gap:4px;overflow-y:auto;scrollbar-width:thin}
-.hm-out{flex:none;height:23px;border-radius:12px;padding:0 14px;text-align:left;background:#2a1f3a;color:#cc99ff;font:500 14px Antonio,'Arial Narrow',sans-serif;letter-spacing:.08em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hm-out{flex:none;height:32px;border-radius:12px;padding:0 14px;text-align:left;background:#2a1f3a;color:#cc99ff;font:500 14px Antonio,'Arial Narrow',sans-serif;letter-spacing:.08em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hm-out.on{background:#ff9c3a;color:#000}.hm-out.na{opacity:.45}
 .hm-key{display:flex;flex-direction:column;justify-content:space-between;padding:8px 12px 6px;box-sizing:border-box;font:500 15px Antonio,'Arial Narrow',sans-serif;letter-spacing:.08em;color:#000;text-align:left}
 .hm-key span:first-child{font-size:22px}.hm-key span:last-child{text-align:right;white-space:nowrap;overflow:hidden}
@@ -172,7 +172,7 @@ button:focus-visible,select:focus-visible,[role=slider]:focus-visible{box-shadow
 .cp-spc canvas{width:100%;height:100%;display:block}
 .cp-bot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .cp-tr{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.cp-tr .tb{width:40px;height:40px}.cp-tr .tb.big{width:52px;height:52px}
+.cp-tr .tb{width:44px;height:44px}.cp-tr .tb.big{width:56px;height:56px}
 .light .cp.str .tb{background:rgba(0,0,0,.05);color:#2b3035}.light .cp.str .tb.big{background:#14171a;color:#fff}
 .cp-right{display:flex;align-items:center;gap:10px}
 .cp-knob{position:relative;width:88px;height:88px}
@@ -190,11 +190,28 @@ button:focus-visible,select:focus-visible,[role=slider]:focus-visible{box-shadow
 .mn-txt{min-width:0;display:flex;flex-direction:column}
 .mn-title{font:700 14px var(--hf);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mn-artist{font:500 12px var(--hf);opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mn .tb{flex:none;width:34px;height:34px}.mn .tb.big{width:40px;height:40px;font-size:16px}
+.mn .tb{flex:none;width:44px;height:44px}.mn .tb.big{width:48px;height:48px;font-size:16px}
 .mn-vv{font:700 11px ${mono};min-width:22px;text-align:center}
-.dlg{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:12px}
-.dlg-in{width:min(760px,100%);position:relative}
-.dlg-x{position:absolute;right:-6px;top:-6px;z-index:2;width:32px;height:32px;border-radius:50%;background:#222;color:#fff;font-size:16px}
+.dlg{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.6);display:flex;align-items:stretch;justify-content:center}
+.dlg-in{width:min(760px,100%);height:100%;display:flex;flex-direction:column;background:var(--hf-bg,#0d0e10);overflow:hidden}
+.ph-top{display:flex;align-items:center;gap:4px;padding:4px 4px 4px 0;border-bottom:1px solid rgba(128,128,128,.25)}
+.ph-top .mn{flex:1;min-width:0;border-radius:0;box-shadow:none}
+.dlg-x{flex:none;width:44px;height:44px;border-radius:50%;background:transparent;color:inherit;font-size:18px}
+.ph-bar{display:flex;align-items:center;gap:8px;padding:8px 10px;flex-wrap:wrap}
+.ph-bar .lab{font:700 10px var(--hf);letter-spacing:.14em;opacity:.7}
+.ph-bar .osel{flex:1 1 140px;min-width:0}
+.ph-tabs{display:flex;flex:1 1 100%;border:1px solid rgba(128,128,128,.35);border-radius:10px;overflow:hidden}.ph-tabs button{flex:1}
+.ph-tabs button{min-height:44px;padding:0 14px;background:transparent;color:inherit;font:700 11px var(--hf);letter-spacing:.12em}
+.ph-tabs button[aria-selected=true]{background:var(--acc);color:var(--acc-ink,#000)}
+.ph-body{flex:1;min-height:0;overflow-y:auto}
+/* tap areas: at least 44 px in the tablet and phone layouts */
+.cp .osel,.ph-bar .osel{height:44px}
+.cp .tmenu .tbtn{height:44px}
+/* wide layouts: small controls get an invisible tap area around them (the drawing is unchanged) */
+.tg,.hm-pill,.tb.pill,.cl{position:absolute}
+.tg::after,.cl::after{content:'';position:absolute;inset:-9px -4px}
+.hm-pill::after,.tb.pill::after{content:'';position:absolute;inset:-6px -3px}
+.cl{overflow:visible}.cl .cnm{overflow:hidden;text-overflow:ellipsis;min-width:0}
 
 @media (prefers-reduced-motion: reduce){.tg .sw i,.ck{transition:none}}
 `;

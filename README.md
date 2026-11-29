@@ -12,7 +12,7 @@ A Home Assistant dashboard card that looks and works like premium hi-fi gear. It
 - **Audio format** on screen when it is known: `FLAC · 24-bit / 96 kHz · 4.6 Mbps`, with HI-RES and LOSSLESS badges.
 - **This browser** output: plays on the device showing the dashboard, with real level meters and spectrum. Radio stations included.
 - **Echo speakers**: radio through Alexa when Music Assistant's Alexa skill isn't set up, with a clear notice about it.
-- Lays itself out for any width: wide, compact (tablets) and mini (phones).
+- Lays itself out for any width: wide, compact (tablets) and mini (phones), with tap areas of at least 44 px on tablets and phones.
 - Visual editor with a **Basic** page, English and Greek, keyboard and screen-reader friendly.
 
 ## Install
@@ -165,12 +165,15 @@ YAML reference. All of it is also in the editor.
 ## Using the media browser
 
 - Open it with the **Library** bar under the player. It plays on the output shown on the right of the bar.
+- It opens where you left it, also after a reload. **Recently played** at the top of Sources lists the last albums, folders, playlists and stations you played.
+- Fold away groups of Sources you don't use by clicking their heading; the card remembers it.
 - Click a folder, album or playlist to open it in the next column; click a track to play it.
 - Hover a row for **▶** (play), **⤵** (play next) and **+** (add to queue). Play next and the queue appear when the player supports them.
 - **Play all** and **Shuffle** above a list play the whole folder, album or playlist, in order or shuffled. On players that shuffle by themselves, the card switches their shuffle on or off to match.
 - The track that is playing is highlighted with a small equaliser, and the browser follows it when the next track starts.
 - **Search** looks in Music Assistant, Jellyfin and the folders already opened.
 - Keyboard: arrow keys move between rows and columns, Enter plays.
+- On phones, tapping the mini player opens a full-screen view: the media browser, the output selector, and a **Player** tab with all the controls. A small now-playing bar stays at the top.
 - Track rows show a small codec tag (`FLAC`, `MP3`, `HR` for hi-res) when it is known.
 
 ### How it finds your music
@@ -179,7 +182,7 @@ The drawer looks at what your Home Assistant already has and lists only music. N
 
 1. **Home Assistant media sources**: local folders and network shares, Radio Browser, DLNA servers, Jellyfin, JellyHA and any other integration that adds one. Cameras, text-to-speech, images and video libraries are left out, as are movie, TV and Live TV branches inside a source.
 2. **Libraries reached through an integration's players**: Plex, Emby, Kodi, Squeezebox, Spotify, Sonos, Roon, OwnTone, MPD, Volumio and others. One player of each integration is asked for its library. Integrations whose players only list apps (TVs, PCs) are skipped.
-3. **Music Assistant**: favourites, recently added, artists, albums, playlists and radio.
+3. **Music Assistant**: favourites, recently added, artists, albums, playlists and radio stations.
 4. **JellyHA**: your Jellyfin music as its real folder tree, plus playlists.
 5. **On this player**: the selected output's own content, such as WiiM or Sonos presets, favourites and queue. It changes with the output.
 

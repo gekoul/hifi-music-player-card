@@ -18,7 +18,7 @@ interface Item {
   dur?: number;
   nav?: boolean;      // opens a column
   play?: boolean;     // can be played
-  src?: 'ms' | 'ma' | 'pb' | 'sec' | 'jh';
+  src?: 'ms' | 'ma' | 'pb' | 'sec' | 'jh' | 'rec';
   id?: string;        // media_content_id / MA uri / section key
   ctype?: string;     // media_content_type / MA media type
   mclass?: string;
@@ -30,6 +30,9 @@ interface Item {
   fmt?: AudioFormat;
 }
 interface JhNode { name: string; rel: string; dirs: JhNode[]; map: Map<string, JhNode>; albumId?: string }
+/** An item as kept in the browser's storage (the path to the last folder, recently played) */
+type Saved = Pick<Item, 'src' | 'id' | 't' | 's' | 'ctype' | 'entity' | 'jk' | 'img' | 'nav' | 'play' | 'ic' | 'mclass'> & { rel?: string };
+const RECENT_MAX = 12;
 interface Col {
   title: string;
   items: Item[];
@@ -40,6 +43,8 @@ interface Col {
   wide?: boolean;
   playAll?: Item;
   paged?: { media_type: string; offset: number; size: number; more?: boolean };
+  /** items that stand alone (Recently played): playing one does not queue its neighbours */
+  solo?: boolean;
 }
 interface BrowseNode {
   title: string;
@@ -92,8 +97,8 @@ const START_NAMES = /^(multimedia|music|μουσική|musik|musique|música)$/i
 export class HifiLibrary extends LitElement {
   static override properties = {
     hass: { attribute: false }, cfg: { attribute: false }, output: { attribute: false }, caps: { attribute: false },
-    t: { attribute: false }, theme: {}, outName: {}, storeKey: {}, now: { attribute: false }, quality: { type: Boolean }, alexa: { type: Boolean }, _echoNote: { state: true },
-    _open: { state: true }, _cols: { state: true }, _toast: { state: true }, _narrow: { state: true },
+    t: { attribute: false }, theme: {}, outName: {}, storeKey: {}, now: { attribute: false }, quality: { type: Boolean }, alexa: { type: Boolean }, forceOpen: { type: Boolean }, _echoNote: { state: true },
+    _open: { state: true }, _cols: { state: true }, _fold: { state: true }, _toast: { state: true }, _narrow: { state: true },
   };
   hass?: HomeAssistant;
   cfg!: LibraryConfig;
@@ -104,6 +109,8 @@ export class HifiLibrary extends LitElement {
   outName = '';
   /** Echo without Music Assistant's Alexa skill: radio through Alexa Media Player */
   alexa = true;
+  /** always open, without the open/close bar button (phone view) */
+  forceOpen = false;
   private _echoNote = 0;
   storeKey = 'hifi_lib';
   /** Show codec / HI-RES tags on track rows. */
@@ -137,7 +144,7 @@ export class HifiLibrary extends LitElement {
     void this.updateComplete.then(() => this.renderRoot.querySelector(`.r[data-c="${ci}"][data-r="${ri}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
   }
   protected override updated(ch: PropertyValues) {
-    if (ch.has('_cols') && this._inited) NAV.set(this.storeKey, this._cols);
+    if (ch.has('_cols') && this._inited) { NAV.set(this.storeKey, this._cols); if (this._pathReady) this._savePath(); }
     // follow when the track changes, and once the columns have loaded (after opening, or coming back to the page)
     if (ch.has('now') || ch.has('_cols') || ch.has('_open')) this._followNow();
   }
@@ -168,9 +175,11 @@ export class HifiLibrary extends LitElement {
     }
     if (ch.has('cfg') && !this._inited && !this._openSet) {
       this._openSet = true;
+      this._fold = new Set(this._load<string[]>(':fold', []));
       const saved = LS.get(this.storeKey + ':open');
       this._open = saved ? saved === '1' : this.cfg.open === 'expanded';
     }
+    if (this.forceOpen) this._open = true;
     if (this.hass && !this._inited && this._open) this._init();
     if (ch.has('output') && this._inited && this._cols.length) void this._here();
   }
@@ -388,8 +397,80 @@ export class HifiLibrary extends LitElement {
     return this._maEntry ?? null;
   }
 
+  // ── remembered place, recently played, folded groups ──
+  /** Groups of the Sources column the user folded away (by heading). */
+  private _fold: Set<string> = new Set();
+  private _toggleFold(h: string) {
+    const f = new Set(this._fold); if (f.has(h)) f.delete(h); else f.add(h);
+    this._fold = f; LS.set(this.storeKey + ':fold', JSON.stringify([...f]));
+  }
+  private _ser(it?: Item): Saved | null {
+    if (!it || it.kind || (it as any).here || it.src === 'rec') return null;
+    if (it.src === 'jh') {
+      if (it.jk === 'dir') {
+        const n = it.jdir!;
+        // an album folder is kept as the album itself (no folder tree needed to open it again)
+        return n.albumId && !n.dirs.length ? { src: 'jh', jk: 'album', id: n.albumId, t: it.t, img: it.img, ic: 'mdi:album', nav: true, play: true }
+          : { src: 'jh', jk: 'dir', rel: n.rel, t: it.t, ic: it.ic, nav: true, play: !!n.albumId };
+      }
+      if (it.jk === 'track') return null;   // stream addresses are signed and expire
+      return { src: 'jh', jk: it.jk, id: it.id, t: it.t, img: it.img, ic: it.ic, nav: it.nav, play: it.play };
+    }
+    const o: Saved = { src: it.src, id: it.id, t: it.t, s: it.s, ctype: it.ctype, entity: it.entity, img: it.img, ic: it.ic, nav: it.nav, play: it.play, mclass: it.mclass };
+    Object.keys(o).forEach((k) => (o as any)[k] === undefined && delete (o as any)[k]);
+    return o;
+  }
+  private async _revive(v: Saved): Promise<Item | null> {
+    if (v.src === 'jh' && v.jk === 'dir') {
+      const root = await this._jhTree(() => {}).catch(() => null);
+      let n: JhNode | undefined = root || undefined;
+      for (const seg of (v.rel || '').split(' / ')) { n = n?.dirs.find((d) => d.name === seg); if (!n) return null; }
+      return n ? this._jhDir(n) : null;
+    }
+    return { ...v } as Item;
+  }
+  private _same(a: Item, b: Item) {
+    if (a.src !== b.src || a.kind || b.kind) return false;
+    if (a.src === 'jh' && a.jk === 'dir' && b.jk === 'dir') return a.jdir?.rel === b.jdir?.rel;
+    return (a.id ?? a.t) === (b.id ?? b.t) && a.jk === b.jk;
+  }
+  private _load<T>(k: string, d: T): T { try { const v = LS.get(this.storeKey + k); return v ? JSON.parse(v) : d; } catch { return d; } }
+  /** The folders open in the columns, kept so the browser opens there next time (also after a reload). */
+  private _savePath() {
+    const path: Saved[] = [];
+    for (const c of this._cols.slice(1)) { const v = c.loading || c.err ? null : this._ser(c.parent); if (!v) break; path.push(v); }
+    LS.set(this.storeKey + ':path', JSON.stringify(path));
+  }
+  private async _openPath(path: Saved[], gen: number) {
+    let opened = 0;
+    for (const v of path) {
+      const it = await this._revive(v);
+      if (!it || gen !== this._initGen || this._acted) break;
+      const ci = this._cols.length - 1, col = this._cols[ci];
+      const k = col.items.findIndex((x) => this._same(x, it));
+      if (k >= 0) col.sel = k;
+      await this._push(ci, k >= 0 ? col.items[k] : it);
+      const nc = this._cols[this._cols.length - 1];
+      if (nc.err) { this._cols = this._cols.slice(0, -1); break; }
+      opened++;
+    }
+    return opened > 0;
+  }
+  /** Recently played: albums, folders, playlists and stations (a track counts as its album or folder). */
+  private _remember(it: Item, col?: Col) {
+    const track = !it.nav && it.ctype !== 'radio' && !/radio_browser/.test(it.id || '');
+    const p = col?.parent;
+    const target = track && p && p.nav && p.play ? p : it;
+    const v = this._ser(target);
+    if (!v) return;
+    const key = (x: Saved) => `${x.src}|${x.jk || ''}|${x.id ?? x.rel ?? x.t}`;
+    const list = [v, ...this._load<Saved[]>(':recent', []).filter((x) => key(x) !== key(v))].slice(0, RECENT_MAX);
+    LS.set(this.storeKey + ':recent', JSON.stringify(list));
+  }
+
   // ── root column ──
   private _acted = false;
+  private _pathReady = false;
   private _initGen = 0;
   private async _init() {
     this._inited = true;
@@ -399,6 +480,7 @@ export class HifiLibrary extends LitElement {
     const back = (NAV.get(this.storeKey) || []).filter((c) => !c.loading);
     if (back.length > 1) { this._cols = back; this._acted = true; }
     const items: Item[] = [];
+    if (this._load<Saved[]>(':recent', []).length) items.push({ src: 'rec', t: this.t('recently_played'), ic: 'mdi:history', nav: true });
     const pins = (this.cfg.folders || []).filter((f) => f?.path);
     if (pins.length) {
       items.push({ kind: 'head', t: this.t('pinned') });
@@ -428,7 +510,7 @@ export class HifiLibrary extends LitElement {
     if (this._want('music_assistant') && await this._maEntryId()) {
       items.push({ kind: 'head', t: this.t('ma_library') });
       ([['fav', 'mdi:heart', 'favourites'], ['recent', 'mdi:new-box', 'recent'], ['artist', 'mdi:account-music', 'artists'], ['album', 'mdi:album', 'albums'],
-        ['playlist', 'mdi:playlist-music', 'playlists'], ['radio', 'mdi:radio', 'radio']] as const)
+        ['playlist', 'mdi:playlist-music', 'playlists'], ['radio', 'mdi:radio', 'radio_ma']] as const)
         .forEach(([k, ic, l]) => items.push({ src: 'sec', id: k, t: this.t(l), ic, nav: true }));
     }
     // Other libraries (Jellyfin, DLNA servers, Radio Browser, Plex, …)
@@ -437,8 +519,11 @@ export class HifiLibrary extends LitElement {
       const dom = n.media_content_id.replace('media-source://', '').split('/')[0];
       return (k && this._want(k)) || this._want(dom) || (this.cfg.sources !== 'auto' && !!this.cfg.sources?.includes(n.media_content_id));
     });
+    const jhOn = this._want('jellyfin') && this._hasJH();
     const msDomains = new Set(others.map((n) => n.media_content_id.replace('media-source://', '').split('/')[0]));
-    const jh = this._want('jellyfin') && this._hasJH();
+    const jh = jhOn;
+    // JellyHA's own media source duplicates "Jellyfin · Folders": leave it out when the folders are there
+    if (jh) others.splice(0, others.length, ...others.filter((n) => !/^media-source:\/\/jellyha(\/|$)/.test(n.media_content_id)));
     // libraries reached through an integration's players (Plex, Sonos, Kodi, Squeezebox, Emby, Spotify, Roon, …)
     const players = await this._playerLibraries(msDomains, jh);
     let jhTree: Item | undefined;
@@ -448,7 +533,7 @@ export class HifiLibrary extends LitElement {
         jhTree = { src: 'jh', jk: 'tree', t: 'Jellyfin · ' + this.t('folders'), ic: 'mdi:folder-music', nav: true };
         items.push(jhTree, { src: 'jh', jk: 'playlists', t: 'Jellyfin · ' + this.t('playlists'), ic: 'mdi:playlist-music', nav: true });
       }
-      others.forEach((n) => items.push({ ...this._msItem(n), ic: n.media_content_id.includes('radio_browser') ? 'mdi:radio' : 'mdi:bookshelf', play: false }));
+      others.forEach((n) => { const rb = n.media_content_id.includes('radio_browser'); items.push({ ...this._msItem(n), ...(rb ? { t: this.t('radio_rb') } : {}), ic: rb ? 'mdi:radio' : 'mdi:bookshelf', play: false }); });
       items.push(...players);
     }
     // only open a start folder that has something in it; otherwise Jellyfin folders
@@ -460,8 +545,11 @@ export class HifiLibrary extends LitElement {
     if (this._acted && this._cols.length > 1) { const sel = this._cols[0].sel, same = sel !== undefined && this._cols[0].items[sel]?.t === items[sel]?.t; this._cols = [{ ...this._cols[0], items, sel: same ? sel : undefined }, ...this._cols.slice(1)]; this._hereFor = undefined; void this._here(); return; }
     this._cols = [{ title: this.t('sources'), items }];
     this._hereFor = undefined; void this._here();
-    if (this._acted) return;
-    // open the start folder
+    if (this._acted) { this._pathReady = true; return; }
+    // where the browser was last time (also after a reload), otherwise the start folder
+    const path = this._load<Saved[]>(':path', []);
+    if (path.length && await this._openPath(path, gen)) { this._pathReady = true; return; }
+    this._pathReady = true;
     const start = this.cfg.start;
     if (start) { const it: Item = { src: 'ms', id: start, t: start.split('/').pop() || start, nav: true, play: true, mclass: 'directory' }; await this._push(0, it); }
     else if (startItem) { this._cols[0].sel = items.indexOf(startItem); await this._push(0, startItem); }
@@ -510,6 +598,10 @@ export class HifiLibrary extends LitElement {
       const kids = (n.children || []).filter((x) => this._audioOnly(x) && !(it.id === undefined && x.media_content_id.startsWith('media-source://')) && !['app', 'game'].includes(x.media_class));
       nc.items = kids.map((x) => this._msItem(x, 'pb', it.entity));
       if (kids.some((x) => x.can_play && !x.can_expand)) { nc.wide = true; nc.playAll = it.id ? it : undefined; }
+    } else if (it.src === 'rec') {
+      const list = this._load<Saved[]>(':recent', []);
+      nc.items = (await Promise.all(list.map((v) => this._revive(v).catch(() => null)))).filter(Boolean) as Item[];
+      nc.solo = true; nc.wide = true;
     } else if (it.src === 'sec') {
       const k = it.id!;
       if (k === 'fav') {
@@ -630,6 +722,8 @@ export class HifiLibrary extends LitElement {
   private async _play(it: Item, enqueue?: 'next' | 'add', col?: Col, order?: 'shuffle' | 'inorder') {
     const out = this.output, t = this.t;
     if (!out || !this.hass) return;
+    if (!enqueue) this._remember(order && col?.playAll ? col.playAll : it, col);
+    if (col?.solo) col = undefined;
     if (!enqueue) this._playGen++;   // stops a folder that is still being queued
     const name = this.outName, mix = order === 'shuffle';
     const echo = !out.browser && isEcho(this.hass, out.entity);
@@ -829,11 +923,11 @@ export class HifiLibrary extends LitElement {
     const base = list ? this._cols.length - 1 : 0;
     return html`<div class="lib ${this.theme}">
       <div class="bar">
-        <button type="button" class="tog" aria-expanded=${this._open} @click=${this._toggle}>
-          <span class="chev ${this._open ? 'up' : ''}">▾</span>${(this._open ? t('close_library') : t('library')).toLocaleUpperCase('el')}</button>
+        ${this.forceOpen ? nothing : html`<button type="button" class="tog" aria-expanded=${this._open} @click=${this._toggle}>
+          <span class="chev ${this._open ? 'up' : ''}">▾</span>${(this._open ? t('close_library') : t('library')).toLocaleUpperCase('el')}</button>`}
         ${this._open ? html`<label class="q"><span aria-hidden="true">⌕</span><input type="search" placeholder=${t('search')} aria-label=${t('search')}
           @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter') void this._search((e.target as HTMLInputElement).value.trim()); }}></label>` : nothing}
-        <span class="on">${t('play_on').toLocaleUpperCase('el')} · <b>${this.outName}</b></span>
+        ${this.forceOpen ? nothing : html`<span class="on">${t('play_on').toLocaleUpperCase('el')} · <b>${this.outName}</b></span>`}
       </div>
       ${this._open ? this._echoBanner() : nothing}
       ${this._open ? html`<div class="mill" style="--lh:${this.cfg.height ?? 420}px" @keydown=${this._onKey}>
@@ -845,6 +939,9 @@ export class HifiLibrary extends LitElement {
   private _col(c: Col, ci: number, list: boolean, last: boolean) {
     const t = this.t;
     const count = c.items.filter((x) => !x.kind).length;
+    // rows under a folded heading of the Sources column are not drawn
+    let shut = false;
+    const hidden = c.items.map((x) => { if (x.kind === 'head') { shut = ci === 0 && this._fold.has(x.t); return false; } return shut; });
     return html`<div class="col ${c.wide || list ? 'wide' : ''} ${last ? 'last' : ''}" role="list" aria-label=${c.title}>
       <div class="ch">
         ${list && ci > 0 ? html`<button type="button" class="back" aria-label=${t('back')} @click=${() => { this._cols = this._cols.slice(0, ci); }}>‹</button>` : nothing}
@@ -855,7 +952,9 @@ export class HifiLibrary extends LitElement {
       <div class="rows" @scroll=${(e: Event) => { const r = e.target as HTMLElement; if (c.paged?.more && r.scrollTop + r.clientHeight > r.scrollHeight - 80) void this._more(c); }}>
         ${c.loading ? html`<div class="msg">${t('loading')}</div>` : c.err ? html`<div class="msg">${t('could_not_load', { error: c.err })}</div>`
           : !c.items.length ? html`<div class="msg">${t('nothing_here')}</div>`
-            : c.items.map((it, ri) => it.kind === 'head' ? html`<div class="hd">${it.t.toLocaleUpperCase('el')}</div>` : it.kind === 'msg' ? html`<div class="msg">${it.t}</div>`
+            : c.items.map((it, ri) => hidden[ri] ? nothing : it.kind === 'head' ? (ci === 0
+              ? html`<button type="button" class="hd hb" aria-expanded=${!this._fold.has(it.t)} @click=${() => this._toggleFold(it.t)}><span class="hc ${this._fold.has(it.t) ? 'shut' : ''}">▾</span>${it.t.toLocaleUpperCase('el')}</button>`
+              : html`<div class="hd">${it.t.toLocaleUpperCase('el')}</div>`) : it.kind === 'msg' ? html`<div class="msg">${it.t}</div>`
               : html`<div class="r ${it.mclass === 'directory' ? 'dir' : ''} ${c.sel === ri ? 'sel' : ''} ${this._isNow(it) ? 'now' : ''}" role="listitem" tabindex="0" aria-current=${this._isNow(it) ? 'true' : c.sel === ri ? 'step' : 'false'}
                   title=${[it.t, it.s].filter(Boolean).join(' — ')} data-c=${ci} data-r=${ri} @click=${() => this._openRow(ci, ri)}>
                 <span class="ri"><ha-icon icon=${it.ic || 'mdi:music'}></ha-icon>${it.img ? html`<img src=${it.img} loading="lazy" alt="" @error=${(e: Event) => (e.target as HTMLElement).remove()}>` : nothing}</span>
@@ -920,6 +1019,8 @@ button:focus-visible,.r:focus-visible,input:focus-visible{outline:2px solid #7dd
 .rows{flex:1;overflow-y:auto;padding:2px 0 8px}
 .rows::-webkit-scrollbar,.mill::-webkit-scrollbar{width:6px;height:6px}.rows::-webkit-scrollbar-thumb,.mill::-webkit-scrollbar-thumb{background:#2c2d30;border-radius:3px}
 .hd{font-size:9px;letter-spacing:.18em;color:#6b737d;padding:12px 12px 4px}
+.hb{display:flex;align-items:center;gap:6px;width:100%;text-align:left;background:none;border:none;cursor:pointer;font-family:inherit;min-height:32px}
+.hc{display:inline-block;transition:transform .15s}.hc.shut{transform:rotate(-90deg)}
 .r{position:relative;display:flex;align-items:center;gap:8px;padding:5px 10px 5px 10px;cursor:pointer;border-left:2px solid transparent;user-select:none;min-height:32px}
 .r.now .rn{color:var(--acc);font-weight:600}.r.now{background:color-mix(in srgb,var(--acc) 10%,transparent)}
 .eq{flex:none;display:flex;align-items:flex-end;gap:2px;height:12px}
@@ -950,6 +1051,8 @@ button:focus-visible,.r:focus-visible,input:focus-visible{outline:2px solid #7dd
 .rp:hover{background:var(--acc);color:var(--acc-ink,#000)}.rq:hover{color:#fff;border-color:#888}
 
 @media (hover:none){.col.last .acts{opacity:1;pointer-events:auto;position:static;transform:none;background:none;padding:0}}
+/* touch screens: tap areas of 44 px */
+@media (pointer:coarse){.tog{min-height:44px}.r{min-height:48px}.rp,.rq{width:40px;height:40px;font-size:13px}.pa{min-height:36px;padding:6px 12px}.q input{padding:12px 0}.back{min-width:44px;min-height:44px}.hb{min-height:44px}.echo button{min-height:40px}}
 .msg{padding:14px 12px;font-size:11px;color:#7a7a7a}
 .more{padding:8px 12px;font-size:10px;color:var(--acc)}
 .echo{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 14px;font-size:12px;line-height:1.4;background:rgba(255,176,46,.1);border-bottom:1px solid rgba(255,176,46,.35);color:inherit}

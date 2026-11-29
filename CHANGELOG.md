@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0-beta.10 — 2026-11-29
+
+Usability, from a test of everyday tasks on desktop, tablet and phone:
+- **Tap areas**: buttons in the tablet and phone layouts are at least 44 px. Small controls in the wide layouts (Console switches and outputs, Helm pills and outputs, Streamer Stop) get a larger invisible tap area; their look is unchanged. On touch screens the media browser's rows and buttons are larger too.
+- **Phone**: tapping the mini player opens a full-screen view with the media browser already open, the output selector, and Player / Library tabs. A small now-playing bar with play/pause and next stays at the top.
+- **Remembered place**: the media browser opens in the folder it was in, also after a reload.
+- **Recently played**: the last 12 albums, folders, playlists and stations played, at the top of Sources.
+- **Tidier Sources**: groups can be folded away (remembered); "Radio stations" (Music Assistant) and "Radio · Radio Browser" are named apart; JellyHA's own source is left out when "Jellyfin · Folders" shows the same music.
+
 ## 1.0.0-beta.9 — 2026-11-29
 
 - Fix: after going to another dashboard view and back, the media browser started over and didn't show the playing track. It now opens where it was, with the playing track highlighted and scrolled into view.

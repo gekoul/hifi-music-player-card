@@ -15,7 +15,7 @@ test('an Echo without the Alexa skill plays radio through Alexa Media Player and
   await load(page, {}, 1200, '&echo=1');
   await pickEcho(page);
   await openLibrary(page);
-  await openSection(page, 'Radio', 'Rock FM');
+  await openSection(page, 'Radio stations', 'Rock FM');
   await playFirst(page);
   await expect.poll(() => toast(page)).toContain('(Alexa)');
   const c = await calls(page);
@@ -47,7 +47,7 @@ test('with the fallback turned off the card points to the Alexa skill', async ({
   await load(page, { alexa_fallback: false }, 1200, '&echo=1');
   await pickEcho(page);
   await openLibrary(page);
-  await openSection(page, 'Radio', 'Rock FM');
+  await openSection(page, 'Radio stations', 'Rock FM');
   await playFirst(page);
   await expect.poll(() => toast(page)).toContain("needs Music Assistant's Alexa skill");
   expect((await calls(page)).some((x: any[]) => x[0] === 'media_player' && x[1] === 'play_media')).toBe(false);
@@ -57,7 +57,7 @@ test('with the fallback turned off the card points to the Alexa skill', async ({
 test('other players are not affected', async ({ page }) => {
   await load(page, {}, 1200, '&echo=1');
   await openLibrary(page);
-  await openSection(page, 'Radio', 'Rock FM');
+  await openSection(page, 'Radio stations', 'Rock FM');
   await playFirst(page);
   await expect.poll(() => toast(page)).toContain('Playing on WiiM Attic');
   expect(await lib<boolean>(page, `(L) => !!L.querySelector('.echo')`)).toBe(false);

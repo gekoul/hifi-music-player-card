@@ -7,7 +7,7 @@ const cur = (page: any) => page.evaluate(() => { const c = (window as any).__hif
 async function openMaRadio(page: any) {
   await page.evaluate(() => [...(window as any).el.shadowRoot.querySelectorAll('.ob')].find((b: any) => b.textContent.includes('browser')).click());
   await openLibrary(page);
-  await lib(page, `(L) => [...L.querySelectorAll('.r[data-c="0"]')].find((r) => r.innerText.split('\\n').map((x) => x.trim()).includes('Radio')).click()`);
+  await lib(page, `(L) => [...L.querySelectorAll('.r[data-c="0"]')].find((r) => r.innerText.split('\\n').map((x) => x.trim()).includes('Radio stations')).click()`);
   await page.waitForFunction(() => (window as any).el.shadowRoot.querySelector('hifi-library').shadowRoot.querySelector('.r[data-c="1"]')?.textContent.includes('Rock FM'));
 }
 

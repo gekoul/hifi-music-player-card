@@ -5,7 +5,9 @@ test('lists music sources only', async ({ page }) => {
   await load(page);
   await openLibrary(page);
   const root = await lib<string>(page, `(L) => L.querySelector('.col').innerText`);
-  for (const want of ['Multimedia', 'Favourites', 'Jellyfin · Folders', 'Radio Browser', 'JellyHA', 'Plex']) expect(root).toContain(want);
+  for (const want of ['Multimedia', 'Favourites', 'Jellyfin · Folders', 'Radio stations', 'Radio · Radio Browser', 'Plex']) expect(root).toContain(want);
+  // JellyHA's own media source is left out: "Jellyfin · Folders" shows the same music
+  expect(root.split('\n').map((x) => x.trim())).not.toContain('JellyHA');
   for (const bad of ['Text-to-speech', 'Camera', 'Dahua', 'Photos']) expect(root).not.toContain(bad);
 });
 
