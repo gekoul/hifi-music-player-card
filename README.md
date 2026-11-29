@@ -168,11 +168,12 @@ YAML reference. All of it is also in the editor.
 - It opens where you left it, also after a reload. **Recently played** at the top of Sources lists the last albums, folders, playlists and stations you played.
 - Fold away groups of Sources you don't use by clicking their heading; the card remembers it.
 - Click a folder, album or playlist to open it in the next column; click a track to play it.
-- Hover a row for **▶** (play), **⤵** (play next) and **+** (add to queue). Play next and the queue appear when the player supports them.
+- Hover a row for **▶** (play), **⤵** (play next) and **+** (add to queue). Play next and the queue appear when the player supports them. On touch screens ▶ is always shown, also on album and folder rows, so they play without opening them.
 - **Play all** and **Shuffle** above a list play the whole folder, album or playlist, in order or shuffled. On players that shuffle by themselves, the card switches their shuffle on or off to match.
 - The track that is playing is highlighted with a small equaliser, and the browser follows it when the next track starts.
-- **Search** looks in Music Assistant, Jellyfin and the folders already opened.
-- Keyboard: arrow keys move between rows and columns, Enter plays.
+- **Search** looks in Music Assistant, Jellyfin, Radio Browser stations and the folders already opened.
+- On speakers the card first says **Sent to …**, then **Playing on …** once the speaker reports the new track. If nothing starts within 20 seconds, it says so.
+- Keyboard: arrow keys move between rows and columns, Enter plays. On the player, Tab goes theme menu → seek bar (← → to skip, Home / End) → transport → volume (arrow keys) → outputs → media browser.
 - On phones, tapping the mini player opens a full-screen view: the media browser, the output selector, and a **Player** tab with all the controls. A small now-playing bar stays at the top.
 - Track rows show a small codec tag (`FLAC`, `MP3`, `HR` for hi-res) when it is known.
 
@@ -241,6 +242,7 @@ Turn this off with `alexa_fallback: false` (or the switch in the editor). Withou
 | A fix or feature from a new version is missing | Reload the dashboard with Ctrl+F5 (or close and reopen the app) after updating in HACS |
 | A player you expected isn't listed | Add it with `discovery.also` or in the editor; check `discovery.source` |
 | "can't play … the stream did not start in this browser" | The station is offline or streams only over plain http. Play it on a speaker instead |
+| "… hasn't started …" | The speaker accepted the command but didn't start within 20 seconds: check that it is on and reachable |
 | "this Echo can only play radio stations" | Set up Music Assistant's Alexa skill to play everything on the Echo |
 | An error message from a player | The card shows the player's own message; the Home Assistant log has the details |
 

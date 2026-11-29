@@ -83,5 +83,8 @@
   "radio_ma": "Ραδιοφωνικοί σταθμοί",
   "radio_rb": "Ραδιόφωνο · Radio Browser",
   "player": "Έλεγχος",
-  "close": "Κλείσιμο"
+  "close": "Κλείσιμο",
+  "sent_to": "Στάλθηκε στο {output}: {title}",
+  "not_started": "Το {output} δεν ξεκίνησε το \"{title}\". Ελέγξτε ότι είναι αναμμένο και συνδεδεμένο.",
+  "position": "Θέση"
 }

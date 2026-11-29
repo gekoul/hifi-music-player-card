@@ -83,5 +83,8 @@
   "radio_ma": "Radio stations",
   "radio_rb": "Radio · Radio Browser",
   "player": "Player",
-  "close": "Close"
+  "close": "Close",
+  "sent_to": "Sent to {output}: {title}",
+  "not_started": "{output} hasn't started \"{title}\". Check that it is on and reachable.",
+  "position": "Position"
 }

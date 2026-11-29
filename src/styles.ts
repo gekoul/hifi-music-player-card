@@ -166,6 +166,8 @@ button:focus-visible,select:focus-visible,[role=slider]:focus-visible{box-shadow
 .cp-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
 .cp-seek{position:relative;height:14px;cursor:pointer;margin-top:4px}
 .cp-seek::before{content:'';position:absolute;left:0;right:0;top:5px;height:4px;border-radius:2px;background:rgba(128,128,128,.25)}
+.cp-seek::after{content:'';position:absolute;left:0;right:0;top:-15px;bottom:-15px}
+[data-sk]:focus-visible{outline:2px solid var(--acc);outline-offset:4px;border-radius:4px}
 .cp-fill{position:absolute;left:0;top:5px;height:4px;border-radius:2px;background:var(--acc);width:0}
 .cp-times{display:flex;justify-content:space-between;font:500 11px ${mono};opacity:.6}
 .cp-spc{height:40px;border-radius:6px;overflow:hidden;background:rgba(0,0,0,.35)}

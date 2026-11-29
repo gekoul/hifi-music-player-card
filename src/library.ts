@@ -5,7 +5,7 @@ import type { HomeAssistant, LibraryConfig, Output } from './types';
 import { LS, fixText, fmt } from './ui';
 import { WebPlayer, type Track } from './web-player';
 import { SKILL_HELP, ampTwin, dismissNotice, isEcho, knownRadioOnly, markRadioOnly, noticeDismissed, radioOnly, refused } from './alexa';
-import { radioCandidates, radioStreams, type HaRadio } from './radio';
+import { normStation, radioCandidates, radioStreams, type HaRadio } from './radio';
 import { formatBadges, fromJellyHA, fromPath, type AudioFormat } from './quality';
 
 // ── data model ──
@@ -147,6 +147,7 @@ export class HifiLibrary extends LitElement {
     if (ch.has('_cols') && this._inited) { NAV.set(this.storeKey, this._cols); if (this._pathReady) this._savePath(); }
     // follow when the track changes, and once the columns have loaded (after opening, or coming back to the page)
     if (ch.has('now') || ch.has('_cols') || ch.has('_open')) this._followNow();
+    if (ch.has('now') || ch.has('output')) this._confirm();
   }
 
   private _open = false;
@@ -471,6 +472,7 @@ export class HifiLibrary extends LitElement {
   // ── root column ──
   private _acted = false;
   private _pathReady = false;
+  private _hasRB = false;
   private _initGen = 0;
   private async _init() {
     this._inited = true;
@@ -521,6 +523,7 @@ export class HifiLibrary extends LitElement {
     });
     const jhOn = this._want('jellyfin') && this._hasJH();
     const msDomains = new Set(others.map((n) => n.media_content_id.replace('media-source://', '').split('/')[0]));
+    this._hasRB = kids.some((n) => SOURCE_KEYS.radio.test(n.media_content_id));
     const jh = jhOn;
     // JellyHA's own media source duplicates "Jellyfin · Folders": leave it out when the folders are there
     if (jh) others.splice(0, others.length, ...others.filter((n) => !/^media-source:\/\/jellyha(\/|$)/.test(n.media_content_id)));
@@ -681,10 +684,22 @@ export class HifiLibrary extends LitElement {
           if (hits.length) { nc.items.push({ kind: 'head', t: 'Jellyfin · ' + this.t('folders') }); hits.forEach((d) => nc.items.push({ ...this._jhDir(d), s: d.rel })); }
         }
       }
+      // Radio Browser stations (through Home Assistant's integration), by name
+      if (this._want('radio') && this._hasRB) {
+        const ha = this._haRadio()!, want = normStation(term);
+        const lists = await Promise.all([...new Set(this._countries())].map((cc) => ha.country(cc)));
+        const seen = new Set<string>(), st: Item[] = [];
+        for (const n of lists.flat() as BrowseNode[]) {
+          if (st.length >= 20) break;
+          if (seen.has(n.media_content_id) || !normStation(n.title).includes(want)) continue;
+          seen.add(n.media_content_id); st.push({ ...this._msItem(n), ic: 'mdi:radio' });
+        }
+        if (st.length) { nc.items.push({ kind: 'head', t: this.t('radio_rb') }); nc.items.push(...st); }
+      }
       // folders and files already seen (cache)
       const hits: Item[] = [];
       try {
-        const c = JSON.parse(localStorage.getItem(CACHE) || '{}');
+        const c = { ...JSON.parse(localStorage.getItem(CACHE) || '{}'), ...Object.fromEntries(MEM) };
         for (const e of Object.values<any>(c)) for (const n of (e.n?.children || []) as BrowseNode[]) {
           if (hits.length >= 40) break;
           if (fixText(n.title).toLowerCase().includes(lt) && this._audioOnly(n) && !hits.some((h) => h.id === n.media_content_id)) hits.push(this._msItem(n));
@@ -785,7 +800,8 @@ export class HifiLibrary extends LitElement {
           ...(this.caps?.enqueue ? { enqueue: enqueue || 'play' } : {}),
         });
       }
-      this._say(t(enqueue ? 'queued_on' : mix ? 'shuffling_on' : 'playing_on', { output: name, title: it.t }), true);
+      if (enqueue) this._say(t('queued_on', { output: name, title: it.t }), true);
+      else this._sent(it.t, mix);
     } catch (e: any) {
       // an Echo that refuses Music Assistant: no Alexa skill. Remember it and fall back to radio through Alexa
       if (echo && !e?.echo && refused(e)) {
@@ -805,7 +821,7 @@ export class HifiLibrary extends LitElement {
     const twin = ampTwin(this.hass, out.entity);
     if (!twin) throw fail('echo_no_amp');
     await this.hass!.callService('media_player', 'play_media', { entity_id: twin, media_content_id: `play ${it.t}`, media_content_type: 'custom' });
-    this._say(t('playing_on', { output: `${this.outName} (Alexa)`, title: it.t }), true);
+    this._sent(it.t, false, `${this.outName} (Alexa)`);
   }
   private async _playJH(it: Item, enqueue: 'next' | 'add' | undefined, col?: Col, order?: 'shuffle' | 'inorder') {
     const out = this.output!, t = this.t, name = this.outName, mix = order === 'shuffle';
@@ -834,7 +850,8 @@ export class HifiLibrary extends LitElement {
       }
       if (mix && it.jk !== 'playlist' && !this.caps?.shuffle) { this._say(t('no_shuffle', { output: name }), false); return; }
     }
-    this._say(t(mix ? 'shuffling_on' : 'playing_on', { output: name, title: it.t }), true);
+    if (out.browser) this._say(t(mix ? 'shuffling_on' : 'playing_on', { output: name, title: it.t }), true);
+    else this._sent(it.t, mix);
   }
   /**
    * Music Assistant radio on "This browser": Music Assistant only streams to its own players,
@@ -868,6 +885,32 @@ export class HifiLibrary extends LitElement {
     void WebPlayer.started(gen).then((ok) => {
       if (ok === false) this._say(this.t('cant_play', { output: this.outName, title, error: this.t('stream_failed') }), false);
     });
+  }
+  /**
+   * A speaker was asked to play: say "Sent to …" now, and "Playing on …" once the speaker reports it plays.
+   * If nothing changes on the speaker for a while, say so (the command was accepted but nothing started).
+   */
+  private _pending?: { title: string; before: string; out: string; name: string; mix: boolean; tm: number };
+  private _sent(title: string, mix: boolean, name = this.outName) {
+    const n = this.now, before = n ? `${n.id || ''}|${n.title || ''}` : '';
+    if (this._pending) clearTimeout(this._pending.tm);
+    const tm = window.setTimeout(() => {
+      if (this._pending?.tm !== tm) return;
+      this._pending = undefined;
+      this._say(this.t('not_started', { output: name, title }), false);
+    }, 20000);
+    this._pending = { title, before, out: this.output?.id || '', name, mix, tm };
+    this._say(this.t('sent_to', { output: name, title }), true);
+  }
+  private _confirm() {
+    const p = this._pending, n = this.now;
+    if (!p) return;
+    if (this.output?.id !== p.out) { clearTimeout(p.tm); this._pending = undefined; return; }
+    if (!n) return;
+    const key = `${n.id || ''}|${n.title || ''}`;
+    if (key === p.before && normTitle(n.title) !== normTitle(p.title)) return;
+    clearTimeout(p.tm); this._pending = undefined;
+    this._say(this.t(p.mix ? 'shuffling_on' : 'playing_on', { output: p.name, title: n.title || p.title }), true);
   }
   private _say(text: string, ok: boolean) {
     this._toast = { text, ok };
@@ -1050,7 +1093,7 @@ button:focus-visible,.r:focus-visible,input:focus-visible{outline:2px solid #7dd
 .rp{border:1px solid var(--acc);color:var(--acc)}.rq{border:1px solid #444;color:#aaa}
 .rp:hover{background:var(--acc);color:var(--acc-ink,#000)}.rq:hover{color:#fff;border-color:#888}
 
-@media (hover:none){.col.last .acts{opacity:1;pointer-events:auto;position:static;transform:none;background:none;padding:0}}
+@media (hover:none){.col.last .acts,.r .acts{opacity:1;pointer-events:auto;position:static;transform:none;background:none;padding:0}.col:not(.last) .acts .rq{display:none}}
 /* touch screens: tap areas of 44 px */
 @media (pointer:coarse){.tog{min-height:44px}.r{min-height:48px}.rp,.rq{width:40px;height:40px;font-size:13px}.pa{min-height:36px;padding:6px 12px}.q input{padding:12px 0}.back{min-width:44px;min-height:44px}.hb{min-height:44px}.echo button{min-height:40px}}
 .msg{padding:14px 12px;font-size:11px;color:#7a7a7a}

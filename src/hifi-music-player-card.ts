@@ -225,6 +225,15 @@ export class HifiMusicPlayerCard extends LitElement {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     this._seekTo(clamp((e.clientX - r.left) / r.width, 0, 1) * this._dur);
   };
+  /** Seek bar from the keyboard: ← → by the skip steps, Home / End to the start / end. */
+  private _onSeekKey = (e: KeyboardEvent) => {
+    if (!this._caps(this._out()).seek) return;
+    const sk = this._skip(), p = this._pos();
+    const to = ({ ArrowLeft: p - sk.back, ArrowDown: p - sk.back, ArrowRight: p + sk.forward, ArrowUp: p + sk.forward, Home: 0, End: this._dur ? this._dur - 5 : undefined } as Record<string, number | undefined>)[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    this._seekTo(clamp(to, 0, this._dur || to));
+  };
   private _keyAction = (k: string) => {
     const o = this._out(); if (!o) return;
     const a = this._view(o).attributes, sk = this._skip();
@@ -376,6 +385,11 @@ export class HifiMusicPlayerCard extends LitElement {
       this.renderRoot.querySelectorAll<HTMLElement>('[data-k="crm"]').forEach((e) => { e.textContent = dur ? '-' + fmt(dur - pos) : ''; });
       this.renderRoot.querySelectorAll<HTMLElement>('[data-k="pfill"],[data-k="cfill"]').forEach((e) => { const w = e.dataset.w!; e.style.width = w === '%' ? `${p * 100}%` : `${p * +w}px`; });
       this.renderRoot.querySelectorAll<HTMLElement>('[data-k="pdot"]').forEach((e) => { e.style.left = `${p * +e.dataset.w! - 6}px`; });
+      // the seek bar as a slider for keyboards and screen readers
+      this.renderRoot.querySelectorAll<HTMLElement>('[data-sk]').forEach((e) => {
+        e.setAttribute('aria-valuemax', String(Math.round(dur))); e.setAttribute('aria-valuenow', String(Math.round(Math.min(pos, dur || pos))));
+        e.setAttribute('aria-valuetext', dur ? `${fmt(pos)} / ${fmt(dur)}` : fmt(pos));
+      });
       if (this._pend) { this._syncVol(); this._paintKnob(); }
     }
     if (t - this._mt > 45) { this._mt = t; this._meters(); }
@@ -479,7 +493,7 @@ export class HifiMusicPlayerCard extends LitElement {
       light: this._light, brand: this._config.brand || '', model: this._config.model || '',
       show: this._show, themeSwitch: this._show('theme_switch'), theme: this._theme, skip: this._skip(),
       srcLine: o?.browser ? t('plays_in_tab') : [o?.area, this.hass?.states[o?.entity || '']?.attributes.friendly_name].filter(Boolean).join(' · '),
-      key: this._keyAction, pick: (i) => this._pick(i), setTheme: (th) => this._setTheme(th), seek: this._onSeek,
+      key: this._keyAction, pick: (i) => this._pick(i), setTheme: (th) => this._setTheme(th), seek: this._onSeek, seekKey: this._onSeekKey,
       nextOutput: () => { const i = outs.findIndex((x) => x.id === this._selId); this._pick((i + 1) % outs.length); },
       outName: (x) => (x.browser ? (Array.isArray(this._config.outputs) ? x.name : t('this_browser')) : x.name + (x.entity && knownRadioOnly(x.entity) && isEcho(this.hass, x.entity) ? ` · ${t('radio_tag')}` : '')),
     };

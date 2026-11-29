@@ -59,6 +59,6 @@ test('other players are not affected', async ({ page }) => {
   await openLibrary(page);
   await openSection(page, 'Radio stations', 'Rock FM');
   await playFirst(page);
-  await expect.poll(() => toast(page)).toContain('Playing on WiiM Attic');
+  await expect.poll(() => toast(page)).toContain('Sent to WiiM Attic');
   expect(await lib<boolean>(page, `(L) => !!L.querySelector('.echo')`)).toBe(false);
 });

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0-beta.11 — 2026-11-29
+
+- **Play folders without opening them**: on touch screens the ▶ button shows on every album and folder row that can play, in every column (on desktops it shows on hover, as before).
+- **Search finds radio stations** from Home Assistant's Radio Browser integration (in Home Assistant's country and GR, GB, US, DE, FR, IT), and searches every folder opened in this session.
+- **Keyboard**: the theme menu comes first, then the seek bar, which is now a slider (← → by the skip steps, Home / End); screen readers hear the position.
+- **Honest feedback on speakers**: "Sent to …" when the command goes out, "Playing on …" once the speaker reports the new track, and a warning if nothing starts within 20 seconds.
+- The tablet layout's seek bar has a 44 px tall tap area.
+
 ## 1.0.0-beta.10 — 2026-11-29
 
 Usability, from a test of everyday tasks on desktop, tablet and phone:

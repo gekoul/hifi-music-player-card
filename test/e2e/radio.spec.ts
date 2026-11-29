@@ -91,5 +91,5 @@ test('a Music Assistant station that fails on a speaker plays from its own strea
   await page.waitForTimeout(200);
   await lib(page, `(L) => L.querySelector('.r[data-c="1"] .rp').click()`);
   await expect.poll(async () => (await calls(page)).filter((c: any[]) => c[1] === 'play_media').map((c: any[]) => c[2].media_id)).toEqual(['library://radio/7', 'https://stream.example/ha-rock.mp3']);
-  await expect.poll(() => toast(page)).toContain('Playing on');
+  await expect.poll(() => toast(page)).toContain('Sent to');
 });
