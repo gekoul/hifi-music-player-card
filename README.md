@@ -1,5 +1,7 @@
 # HiFi Music Player card
 
+[![Open your Home Assistant instance and open this repository inside HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=gekoul&repository=hifi-music-player-card&category=plugin)
+
 A Home Assistant dashboard card that looks and works like premium hi-fi gear. It has three themes and a theme menu on the card: **Streamer** (black glass), **VU Console** (brushed aluminium with needle meters) and **Helm** (a retro-futuristic control panel with pastel blocks and pill keys). It finds your players by itself and has a built-in media browser.
 
 ![Streamer theme](images/streamer.png)
@@ -19,6 +21,14 @@ A Home Assistant dashboard card that looks and works like premium hi-fi gear. It
 ## Install
 
 ### HACS (custom repository)
+
+**One click:** this button opens HACS in your Home Assistant with the repository filled in (it needs HACS installed and your Home Assistant address set on My Home Assistant the first time):
+
+[![Open your Home Assistant instance and open this repository inside HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=gekoul&repository=hifi-music-player-card&category=plugin)
+
+Then **Download**, and reload the browser.
+
+**By hand:**
 
 1. HACS → ⋮ → **Custom repositories** → add `https://github.com/gekoul/hifi-music-player-card`, type **Dashboard**.
 2. Install **HiFi Music Player** and reload the browser.
@@ -237,6 +247,10 @@ Where the information comes from:
 - **Presets**: `radio_presets`, or the stations you played recently in this browser, in alphabetical order.
 
 Turn it off with `radio_mode: off`.
+
+![Radio mode, Streamer](images/radio-streamer.png)
+![Radio mode, VU Console](images/radio-console.png)
+![Radio mode, Helm](images/radio-helm.png)
 
 ## Echo speakers
 
