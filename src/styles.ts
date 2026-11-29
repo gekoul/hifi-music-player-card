@@ -244,6 +244,30 @@ button:focus-visible,select:focus-visible,[role=slider]:focus-visible{box-shadow
 .light .cp.helm .osel{background:#fff;color:#3d2a12}
 .light .tmenu.helm .tlist{background:#f3eee6}.light .tmenu.helm .tlist button{color:#3d2a12}
 .light .dlg-in{background:#f3f4f6;color:#14171a}
+/* connecting / buffering / failed: shown where the spectrum is */
+.phb{position:absolute;z-index:2;box-sizing:border-box;display:flex;align-items:center;gap:12px;padding:10px 16px;border-radius:8px;font:600 13px var(--hf);letter-spacing:.04em;overflow:hidden}
+.cp .phb{position:relative;margin:4px 0 6px;min-height:52px}
+.phb.wait{background:rgba(0,0,0,.8);color:#e8edf2;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 45%,transparent)}
+.phb.wait.stalled{box-shadow:inset 0 0 0 1px rgba(255,180,80,.6)}
+.phb .phm{flex:1;min-width:0;line-height:1.35}
+.phd{display:flex;gap:4px;flex:none}.phd i{width:7px;height:7px;border-radius:50%;background:var(--acc);animation:phd 1.2s ease-in-out infinite}
+.phd i:nth-child(2){animation-delay:.2s}.phd i:nth-child(3){animation-delay:.4s}
+@keyframes phd{0%,80%,100%{opacity:.2;transform:scale(.8)}40%{opacity:1;transform:scale(1)}}
+.phbar{position:absolute;left:0;right:0;bottom:0;height:2px;overflow:hidden}.phbar i{position:absolute;top:0;width:30%;height:2px;background:var(--acc);animation:phbar 1.4s ease-in-out infinite}
+@keyframes phbar{0%{left:-30%}100%{left:100%}}
+.phb.fail{flex-wrap:wrap;background:rgba(60,12,10,.92);color:#ffd3cc;box-shadow:inset 0 0 0 1px rgba(255,90,78,.6)}
+.phbt{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.phbt button{min-height:32px;padding:0 12px;border-radius:8px;background:rgba(255,255,255,.1);color:inherit;font:600 12px var(--hf);letter-spacing:.04em;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+.phbt button:hover{background:rgba(255,255,255,.2)}.phbt .phx{width:32px;padding:0}
+@media (pointer:coarse){.phbt button{min-height:44px}.phbt .phx{width:44px}}
+.phs.connecting,.phs.buffering{color:var(--acc)}.phs.stalled{color:#ffb450}.phs.failed{color:#ff6b6b}
+.console .phb{font-family:${mono};letter-spacing:.08em;text-transform:uppercase}.console .phb.wait{background:#050403;color:#ffcf8a}
+.helm .phb,.cp.helm .phb{font-family:Antonio,'Arial Narrow',sans-serif;font-size:17px;letter-spacing:.08em;text-transform:uppercase;border-radius:18px}
+.helm .phb.wait{background:#000;color:#ff9c3a;box-shadow:inset 0 0 0 2px #ff9c3a}.helm .phd i{background:#ff9c3a}.helm .phbar i{background:#ff9c3a}
+.helm .phb.fail{background:#000;color:#ff5a4a;box-shadow:inset 0 0 0 2px #ff5a4a}.helm .phbt button{border-radius:14px;background:#cc99ff;color:#000;box-shadow:none;font:500 15px Antonio,'Arial Narrow',sans-serif}
+.light .phb.wait{background:rgba(255,255,255,.85);color:#14171a}.light .helm .phb.wait{background:#f3eee6;color:#b04e08}
+.light .phb.fail{background:#fff1ef;color:#8a1c12}.light .phbt button{background:rgba(0,0,0,.06);box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+@media (prefers-reduced-motion: reduce){.phd i,.phbar i{animation:none;opacity:.8}}
 /* Speakers panel */
 .spk{align-items:center;padding:16px}
 .spk-in{width:min(420px,100%);max-height:90%;overflow:auto;background:#15171a;color:#e8edf2;border-radius:16px;padding:8px 16px 16px;box-shadow:0 20px 60px rgba(0,0,0,.6);font-family:var(--hf)}

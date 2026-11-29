@@ -112,9 +112,9 @@ test('a speaker: "Sent to" first, "Playing on" when it reports the new track, a 
     w.hass = { ...w.hass, states: { ...w.hass.states, [id]: { ...st, attributes: { ...st.attributes, media_title: 'Money for Nothing', media_content_id: 'ms/ds/2' } } } }; w.el.hass = w.hass;
   });
   await expect.poll(() => lib<string>(page, `(L) => L.querySelector('.toast')?.textContent || ''`)).toContain('Playing on WiiM Attic');
-  // again, and this time the speaker does nothing
-  await lib(page, `(L) => L.querySelector('.r[data-c="2"][data-r="0"] .rp').click()`);
+  // another track, and this time the speaker does nothing
+  await lib(page, `(L) => L.querySelector('.r[data-c="2"][data-r="1"] .rp').click()`);
   await expect.poll(() => lib<string>(page, `(L) => L.querySelector('.toast')?.textContent || ''`)).toContain('Sent to');
   await page.clock.runFor(21000);
-  await expect.poll(() => lib<string>(page, `(L) => L.querySelector('.toast')?.textContent || ''`)).toContain("hasn't started");
+  await expect.poll(() => page.evaluate(() => (window as any).el.shadowRoot.querySelector('.phb')?.textContent || '')).toContain("WiiM Attic didn't start");
 });

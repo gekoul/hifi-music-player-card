@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { calls, load, lib, openLibrary } from './helpers';
 
+const phase = (page: any) => page.evaluate(() => (window as any).el.shadowRoot.querySelector('.phb')?.textContent || '');
 const toast = (page: any) => lib<string>(page, `(L) => L.querySelector('.toast')?.textContent || ''`);
 const cur = (page: any) => page.evaluate(() => { const c = (window as any).__hifiWebPlayer.cur(); return c && { url: c.url, alt: c.alt, live: c.live, title: c.title }; });
 
@@ -32,7 +33,7 @@ test('Music Assistant radio plays on This browser through the station\'s own str
   await expect.poll(() => page.evaluate(() => (window as any).__hifiWebPlayer.queue[0]?.title)).toBe('Rock FM 96.9');
   expect(await page.evaluate(() => (window as any).__hifiWebPlayer.queue[0].live)).toBe(true);
   // every address fails here: each is tried in turn (https first), then the card says so instead of staying silent
-  await expect.poll(() => toast(page), { timeout: 20000 }).toContain('did not start');
+  await expect.poll(() => phase(page), { timeout: 20000 }).toContain("didn't answer");
   const uniq = [...new Set(tried)];
   expect(uniq[0]).toBe('https://stream2.example/rock.aac');
   expect(uniq).toContain('https://stream.example/rock.mp3');
@@ -46,18 +47,17 @@ test('a station that is not found gives a clear message', async ({ page }) => {
   await page.evaluate(() => { (window as any).noRadioBrowser = true; });
   await openMaRadio(page);
   await lib(page, `(L) => L.querySelector('.r[data-c="1"] .rp').click()`);
-  await expect.poll(() => toast(page)).toContain('no stream for this station');
+  await expect.poll(() => phase(page)).toContain('No stream that this browser can play');
 });
 
 test('a working station plays and shows as live', async ({ page }) => {
-  // 3 s of a quiet tone as a WAV, standing in for the stream
-  const rate = 8000, n = rate * 3, buf = new Uint8Array(44 + n * 2), v = new DataView(buf.buffer);
+  // the test server's tone stands in for the stream
+  const rate = 8000, n = rate * 3, _buf = new Uint8Array(44 + n * 2), v = new DataView(_buf.buffer);
   const str = (o: number, x: string) => [...x].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
   str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
   v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * 2, true);
   for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.round(Math.sin(i / 8) * 2000), true);
-  await page.route('https://*.api.radio-browser.info/**', (r) => r.fulfill({ json: [{ stationuuid: 'u1', name: 'Rock FM 96.9', url_resolved: 'https://stream.example/rock.wav', votes: 9, lastcheckok: 1 }] }));
-  await page.route('https://stream.example/**', (r) => r.fulfill({ status: 200, contentType: 'audio/wav', body: buf as any }));
+  await page.route('https://*.api.radio-browser.info/**', (r) => r.fulfill({ json: [{ stationuuid: 'u1', name: 'Rock FM 96.9', url_resolved: 'http://localhost:8790/stream/tone.wav', votes: 9, lastcheckok: 1 }] }));
   await load(page);
   await page.evaluate(() => { (window as any).noRadioBrowser = true; });
   await openMaRadio(page);
@@ -67,7 +67,7 @@ test('a working station plays and shows as live', async ({ page }) => {
   expect(st.media_title).toBe('Rock FM 96.9');
   expect(st.media_artist).toBe('Live radio');
   await page.waitForTimeout(1500);
-  expect(await toast(page)).not.toContain('did not start');
+  expect(await phase(page)).toBe('');
 });
 
 test('stations are found through Home Assistant\'s Radio Browser first', async ({ page }) => {
@@ -77,7 +77,7 @@ test('stations are found through Home Assistant\'s Radio Browser first', async (
   await load(page);
   await openMaRadio(page);
   await lib(page, `(L) => L.querySelector('.r[data-c="1"] .rp').click()`);
-  await expect.poll(() => toast(page), { timeout: 20000 }).toContain('did not start');
+  await expect.poll(() => phase(page), { timeout: 20000 }).toContain("didn't answer");
   expect(tried[0]).toBe('https://stream.example/ha-rock.mp3');
   expect(tried.join(' ')).not.toContain('other.example');
   expect(asked).toEqual([]);

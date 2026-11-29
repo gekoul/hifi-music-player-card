@@ -163,6 +163,7 @@ YAML reference. All of it is also in the editor.
 | `reduced_motion` | `auto` | Follows the system setting; `true` freezes meters |
 | `pause_offscreen` | `true` | Stop drawing when the card is off screen |
 | `language` | HA language | `en`, `el`, `de`, `fr`, `es` or `it`. To add a language, see [CONTRIBUTING.md](CONTRIBUTING.md) |
+| `connect_timeout` | `20` | Seconds a stream or speaker may take to start before the card says it failed (see [Connecting and errors](#connecting-and-errors)) |
 | `key` | from the players | Name for what this card remembers per browser (output, theme, drawer). Set different keys when two cards with the same players should remember separately |
 
 ### Media browser
@@ -243,6 +244,23 @@ Radio stations come from Music Assistant (its Radio section and favourites) and 
 - **This browser**: Music Assistant streams only to its own players, so the card finds the station's own stream, first through Home Assistant's Radio Browser integration (by station, or by name and logo), then through the public Radio Browser directory. https streams are tried first, then the station's other streams.
 - On an https dashboard, a station that streams only over plain http can't play in the browser (browsers block it). The card tells you when a stream doesn't start.
 - **Echo speakers**: see below.
+
+## Connecting and errors
+
+From the moment you press play until there is sound, the player says what is happening: **CONNECTING…** (also while a station is looked up), then **BUFFERING…**, with a seconds counter where the spectrum is. If a stream stalls after it played, it says **RECONNECTING…** (and the radio-mode bars turn red).
+
+If nothing plays, the player says why, in plain words, and offers what to do next:
+
+- the station didn't answer (offline, or its stream moved);
+- it streams only over plain http, which the browser blocks on a secure (https) dashboard;
+- this browser can't play its stream format;
+- it didn't start within `connect_timeout` seconds (20);
+- no stream was found for the station;
+- a speaker didn't start what was sent to it.
+
+In this browser the buttons are **Try again**, **Other stream** and **Play on** a speaker; for a speaker, **Try again**. All have a close button.
+
+*Other stream* appears when the station has more than one address. *Play on* switches to a speaker and plays the same thing there.
 
 ## Radio mode
 

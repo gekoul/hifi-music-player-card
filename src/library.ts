@@ -4,8 +4,9 @@ import type { Localize } from './localize';
 import type { HomeAssistant, LibraryConfig, Output } from './types';
 import { LS, fixText, fmt } from './ui';
 import { WebPlayer, type Track } from './web-player';
+import type { Phase } from './connect';
 import { SKILL_HELP, ampTwin, dismissNotice, isEcho, knownRadioOnly, markRadioOnly, noticeDismissed, radioOnly, refused } from './alexa';
-import { normStation, radioCandidates, radioStreams, type HaRadio } from './radio';
+import { forgetStation, normStation, radioCandidates, radioStreams, type HaRadio } from './radio';
 import { formatBadges, fromJellyHA, fromPath, type AudioFormat } from './quality';
 
 // ── data model ──
@@ -780,6 +781,7 @@ export class HifiLibrary extends LitElement {
     const out = this.output, t = this.t;
     if (!out || !this.hass) return;
     if (it.src === 'wq') { WebPlayer.jump(it.qi!); this._refreshQueue(); return; }
+    if (!enqueue) this._last = { it, col, order };
     if (!enqueue) this._remember(order && col?.playAll ? col.playAll : it, col);
     if (col?.solo) col = undefined;
     if (!enqueue) this._playGen++;   // stops a folder that is still being queued
@@ -902,12 +904,13 @@ export class HifiLibrary extends LitElement {
    */
   private async _playRadio(it: Item) {
     const t = this.t;
-    this._say(t('tuning', { title: it.t }), true);
+    // the player shows "Connecting" from now on, also while the station is looked up
+    WebPlayer.preparing(it.t);
     const urls = await radioStreams({ uri: it.id, name: it.t, img: it.img }, this._haRadio(), this._countries());
-    if (!urls.length) throw new Error(t('radio_not_found'));
+    if (!urls.length) { WebPlayer.failLookup(it.t); return; }
     const gen = WebPlayer.load([{ id: it.id, url: urls[0], alt: urls.slice(1), title: it.t, artist: t('live_radio'), art: it.img, cross: true, live: true }]);
-    this._say(t('playing_on', { output: this.outName, title: it.t }), true);
-    this._watch(gen, it.t);
+    // every address failed: look the station up again next time instead of using the kept addresses
+    void WebPlayer.started(gen, (WebPlayer.timeoutS * (urls.length + 1) + 5) * 1000).then((ok) => { if (ok === false) forgetStation(it.id, it.t); });
   }
   /** Home Assistant's Radio Browser integration, when it is set up. */
   private _rbCountries = new Map<string, Promise<any[]>>();
@@ -923,12 +926,19 @@ export class HifiLibrary extends LitElement {
   }
   /** Countries to look stations up in: Home Assistant's own country first. */
   private _countries() { const c = (this.hass as any)?.config?.country; return [...(c ? [String(c).toUpperCase()] : []), 'GR', 'GB', 'US', 'DE', 'FR', 'IT']; }
-  /** Tells the user when a stream doesn't start in this browser (blocked, offline, unsupported format). */
-  private _watch(gen: number, title: string) {
-    void WebPlayer.started(gen).then((ok) => {
-      if (ok === false) this._say(this.t('cant_play', { output: this.outName, title, error: this.t('stream_failed') }), false);
-    });
+  /** The last item played, for Try again and Play on … after a failure. */
+  private _last?: { it: Item; col?: Col; order?: 'shuffle' | 'inorder' };
+  /** Plays the last item again, on the output selected now. */
+  replay() { if (this._last) void this._play(this._last.it, undefined, this._last.col, this._last.order); }
+  /** A speaker's connection state, for the card to show on the player. */
+  private _phaseOut(phase: Phase | null) {
+    this.dispatchEvent(new CustomEvent('hifi-phase', { detail: { out: this.output?.id, phase }, bubbles: true, composed: true }));
   }
+  /** Tells the user when a stream doesn't start in this browser (blocked, offline, unsupported format). */
+  private _watch(_gen: number, _title: string) {
+    // the player shows connecting / buffering / why it failed (WebPlayer.phase)
+  }
+
   /**
    * A speaker was asked to play: say "Sent to …" now, and "Playing on …" once the speaker reports it plays.
    * If nothing changes on the speaker for a while, say so (the command was accepted but nothing started).
@@ -942,26 +952,27 @@ export class HifiLibrary extends LitElement {
     const tm = window.setTimeout(() => {
       if (this._pending?.tm !== tm) return;
       this._pending = undefined;
-      this._say(this.t('not_started', { output: name, title }), false);
+      this._phaseOut({ kind: 'failed', t0: Date.now(), title, cause: 'speaker' });
     }, 20000);
     this._pending = { title, before, out: this.output?.id || '', name, mix, tm, watch };
+    this._phaseOut({ kind: 'connecting', t0: Date.now(), title });
     this._say(this.t('sent_to', { output: name, title }), true);
   }
   private _confirm() {
     const p = this._pending, n = this.now;
     if (!p) return;
-    if (this.output?.id !== p.out) { clearTimeout(p.tm); this._pending = undefined; return; }
+    if (this.output?.id !== p.out) { clearTimeout(p.tm); this._pending = undefined; this._phaseOut(null); return; }
     if (p.watch) {
       const ws = this.hass?.states[p.watch];
       if (!ws || ws.state !== 'playing' || `${ws.state}|${ws.attributes?.media_title || ''}|${ws.last_updated || ''}` === p.before) return;
-      clearTimeout(p.tm); this._pending = undefined;
+      clearTimeout(p.tm); this._pending = undefined; this._phaseOut(null);
       this._say(this.t('playing_on', { output: p.name, title: ws.attributes?.media_title || p.title }), true);
       return;
     }
     if (!n) return;
     const key = `${n.id || ''}|${n.title || ''}`;
     if (key === p.before && normTitle(n.title) !== normTitle(p.title)) return;
-    clearTimeout(p.tm); this._pending = undefined;
+    clearTimeout(p.tm); this._pending = undefined; this._phaseOut(null);
     this._say(this.t(p.mix ? 'shuffling_on' : 'playing_on', { output: p.name, title: n.title || p.title }), true);
   }
   private _say(text: string, ok: boolean) {

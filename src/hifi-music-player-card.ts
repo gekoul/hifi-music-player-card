@@ -12,6 +12,7 @@ import { ampTwin, isEcho, knownRadioOnly } from './alexa';
 import { formatBadges, formatLine, formatShort, playingFormat, type AudioFormat } from './quality';
 import { bufferState, drawDial, drawHealth, hhmmss, kbpsFrac, linkState, presetIndex, radioOn, streamText, type BufSample, type BufState, type Preset } from './radio-mode';
 import { streamFormat } from './radio';
+import { FAIL_KEY, secsSince, type Phase } from './connect';
 import './library';
 import './editor';
 
@@ -99,6 +100,7 @@ export class HifiMusicPlayerCard extends LitElement {
     if (c.outputs !== undefined && c.outputs !== 'auto' && !Array.isArray(c.outputs)) throw new Error('outputs must be "auto" or a list');
     // rows the editor is still filling in (no entity yet) are ignored rather than rejected
     this._config = { ...c, ...(Array.isArray(c.outputs) ? { outputs: c.outputs.filter((o) => o && (o.browser || o.entity)) } : {}) };
+    WebPlayer.timeoutS = Number(c.connect_timeout) > 0 ? Number(c.connect_timeout) : 20;
     // a theme picked on the card wins until the configured theme itself changes
     const cfgTheme = this._cfgTheme();
     const [savedFor, saved] = String((c.remember_theme !== false && LS.get(this._key('theme'))) || '').split('|');
@@ -280,6 +282,46 @@ export class HifiMusicPlayerCard extends LitElement {
     };
     map[k]?.();
   };
+  // ── connecting / buffering / failed ──
+  /** A speaker's connection state, reported by the media browser after it sent something to play. */
+  private _sp?: { out: string; phase: Phase };
+  private _onPhase = (e: Event) => {
+    const d = (e as CustomEvent).detail as { out?: string; phase: Phase | null };
+    this._sp = d.phase && d.out ? { out: d.out, phase: d.phase } : undefined;
+    this._tick++;
+  };
+  private _phaseOf(o?: Output): Phase | undefined {
+    if (!o) return undefined;
+    if (o.browser) { const p = WebPlayer.phase; return p && p.kind !== 'playing' ? p : undefined; }
+    return this._sp?.out === o.id ? this._sp.phase : undefined;
+  }
+  private _phaseText(p: Phase) {
+    const t = this._t, title = p.title || '—', secs = t('secs', { s: secsSince(p.t0) });
+    if (p.kind === 'connecting') return `${t('connecting', { title })} · ${secs}`;
+    if (p.kind === 'buffering') return `${t('buffering', { title })} · ${p.ready ? t('ready', { s: p.ready.toFixed(1) }) : secs}`;
+    if (p.kind === 'stalled') return `${t('reconnecting', { title })} · ${secs}`;
+    const o = this._out();
+    return t(FAIL_KEY[p.cause || 'unknown'] as any, { title, s: WebPlayer.timeoutS, output: o ? (o.browser ? t('this_browser') : o.name) : '—' }) + (p.detail ? ` ${p.detail}` : '');
+  }
+  private _lib() { return this.renderRoot.querySelector('hifi-library') as (HTMLElement & { replay(): void }) | null; }
+  private _phaseVM(o?: Output) {
+    const p = this._phaseOf(o), t = this._t;
+    if (!p) return { phase: undefined, phaseText: '', phaseShort: '' };
+    const short = t(p.kind === 'failed' ? 'st_failed' : p.kind === 'stalled' ? 'st_stalled' : p.kind === 'buffering' ? 'st_buffering' : 'st_connecting').toLocaleUpperCase('el') + (p.kind === 'failed' ? '' : '…');
+    const base = { phase: p, phaseText: this._phaseText(p), phaseShort: short };
+    if (p.kind !== 'failed') return base;
+    if (o?.browser) {
+      // a speaker to play on instead, when the browser itself is the problem
+      const sp = this._outputs.find((x) => !x.browser && !x.na && x.ma) || this._outputs.find((x) => !x.browser && !x.na);
+      const lib = this._lib();
+      return {
+        ...base, phaseRetry: p.cause === 'notfound' ? (lib ? () => this._lib()?.replay() : undefined) : () => WebPlayer.retry(), phaseOther: () => WebPlayer.otherStream(), phaseDismiss: () => WebPlayer.dismiss(),
+        phasePlayOn: sp && lib ? { name: sp.name, go: async () => { WebPlayer.dismiss(); WebPlayer.cmd('stop'); this._pick(this._outputs.indexOf(sp)); await this.updateComplete; this._lib()?.replay(); } } : undefined,
+      };
+    }
+    return { ...base, phaseRetry: this._lib() ? () => { this._sp = undefined; this._lib()?.replay(); } : undefined, phaseDismiss: () => { this._sp = undefined; this._tick++; } };
+  }
+
   // ── speakers: groups and moving the music ──
   private _grouping(o?: Output) { return !!o?.entity && !o.browser && ((Number(this.hass?.states[o.entity]?.attributes?.supported_features) || 0) & F.GROUPING) === F.GROUPING; }
   /** Other speakers this one can play together with (same integration, grouping supported, online). */
@@ -457,6 +499,8 @@ export class HifiMusicPlayerCard extends LitElement {
       this.renderRoot.querySelectorAll<HTMLElement>('[data-k="pfill"],[data-k="cfill"]').forEach((e) => { const w = e.dataset.w!; e.style.width = w === '%' ? `${p * 100}%` : `${p * +w}px`; });
       this.renderRoot.querySelectorAll<HTMLElement>('[data-k="pdot"]').forEach((e) => { e.style.left = `${p * +e.dataset.w! - 6}px`; });
       // the seek bar as a slider for keyboards and screen readers
+      const ph = this._phaseOf(this._out());
+      if (ph) this.renderRoot.querySelectorAll<HTMLElement>('[data-k="ph"]').forEach((e) => { e.textContent = this._phaseText(ph); });
       this.renderRoot.querySelectorAll<HTMLElement>('[data-sk]').forEach((e) => {
         e.setAttribute('aria-valuemax', String(Math.round(dur))); e.setAttribute('aria-valuenow', String(Math.round(Math.min(pos, dur || pos))));
         e.setAttribute('aria-valuetext', dur ? `${fmt(pos)} / ${fmt(dur)}` : fmt(pos));
@@ -574,6 +618,7 @@ export class HifiMusicPlayerCard extends LitElement {
       toggleLibrary: () => { (this.renderRoot.querySelector('hifi-library') as any)?.toggle(); }, hasLibrary: !!this._libCfg(),
       setVol: (f) => this._sendVol(f * this._maxVol()),
       chips, short: live ? t('live').toLocaleUpperCase('el') : o?.browser ? 'BROWSER' : (an.length > 9 ? an.split(/\s+/).map((w) => w[0]).join('') : an).toLocaleUpperCase('el'),
+      ...this._phaseVM(o),
       speakers: this._spkAvail(o), openSpeakers: () => { this._spk = true; },
       fav: !!this._favBtn(o), faved: !!o && this._favKey === `${o.entity}|${a.media_title}`,
       caps: this._caps(o), shuffle: !!a.shuffle, repeat: String(a.repeat || 'off'), muted: !!a.is_volume_muted,
@@ -714,7 +759,7 @@ export class HifiMusicPlayerCard extends LitElement {
     return html`<ha-card class=${cls} style=${style}>
       ${body}
       ${lib && this._layout !== 'mini' ? html`<hifi-library .hass=${this.hass} .cfg=${lib} .output=${vm.out} .caps=${vm.caps} .t=${this._t}
-        .theme=${this._theme} .outName=${vm.out ? (vm.out.browser ? vm.outName(vm.out) : vm.out.name) : '—'} .storeKey=${this._key('lib')} .now=${now} .quality=${this._show('quality')} .light=${this._mode() === 'light'} .alexa=${this._config.alexa_fallback !== false} @hifi-refresh=${() => { this._tick++; }}></hifi-library>` : nothing}
+        .theme=${this._theme} .outName=${vm.out ? (vm.out.browser ? vm.outName(vm.out) : vm.out.name) : '—'} .storeKey=${this._key('lib')} .now=${now} .quality=${this._show('quality')} .light=${this._mode() === 'light'} @hifi-phase=${this._onPhase} .alexa=${this._config.alexa_fallback !== false} @hifi-refresh=${() => { this._tick++; }}></hifi-library>` : nothing}
       ${this._dlg ? html`<div class="dlg" role="dialog" aria-modal="true" aria-label=${vm.title}
           @click=${(e: Event) => { if (e.target === e.currentTarget) this._dlg = false; }} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') this._dlg = false; }}>
         <div class="dlg-in ${this._theme}">
@@ -725,7 +770,7 @@ export class HifiMusicPlayerCard extends LitElement {
               <button type="button" role="tab" aria-selected=${this._dlgTab === 'lib'} @click=${() => { this._dlgTab = 'lib'; }}>${t('library').toLocaleUpperCase('el')}</button></div>` : nothing}</div>
           <div class="ph-body">${this._dlgTab === 'player' || !lib ? compact(vm)
             : html`<hifi-library .hass=${this.hass} .cfg=${{ ...lib, view: 'list', height: Math.max(260, window.innerHeight - 150) }} .output=${vm.out} .caps=${vm.caps} .t=${this._t} .theme=${this._theme} .forceOpen=${true}
-              .outName=${vm.out ? (vm.out.browser ? vm.outName(vm.out) : vm.out.name) : '—'} .storeKey=${this._key('lib')} .now=${now} .quality=${this._show('quality')} .light=${this._mode() === 'light'} .alexa=${this._config.alexa_fallback !== false} @hifi-refresh=${() => { this._tick++; }}></hifi-library>`}</div>
+              .outName=${vm.out ? (vm.out.browser ? vm.outName(vm.out) : vm.out.name) : '—'} .storeKey=${this._key('lib')} .now=${now} .quality=${this._show('quality')} .light=${this._mode() === 'light'} @hifi-phase=${this._onPhase} .alexa=${this._config.alexa_fallback !== false} @hifi-refresh=${() => { this._tick++; }}></hifi-library>`}</div>
         </div></div>` : nothing}
       ${this._spk ? this._speakers(vm) : nothing}
     </ha-card>`;

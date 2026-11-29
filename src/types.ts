@@ -129,6 +129,8 @@ export interface CardConfig {
   library?: boolean | LibraryConfig;
   /** Echo speakers without Music Assistant's Alexa skill: play radio through Alexa Media Player (default true) */
   alexa_fallback?: boolean;
+  /** seconds a stream may take to start before the card says it failed (default 20) */
+  connect_timeout?: number;
 }
 
 export interface Output {

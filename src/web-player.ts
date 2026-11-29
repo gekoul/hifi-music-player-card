@@ -3,6 +3,7 @@
 // one plain (cross-origin streams that would play silent through Web Audio).
 
 import type { AudioFormat } from './quality';
+import { CONNECT_TIMEOUT, classify, type Phase } from './connect';
 
 export interface Track {
   fmt?: AudioFormat;
@@ -16,6 +17,8 @@ export interface Track {
   cross?: boolean;
   /** other addresses for the same stream, tried in turn when one fails */
   alt?: string[];
+  /** every address, for Try again */
+  urls?: string[];
   live?: boolean;
 }
 
@@ -37,6 +40,12 @@ class WebPlayerImpl {
   private stopped = false;
   /** the current track failed on every address */
   failed = false;
+  /** connecting / buffering / playing / stalled / failed, for the card to show */
+  phase: Phase | null = null;
+  /** seconds before a stream that hasn't started counts as failed */
+  timeoutS = CONNECT_TIMEOUT;
+  private played = false;
+  private addrT0 = 0;
   queue: Track[] = [];
   idx = -1;
   gen = 0;
@@ -44,6 +53,7 @@ class WebPlayerImpl {
 
   constructor() {
     setInterval(() => {
+      this.tickPhase();
       if (!this.active || this.active.paused) return;
       this.checkSilence();
       this.emit();
@@ -57,15 +67,22 @@ class WebPlayerImpl {
     if (v !== null) a.volume = Math.min(1, Math.max(0, +v));
     a.addEventListener('ended', () => { if (a === this.active) this.next(true); });
     ['play', 'pause', 'loadedmetadata', 'volumechange', 'emptied', 'seeked', 'playing'].forEach((ev) => a.addEventListener(ev, () => { if (a === this.active) this.emit(); }));
+    // connecting → buffering → playing; a stall after it played
+    ['loadedmetadata', 'loadeddata', 'progress', 'canplay'].forEach((ev) => a.addEventListener(ev, () => {
+      if (a === this.active && !this.played && this.phase?.kind === 'connecting') { this.phase = { ...this.phase, kind: 'buffering' }; this.emit(); }
+    }));
+    a.addEventListener('playing', () => { if (a !== this.active) return; this.played = true; this.phase = { kind: 'playing', t0: Date.now(), title: this.cur()?.title }; this.emit(); });
+    ['waiting', 'stalled'].forEach((ev) => a.addEventListener(ev, () => {
+      if (a === this.active && this.played && !a.paused && this.phase?.kind === 'playing') { this.phase = { ...this.phase, kind: 'stalled', t0: Date.now() }; this.emit(); }
+    }));
     a.addEventListener('error', () => {
       if (a !== this.active || !a.getAttribute('src')) return;
       const c = this.cur();
       // another address for the same stream: try it (plain element, as it is usually another server)
-      if (c?.alt?.length) { c.url = c.alt.shift()!; c.cross = true; this.idx--; this.next(); return; }
+      if (c?.alt?.length) { c.url = c.alt.shift()!; c.cross = true; this.idx--; this.next(false, true); return; }
       // a file that can't play: go on with the rest of the list
       if (!c?.live && this.idx + 1 < this.queue.length) { this.next(); return; }
-      this.failed = true;
-      this.emit();
+      this.fail(classify({ code: a.error?.code, url: c?.url || '', pageHttps: location.protocol === 'https:', hlsOk: !!a.canPlayType('application/vnd.apple.mpegurl') }));
     });
     return a;
   }
@@ -90,7 +107,7 @@ class WebPlayerImpl {
   }
 
   load(list: Track[], start = 0) {
-    this.queue = list.filter((t) => t && t.url).map((t) => ({ ...t, alt: t.alt && [...t.alt], cross: t.cross ?? isCross(t.url) }));
+    this.queue = list.filter((t) => t && t.url).map((t) => ({ ...t, alt: t.alt && [...t.alt], urls: t.urls || [t.url, ...(t.alt || [])], cross: t.cross ?? isCross(t.url) }));
     this.idx = Math.max(0, start) - 1;
     this.gen++;
     this.next();
@@ -101,13 +118,16 @@ class WebPlayerImpl {
     this.queue.push({ ...t, cross: t.cross ?? isCross(t.url) });
     if (this.idx >= this.queue.length - 1 && this.media().ended) this.next();
   }
-  next(auto = false) {
-    if (this.idx + 1 >= this.queue.length) { if (auto) this.idx = this.queue.length; this.emit(); return; }
+  /** `sameTrack`: another address of the same track (the connecting time keeps counting). */
+  next(auto = false, sameTrack = false) {
+    if (this.idx + 1 >= this.queue.length) { if (auto) this.idx = this.queue.length; if (auto) this.phase = null; this.emit(); return; }
     this.idx++;
     const t = this.queue[this.idx];
     const a = t.cross || this.noGraph ? this.elX() : this.el();
     if (this.active && this.active !== a) this.active.pause();
-    this.active = a; this.stopped = false; this.zero = 0; this.failed = false;
+    this.active = a; this.stopped = false; this.zero = 0; this.failed = false; this.played = false;
+    this.addrT0 = Date.now();
+    this.phase = { kind: 'connecting', t0: sameTrack && this.phase ? this.phase.t0 : Date.now(), title: t.title, more: !!t.alt?.length };
     if (a === this.audio) this.graph();
     a.src = t.url;
     a.play().catch(() => this.emit());
@@ -126,6 +146,52 @@ class WebPlayerImpl {
       }, 250);
     });
   }
+  /** The track failed: stop loading, and say why. */
+  private fail(cause: Phase['cause']) {
+    const a = this.active, c = this.cur();
+    if (a) { a.pause(); a.removeAttribute('src'); try { a.load(); } catch { /* none */ } }
+    this.failed = true;
+    this.phase = { kind: 'failed', t0: this.phase?.t0 || Date.now(), title: c?.title, cause, more: !!c?.alt?.length };
+    this.emit();
+  }
+  /** Once a second: give up on an address that hasn't started in time (then the next address, if any). */
+  private tickPhase() {
+    const p = this.phase;
+    if (!p || (p.kind !== 'connecting' && p.kind !== 'buffering')) return;
+    if (this.active?.paused && this.stopped) { this.phase = null; return; }
+    const b = this.buffer();
+    if (p.kind === 'buffering' && b) p.ready = b.ahead;
+    if (Date.now() - this.addrT0 > this.timeoutS * 1000) {
+      const c = this.cur();
+      if (c?.alt?.length) { c.url = c.alt.shift()!; c.cross = true; this.idx--; this.next(false, true); return; }
+      this.fail('timeout');
+      return;
+    }
+    this.emit();
+  }
+  /** Before a track is known (a station being looked up): show "Connecting". */
+  preparing(title: string) {
+    this.gen++; this.active?.pause(); this.failed = false;
+    this.phase = { kind: 'connecting', t0: Date.now(), title };
+    this.emit();
+  }
+  /** The lookup found no stream. */
+  failLookup(title: string) { this.phase = { kind: 'failed', t0: this.phase?.t0 || Date.now(), title, cause: 'notfound' }; this.emit(); }
+  /** After a failure: start the track again from its first address. */
+  retry() {
+    const c = this.cur(); if (!c) return;
+    const all = c.urls || [c.url];
+    c.url = all[0]; c.alt = all.slice(1); c.cross = c.cross ?? isCross(c.url);
+    this.idx--; this.next();
+  }
+  /** After a failure: try the station's next address. */
+  otherStream() {
+    const c = this.cur(); if (!c?.alt?.length) return;
+    c.url = c.alt.shift()!; c.cross = true;
+    this.idx--; this.next();
+  }
+  /** Hide a failure message. */
+  dismiss() { if (this.phase?.kind === 'failed') { this.phase = null; this.emit(); } }
   prev() {
     const a = this.media();
     if (a.currentTime > 3 || this.idx <= 0) { try { a.currentTime = 0; } catch { /* live */ } return; }
@@ -155,7 +221,7 @@ class WebPlayerImpl {
     const a = this.media();
     if (k === 'play') { const c = this.cur(); if (c) { if (a === this.audio) this.graph(); if (this.stopped && c.cross) a.src = c.url; a.play().catch(() => {}); } }
     else if (k === 'pause') a.pause();
-    else if (k === 'stop') { a.pause(); try { if (this.cur()?.cross) { a.removeAttribute('src'); a.load(); } else a.currentTime = 0; } catch { /* not seekable */ } this.stopped = true; this.emit(); return; }
+    else if (k === 'stop') { this.phase = null; a.pause(); try { if (this.cur()?.cross) { a.removeAttribute('src'); a.load(); } else a.currentTime = 0; } catch { /* not seekable */ } this.stopped = true; this.emit(); return; }
     else if (k === 'next') this.next();
     else if (k === 'prev') this.prev();
     else if (k === 'seek' && arg !== undefined) { try { a.currentTime = Math.max(0, arg); } catch { /* live */ } }
@@ -195,7 +261,8 @@ class WebPlayerImpl {
     if (!a || !a.getAttribute('src')) return null;
     let ahead = 0;
     try { const b = a.buffered; for (let i = 0; i < b.length; i++) if (b.start(i) <= a.currentTime + 0.5 && b.end(i) >= a.currentTime) ahead = b.end(i) - a.currentTime; } catch { /* none */ }
-    return { ahead, stall: !a.paused && (a.readyState < 3 || a.seeking) };
+    // before the first sound it is connecting or buffering, not a stall
+    return { ahead, stall: this.played && !a.paused && (a.readyState < 3 || a.seeking) };
   }
   /** Sets what is known about the current track's format once a lookup finishes (radio). */
   setFormat(id: string | undefined, f: AudioFormat | undefined) {

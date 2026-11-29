@@ -1,3 +1,4 @@
+import type { Phase } from './connect';
 import { html, nothing, type TemplateResult } from 'lit';
 import type { Caps } from './features';
 import type { Localize } from './localize';
@@ -54,6 +55,15 @@ export interface VM {
   /** the selected player has Music Assistant's favourite button; `faved`: pressed for this track */
   fav: boolean;
   faved: boolean;
+  /** a stream between "play" and sound, or one that failed: see connect.ts */
+  phase?: Phase;
+  phaseText: string;
+  phaseShort: string;
+  phaseRetry?: () => void;
+  phaseOther?: () => void;
+  /** a speaker to play on instead (failures in this browser) */
+  phasePlayOn?: { name: string; go: () => void };
+  phaseDismiss?: () => void;
   /** the Speakers panel can do something for the selected output */
   speakers: boolean;
   openSpeakers: () => void;
@@ -72,12 +82,32 @@ const marquee = (txt: string, style: string, max: number) => txt.length > max
   : html`<div class="vfd" style="${style}font-size:22px;letter-spacing:.1em">${txt}</div>`;
 
 const statusHTML = (vm: VM) => {
-  const s = vm.status, t = vm.t;
-  const lab = s === 'playing' ? html`<span style="color:var(--acc)">● ${t('playing').toLocaleUpperCase('el')}</span>`
+  const s = vm.status, t = vm.t, ph = vm.phase;
+  const lab = ph ? html`<span class="phs ${ph.kind}">${ph.kind === 'failed' ? '✕' : '◌'} ${vm.phaseShort}</span>` : s === 'playing' ? html`<span style="color:var(--acc)">● ${t('playing').toLocaleUpperCase('el')}</span>`
     : s === 'paused' ? html`<span style="color:#ffd166">❚❚ ${t('paused').toLocaleUpperCase('el')}</span>`
       : s === 'unavailable' ? html`<span style="color:#ff6b6b">● ${t('offline').toLocaleUpperCase('el')}</span>`
         : html`■ ${t('stopped').toLocaleUpperCase('el')}`;
   return html`${lab}&nbsp;&nbsp;·&nbsp;&nbsp;${(vm.out ? vm.outName(vm.out) : '—').toLocaleUpperCase('el')}`;
+};
+
+/**
+ * Between "play" and sound: what the stream is doing (pulsing dots, a seconds counter, a moving bar);
+ * after a failure: why, with Try again / Other stream / Play on … . Shown where the spectrum is.
+ */
+export const phaseBox = (vm: VM, style = '') => {
+  const p = vm.phase, t = vm.t;
+  if (!p) return nothing;
+  if (p.kind === 'failed') return html`<div class="phb fail" role="alert" style=${style}>
+    <div class="phm">${vm.phaseText}</div>
+    <div class="phbt">
+      ${vm.phaseRetry ? html`<button type="button" @click=${vm.phaseRetry}>${t('retry')}</button>` : nothing}
+      ${vm.phaseOther && p.more ? html`<button type="button" @click=${vm.phaseOther}>${t('other_stream')}</button>` : nothing}
+      ${vm.phasePlayOn ? html`<button type="button" @click=${vm.phasePlayOn.go}>${t('play_on_x', { output: vm.phasePlayOn.name })}</button>` : nothing}
+      ${vm.phaseDismiss ? html`<button type="button" class="phx" aria-label=${t('close')} @click=${vm.phaseDismiss}>✕</button>` : nothing}
+    </div></div>`;
+  return html`<div class="phb wait ${p.kind}" role="status" style=${style}>
+    <span class="phd" aria-hidden="true"><i></i><i></i><i></i></span><span class="phm" data-k="ph">${vm.phaseText}</span>
+    <span class="phbar" aria-hidden="true"><i></i></span></div>`;
 };
 
 /** Theme button (current theme name) that opens a menu of all offered themes with colour swatches. */
@@ -163,6 +193,7 @@ export function streamerWide(vm: VM): TemplateResult {
       </div></div>
     ${vm.fmtLine ? html`<div class="s-fmt" style="${pos(X + 60, 214, IW - 120)}">${vm.fmtLine}</div>` : nothing}
     <div class="s-time" data-k="el" style="${pos(X, 214)}">0:00</div><div class="s-time" data-k="rm" style="${vm.radio ? pos(X + IW - 120, 214, 120) : pos(X + IW - 40, 214, 40)}text-align:right"></div>` : nothing}
+  ${phaseBox(vm, pos(X, 236, IW, 84))}
   ${sh('spectrum') ? html`<canvas data-cv="spc" data-pal="s" width=${IW * 2} height="108" style="${pos(X, 236, IW, 54)}"></canvas>` : nothing}
   ${sh('meters') ? html`<div class="s-ch" style="${pos(X, 298)}">${vm.radio ? 'KB' : 'L'}</div><div class="s-ch" style="${pos(X, 308)}">${vm.radio ? 'BF' : 'R'}</div>
     <canvas data-cv="mtr" width=${(IW - 14) * 2} height="40" style="${pos(X + 14, 300, IW - 14, 20)}"></canvas>
@@ -203,7 +234,7 @@ export function consoleWide(vm: VM): TemplateResult {
   const selA = list ? -60 + vm.sel * step : 0;
   const on = (k: string) => (k === 'play' && vm.status === 'playing') || (k === 'pause' && vm.status === 'paused') || (k === 'stop' && vm.status === 'idle') || (k === 'fav' && vm.faved);
   const R = vm.radio;
-  const mode = R ? [`${vm.status === 'paused' ? '❚❚' : '▶'} ${t('radio').toLocaleUpperCase('el')}`, (vm.out ? vm.outName(vm.out) : '—').toLocaleUpperCase('el'), R.stream].filter(Boolean).join(' · ')
+  const mode = vm.phase ? `${vm.phase.kind === 'failed' ? '✕' : '◌'} ${vm.phaseShort}` : R ? [`${vm.status === 'paused' ? '❚❚' : '▶'} ${t('radio').toLocaleUpperCase('el')}`, (vm.out ? vm.outName(vm.out) : '—').toLocaleUpperCase('el'), R.stream].filter(Boolean).join(' · ')
     : vm.status === 'playing' ? `▶ ${t('play').toLocaleUpperCase('el')}` : vm.status === 'paused' ? `❚❚ ${t('pause').toLocaleUpperCase('el')}` : vm.status === 'unavailable' ? `— ${t('offline').toLocaleUpperCase('el')}` : `■ ${t('stop').toLocaleUpperCase('el')}`;
   const meters = sh('meters');
   const DX = meters ? 490 : 60, DW = meters ? 426 : 856;
@@ -227,6 +258,7 @@ export function consoleWide(vm: VM): TemplateResult {
     ${sh('seek') ? html`<div style="${pos(16, 134, DW - 32, 2)}background:rgba(255,200,120,.15)"><div data-k="cfill" data-w=${DW - 32} style="${pos(0, 0, 0, 2)}background:var(--acc);box-shadow:0 0 6px var(--acc)"></div></div>` : nothing}
     ${GLASS}
   </div>
+  ${phaseBox(vm, pos(60, 238, 856, 70))}
   ${sh('spectrum') ? html`<div style="${pos(60, 238, 856, 70)}border-radius:6px;background:#050506;overflow:hidden;${WELL}">
     <canvas data-cv="spc" data-pal="c" width="1664" height="100" style="${pos(12, 10, 832, 50)}"></canvas>${GLASS}</div>` : nothing}
   ${keys.map(([k, ic, l], i) => html`<button type="button" class="ck ${on(k) ? 'on' : ''}" style="${pos(60 + i * (kw + 8), 334, kw, 42)}" aria-label=${k === 'fav' ? t(vm.faved ? 'in_favourites' : 'add_favourite') : l} @click=${() => vm.key(k)}><span>${ic}</span><span>${l.toLocaleUpperCase('el')}</span></button>`)}
@@ -291,6 +323,7 @@ export function helmWide(vm: VM): TemplateResult {
   ${sh('seek') ? html`<div class="hm-clk" data-k="el" style="${pos(690, 92, 176)}">0:00</div>
     <div class="hm-rem" style="${pos(690, 166, 176)}">${(vm.radio ? t('on_air') : t('remaining')).toLocaleUpperCase('el')} <span data-k="rm"></span></div>` : nothing}
   ${sh('spectrum') ? html`<canvas data-cv="spc" data-pal="h" width="1400" height="192" style="${pos(146, 214 + dy, 700, 96 - dy)}"></canvas>` : nothing}
+  ${phaseBox(vm, pos(146, 214 + dy, 700, 96 - dy))}
   ${sh('seek') ? html`<div style="${pos(146, 320, 700, 10)}cursor:${c.seek ? 'pointer' : 'default'}" @click=${vm.seek} role="slider" data-sk tabindex=${vm.caps.seek ? 0 : -1} aria-label=${vm.t('position')} aria-valuemin="0" @keydown=${vm.seekKey}><div class="hm-trk" style="${pos(0, 2, 700, 6)}background:#20140a;border-radius:3px">
     <div data-k="pfill" data-w="700" style="${pos(0, 0, 0, 6)}background:var(--acc);border-radius:3px"></div></div></div>` : nothing}
   <!-- right column -->
@@ -332,6 +365,7 @@ export function compact(vm: VM): TemplateResult {
           <div class="cp-times"><span data-k="el">0:00</span><span data-k="rm"></span></div>` : nothing}
       </div>
     </div>
+    ${phaseBox(vm)}
     ${sh('spectrum') ? html`<div class="cp-spc"><canvas data-cv="spc" data-pal=${con ? 'c' : helm ? 'h' : 's'} width="1200" height="80"></canvas></div>` : nothing}
     <div class="cp-bot">
       <div class="cp-tr">${btns.map((b) => html`<button type="button" class="tb ${b.size === 62 ? 'big' : ''} ${(b.k === 'shuffle' && vm.shuffle) || (b.k === 'repeat' && vm.repeat !== 'off') ? 'act' : ''}" aria-label=${b.label} @click=${() => vm.key(b.k)}>${b.ic}</button>`)}
@@ -356,7 +390,7 @@ export function mini(vm: VM, open: () => void, withVolume = true): TemplateResul
   return html`<div class="mn ${con ? 'con' : helm ? 'helm' : 'str'}">
     <button type="button" class="mn-open" aria-label=${vm.title} @click=${open}>
       ${con ? html`<div class="mn-vu ${vm.light ? '' : 'dim'}">${vm.radio ? vu(0, 0, 72, 52, 'L', vm.radio.signal, 'signal', 'SIG') : vu(0, 0, 72, 52, 'L', t('left'))}</div>` : helm ? html`<span class="mn-cap"></span>` : html`<div class="mn-art">${artBox(vm)}</div>`}
-      <span class="mn-txt"><span class="mn-title">${vm.title}</span><span class="mn-artist">${vm.artist || (vm.out ? vm.outName(vm.out) : '')}</span></span>
+      <span class="mn-txt"><span class="mn-title">${vm.title}</span><span class="mn-artist">${vm.phase ? vm.phaseText : vm.artist || (vm.out ? vm.outName(vm.out) : '')}</span></span>
     </button>
     ${vm.caps.play || vm.caps.pause ? html`<button type="button" class="tb big" aria-label=${vm.status === 'playing' ? t('pause') : t('play')} @click=${() => vm.key('toggle')}>${vm.status === 'playing' ? '❚❚' : '▶'}</button>` : nothing}
     ${vm.caps.next ? html`<button type="button" class="tb" aria-label=${t('next')} @click=${() => vm.key('next')}>⏭</button>` : nothing}

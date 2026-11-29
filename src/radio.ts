@@ -86,7 +86,29 @@ export interface HaRadio {
   country(cc: string): Promise<{ title: string; media_content_id: string; thumbnail?: string }[]>;
 }
 
+/** Stations already found: kept for 30 days in this browser, so a station played before starts without a lookup. */
+const FOUND_KEY = 'hifi_radio_streams';
+const FOUND_DAYS = 30;
 const found = new Map<string, string[]>();
+try {
+  const saved = JSON.parse(localStorage.getItem(FOUND_KEY) || '{}') as Record<string, { t: number; u: string[] }>;
+  for (const [k, v] of Object.entries(saved)) if (Date.now() - v.t < FOUND_DAYS * 864e5 && v.u?.length) found.set(k, v.u);
+} catch { /* nothing kept */ }
+function keep(k: string, u: string[]) {
+  found.set(k, u);
+  try {
+    const saved = JSON.parse(localStorage.getItem(FOUND_KEY) || '{}') as Record<string, { t: number; u: string[] }>;
+    saved[k] = { t: Date.now(), u: u.slice(0, 6) };
+    const keys = Object.keys(saved).sort((a, b) => saved[b].t - saved[a].t).slice(0, 200);
+    localStorage.setItem(FOUND_KEY, JSON.stringify(Object.fromEntries(keys.map((x) => [x, saved[x]]))));
+  } catch { /* storage full or blocked */ }
+}
+/** Forget a station's addresses (they all failed): the next play looks it up again. */
+export function forgetStation(uri: string | undefined, name: string) {
+  const k = `${uri}|${name}`;
+  found.delete(k);
+  try { const saved = JSON.parse(localStorage.getItem(FOUND_KEY) || '{}'); delete saved[k]; localStorage.setItem(FOUND_KEY, JSON.stringify(saved)); } catch { /* none */ }
+}
 
 /**
  * Stream addresses for a station as the stations list them (http or https), best first.
@@ -101,11 +123,15 @@ export async function radioCandidates(st: { uri?: string; name: string; img?: st
   if (url) urls.push(url);
   if (uuid && ha) { const u = await ha.resolve(uuid).catch(() => null); if (u) urls.push(u); }
   if (!urls.length && ha && st.name) {
-    for (const cc of [...new Set(countries)]) {
-      const list = await ha.country(cc).catch(() => []);
+    // all country lists at once (they used to be asked one after another); the first country with a match wins
+    const ccs = [...new Set(countries)];
+    const lists = await Promise.all(ccs.map((cc) => ha.country(cc).catch(() => [])));
+    for (const list of lists) {
       const stations: RbStation[] = list.map((x) => ({ stationuuid: x.media_content_id.split('/').pop() || '', name: x.title, favicon: x.thumbnail, lastcheckok: 1 }));
       const best = rankStations(stations, st.name, st.img).slice(0, 3);
-      for (const b of best) { const u = await ha.resolve(b.stationuuid).catch(() => null); if (u) urls.push(u); }
+      if (!best.length) continue;
+      const got = await Promise.all(best.map((b) => ha.resolve(b.stationuuid).catch(() => null)));
+      got.forEach((u) => { if (u) urls.push(u); });
       if (urls.length) break;
     }
   }
@@ -125,7 +151,7 @@ export async function radioCandidates(st: { uri?: string; name: string; img?: st
     best.slice(0, 4).forEach((s) => urls.push(s.url_resolved || s.url || ''));
   }
   const out = [...new Set(urls.filter(Boolean))];
-  if (out.length) found.set(k, out);
+  if (out.length) keep(k, out);
   return out;
 }
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0-rc.2 — 2026-11-29
+
+- **Connecting / buffering on the player**: from the moment you press play (also while a station is looked up), the status line says CONNECTING… or BUFFERING… and the spectrum area shows pulsing dots, a live seconds counter and a moving bar. RECONNECTING… when a stream stalls after it played.
+- **No red bars while connecting**: in radio mode red now only means a stall after the music started.
+- **Clear errors with what to do next**: the station didn't answer, only streams over plain http (blocked on a secure page), a format this browser can't play, no start within the time limit, no stream found, or the speaker didn't start. Buttons: Try again, Other stream (when the station has more addresses), Play on <speaker> (for failures in this browser), close.
+- **Speakers** show Connecting… until they report the new track, then the error after the time limit.
+- New option `connect_timeout` (seconds, default 20).
+- **Faster radio start**: station lookups ask every country at once, and stations found are remembered for 30 days in this browser (forgotten again if all their addresses fail).
+
 ## 1.0.0-rc.1 — 2026-11-29
 
 Release candidate for 1.0.0.
