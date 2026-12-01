@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0 — 2026-12-01
+
+First stable release: the same card as 1.0.0-rc.2, which had no reported problems.
+
+- HACS now shows version numbers (1.0.0, 1.0.1 …) and offers releases only, never a commit from the main branch (`hide_default_branch`). Pre-releases (beta, rc) appear only when **Show beta versions** is on for this repository in HACS.
+- Build and test tools updated (Rollup, Vitest, Playwright).
+
+In short, what 1.0 brings: Streamer, VU Console and Helm themes in dark and light; automatic player discovery; the media browser for folders, Music Assistant, Jellyfin, Plex, DLNA and radio; This browser output with real meters; radio mode; the Speakers panel; Up next; favourites; Echo radio through Alexa; English, Greek, German, French, Spanish and Italian.
+
 ## 1.0.0-rc.2 — 2026-11-29
 
 - **Connecting / buffering on the player**: from the moment you press play (also while a station is looked up), the status line says CONNECTING… or BUFFERING… and the spectrum area shows pulsing dots, a live seconds counter and a moving bar. RECONNECTING… when a stream stalls after it played.
