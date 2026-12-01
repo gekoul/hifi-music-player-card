@@ -337,6 +337,8 @@ npm run watch
 npm test           # unit tests (Vitest) and browser tests (Playwright, test/harness.html with a mock Home Assistant)
 ```
 
+How the code is organised, the requirements behind it and the release process: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md), [docs/RELEASING.md](docs/RELEASING.md). [CLAUDE.md](CLAUDE.md) has the working rules for AI coding agents (Claude Code).
+
 Releases: bump `version` in `package.json` and merge to `main`. The Release workflow tests, tags `vX.Y.Z` and publishes a GitHub release with the built file, which HACS installs. A version with a hyphen (`1.0.0-beta.1`) becomes a pre-release. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Licence

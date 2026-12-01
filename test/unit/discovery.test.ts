@@ -17,7 +17,7 @@ describe('discovery', () => {
   const withMA = hass([
     ['media_player.wiim_ma', 'music_assistant', { friendly_name: 'WiiM Attic' }, 'idle', 'attic'],
     ['media_player.wiim', 'linkplay', { friendly_name: 'WiiM Attic' }],
-    ['media_player.pc', 'hass_agent', { friendly_name: 'GKOUL PC' }],
+    ['media_player.pc', 'hass_agent', { friendly_name: 'Office PC' }],
     ['media_player.jellyha_library_browser', 'jellyha', { friendly_name: 'JellyHA Library browser' }],
     ['media_player.tv', 'samsungtv', { friendly_name: 'TV', device_class: 'tv' }],
     ['media_player.echo', 'alexa_devices', { friendly_name: 'Echo' }],
