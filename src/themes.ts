@@ -1,5 +1,6 @@
 import type { Phase } from './connect';
 import { html, nothing, svg, type TemplateResult } from 'lit';
+import { keyed } from 'lit/directives/keyed.js';
 import type { Caps } from './features';
 import type { Localize } from './localize';
 import type { Output } from './types';
@@ -69,6 +70,10 @@ export interface VM {
   speakers: boolean;
   openSpeakers: () => void;
   key: (k: string) => void;
+  /** a short vibration for a key press (phones that support it; off with `haptics: false`) */
+  buzz: () => void;
+  /** the track that was showing until a moment ago: set for about a second after the track changes, for the change animation */
+  tx?: { id: number; title: string; artist: string; album: string; art: string };
   pick: (i: number) => void;
   setTheme: (t: ThemeId) => void;
   seek: (e: MouseEvent) => void;
@@ -138,6 +143,12 @@ function groups(outs: Output[]): [string | undefined, [Output, number][]][] {
   return [...m.entries()];
 }
 
+/** Mechanical keys (VU Console, Reel Deck): PLAY stays down while playing or paused, PAUSE stays down while paused, STOP springs back. */
+export const latched = (vm: VM) => (k: string) => (k === 'play' && (vm.status === 'playing' || vm.status === 'paused')) || (k === 'pause' && vm.status === 'paused') || (k === 'fav' && vm.faved);
+const latchable = (k: string) => k === 'play' || k === 'pause' || k === 'fav';
+/** Re-creates its content for each track change, so the change animation starts again on every change. */
+const txk = (vm: VM, tpl: TemplateResult) => keyed(vm.tx?.id ?? 0, tpl);
+
 const placeholderArt = html`<svg aria-hidden="true" viewBox="0 0 300 300" style="position:absolute;inset:0;width:100%;height:100%"><defs><linearGradient id="hmpsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d2a3f"></stop><stop offset=".55" stop-color="#1f5a6e"></stop><stop offset="1" stop-color="#d98a3d"></stop></linearGradient></defs><rect width="300" height="300" fill="url(#hmpsky)"></rect><circle cx="150" cy="150" r="92" fill="#0b0c0e"></circle><circle cx="150" cy="150" r="80" fill="none" stroke="#24272c" stroke-dasharray="1 3"></circle><circle cx="150" cy="150" r="60" fill="none" stroke="#1c1f23"></circle><circle cx="150" cy="150" r="26" fill="var(--acc)"></circle><circle cx="150" cy="150" r="4" fill="#0b0c0e"></circle></svg>`;
 
 export const artBox = (vm: VM) => html`${vm.placeholder ? html`<img alt="" src=${vm.placeholder} style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">` : placeholderArt}
@@ -177,16 +188,19 @@ export function streamerWide(vm: VM): TemplateResult {
   <div class="panel" style="${pos(14, 14, 1172, 432)}border-radius:18px;${HERO}"></div>
   <div style="position:absolute;right:30px;top:20px;z-index:3">${themeToggle(vm, 'rgba(128,128,128,.14)')}</div>
   <div style="${pos(14, 14, 1172, 432)}border-radius:18px;pointer-events:none;background:linear-gradient(115deg,transparent 40%,rgba(255,255,255,.03) 48%,transparent 56%)"></div>
-  ${artOn ? html`<div style="${pos(40, 40, 300, 300)}border-radius:10px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.06)">${artBox(vm)}</div>
+  ${artOn ? html`<div style="${pos(40, 40, 300, 300)}border-radius:10px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.06)">${txk(vm, html`<div class="${vm.tx ? 'tx-zoom' : ''}" style="position:absolute;inset:0">${artBox(vm)}</div>
+    ${vm.tx?.art && vm.tx.art !== vm.art ? html`<img class="tx-fade" alt="" src=${vm.tx.art} style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">` : nothing}`)}</div>
   <div class="s-lab" style="${pos(40, 356)}">${t('now_playing_on').toLocaleUpperCase('el')}</div>
   <div class="s-out" style="${pos(40, 372, 300)}">${vm.out ? vm.outName(vm.out) : '—'}</div>
   <div class="s-src" style="${pos(40, 394, 300)}">${vm.srcLine}</div>` : nothing}
   <div class="s-status" style="${pos(X, 44)}">${statusHTML(vm)}</div>
   ${sh('chips') ? html`<div style="${pos(X, 64, IW, 22)}display:flex;gap:6px">${vm.chips.map(([c, k]) => html`<span class="chip ${k}">${c}</span>`)}</div>` : nothing}
   ${favBtn(vm, 'tb', pos(X + IW - 32, 56, 32, 32))}
-  <div class="s-title" style="${pos(X, 96, IW)}">${vm.title}</div>
+  ${txk(vm, html`${vm.tx ? html`<div class="tx-gone" aria-hidden="true"><div class="s-title" style="${pos(X, 96, IW)}">${vm.tx.title}</div>
+    <div class="s-artist" style="${pos(X, 144, IW)}">${vm.tx.artist}</div><div class="s-album" style="${pos(X, 170, IW)}">${vm.tx.album}</div></div>` : nothing}
+  <div class="${vm.tx ? 'tx-up' : ''}"><div class="s-title" style="${pos(X, 96, IW)}">${vm.title}</div>
   <div class="s-artist" style="${pos(X, 144, IW)}">${vm.artist}</div>
-  <div class="s-album" style="${pos(X, 170, IW)}">${vm.album}</div>
+  <div class="s-album" style="${pos(X, 170, IW)}">${vm.album}</div></div>`)}
   ${sh('seek') ? html`<div style="${pos(X, 198, IW, 16)}cursor:${vm.caps.seek ? 'pointer' : 'default'}" @click=${vm.seek} role="slider" data-sk tabindex=${vm.caps.seek ? 0 : -1} aria-label=${vm.t('position')} aria-valuemin="0" @keydown=${vm.seekKey}>
       <div style="${pos(0, 6, IW, 4)}border-radius:2px;background:rgba(128,128,128,.25)">
         <div data-k="pfill" data-w=${IW} style="${pos(0, 0, 0, 4)}border-radius:2px;background:var(--acc);box-shadow:0 0 8px var(--acc)"></div>
@@ -210,10 +224,13 @@ export function streamerWide(vm: VM): TemplateResult {
 }
 
 // ─────────────────────────── VU Console, wide ───────────────────────────
+const conTitleSize = (s: string) => { const len = s.length; return len > 32 ? 14 : len > 26 ? 16 : len > 22 ? 19 : 22; };
+/** Helm title size: short titles one big line; longer ones wrap onto two smaller lines and move the lines below down by dy. */
+const helmTitle = (s: string) => { const len = s.length, two = len > 22, tsize = !two ? 48 : len > 60 ? 26 : len > 40 ? 30 : 34; return { two, tsize, dy: two ? Math.round(tsize * 2.1) - 52 : 0 }; };
+
 export function consoleWide(vm: VM): TemplateResult {
   const t = vm.t, sh = vm.show;
-  const len = vm.title.length;
-  const tsize = len > 32 ? 14 : len > 26 ? 16 : len > 22 ? 19 : 22;
+  const tsize = conTitleSize(vm.title);
   const keys: [string, string, string][] = [];
   const c = vm.caps;
   if (c.prev) keys.push(['prev', '⏮', t('prev')]);
@@ -233,7 +250,7 @@ export function consoleWide(vm: VM): TemplateResult {
   const n = vm.outputs.length, list = n <= 9;
   const step = n > 1 ? 120 / (n - 1) : 0;
   const selA = list ? -60 + vm.sel * step : 0;
-  const on = (k: string) => (k === 'play' && vm.status === 'playing') || (k === 'pause' && vm.status === 'paused') || (k === 'stop' && vm.status === 'idle') || (k === 'fav' && vm.faved);
+  const on = latched(vm);
   const R = vm.radio;
   const mode = vm.phase ? `${vm.phase.kind === 'failed' ? '✕' : '◌'} ${vm.phaseShort}` : R ? [`${vm.status === 'paused' ? '❚❚' : '▶'} ${t('radio').toLocaleUpperCase('el')}`, (vm.out ? vm.outName(vm.out) : '—').toLocaleUpperCase('el'), R.stream].filter(Boolean).join(' · ')
     : vm.status === 'playing' ? `▶ ${t('play').toLocaleUpperCase('el')}` : vm.status === 'paused' ? `❚❚ ${t('pause').toLocaleUpperCase('el')}` : vm.status === 'unavailable' ? `— ${t('offline').toLocaleUpperCase('el')}` : `■ ${t('stop').toLocaleUpperCase('el')}`;
@@ -250,9 +267,12 @@ export function consoleWide(vm: VM): TemplateResult {
     : html`${vu(60, 56, 200, 160, 'L', t('left'))}${vu(274, 56, 200, 160, 'R', t('right'))}`) : nothing}</div>
   <div style="${pos(DX, 56, DW, 160)}border-radius:6px;background:radial-gradient(ellipse at 50% 130%,#1a1006 0%,#050403 70%);overflow:hidden;${WELL}">
     <div class="vfd-s" style="${pos(16, 12, DW - 32)}">${R ? mode : `${mode} · ${(vm.out ? vm.outName(vm.out) : '—').toLocaleUpperCase('el')}`}</div>
-    ${R ? marquee(vm.title.toLocaleUpperCase('el'), pos(16, 32, DW - 32, 30), 24)
-      : html`<div class="vfd" style="${pos(16, 32, DW - 32)}font-size:${tsize}px;letter-spacing:.1em">${vm.title.toLocaleUpperCase('el')}</div>`}
-    <div class="vfd-s" style="${pos(16, 62, DW - 32)}font-size:12px">${R ? `PS ${R.station.toLocaleUpperCase('el')}${R.preset >= 0 ? ` · P${R.preset + 1}` : ''}` : vm.artist.toLocaleUpperCase('el')}</div>
+    ${R ? html`${marquee(vm.title.toLocaleUpperCase('el'), pos(16, 32, DW - 32, 30), 24)}
+      <div class="vfd-s" style="${pos(16, 62, DW - 32)}font-size:12px">${`PS ${R.station.toLocaleUpperCase('el')}${R.preset >= 0 ? ` · P${R.preset + 1}` : ''}`}</div>`
+      : txk(vm, html`${vm.tx ? html`<div class="tx-wo" aria-hidden="true" style="${pos(0, 28, DW, 52)}"><div class="vfd" style="${pos(16, 4, DW - 32)}font-size:${conTitleSize(vm.tx.title)}px;letter-spacing:.1em">${vm.tx.title.toLocaleUpperCase('el')}</div>
+        <div class="vfd-s" style="${pos(16, 34, DW - 32)}font-size:12px">${vm.tx.artist.toLocaleUpperCase('el')}</div></div><i class="tx-scan" style="${pos(0, 8, 6, 144)}"></i>` : nothing}
+      <div class="${vm.tx ? 'tx-wi' : ''}" style="${pos(0, 28, DW, 52)}"><div class="vfd" style="${pos(16, 4, DW - 32)}font-size:${tsize}px;letter-spacing:.1em">${vm.title.toLocaleUpperCase('el')}</div>
+      <div class="vfd-s" style="${pos(16, 34, DW - 32)}font-size:12px">${vm.artist.toLocaleUpperCase('el')}</div></div>`)}
     <div class="vfd" data-k="cel" style="${pos(16, 86)}font-size:34px">0:00</div>
     <div class="vfd-s" data-k="crm" style="${pos(150, 100)}font-family:${VFD};font-size:15px;letter-spacing:0"></div>
     <div class="vfd-s" style="${pos(DW - 236, 90, 220)}text-align:right;letter-spacing:.12em">${R ? 'RDS' : vm.fmtShort || vm.short}</div>
@@ -262,7 +282,7 @@ export function consoleWide(vm: VM): TemplateResult {
   ${phaseBox(vm, pos(60, 238, 856, 70))}
   ${sh('spectrum') ? html`<div style="${pos(60, 238, 856, 70)}border-radius:6px;background:#050506;overflow:hidden;${WELL}">
     <canvas data-cv="spc" data-pal="c" width="1664" height="100" style="${pos(12, 10, 832, 50)}"></canvas>${GLASS}</div>` : nothing}
-  ${keys.map(([k, ic, l], i) => html`<button type="button" class="ck ${on(k) ? 'on' : ''}" style="${pos(60 + i * (kw + 8), 334, kw, 42)}" aria-label=${k === 'fav' ? t(vm.faved ? 'in_favourites' : 'add_favourite') : l} @click=${() => vm.key(k)}><span>${ic}</span><span>${l.toLocaleUpperCase('el')}</span></button>`)}
+  ${keys.map(([k, ic, l], i) => html`<button type="button" class="ck mech ${on(k) ? 'on' : ''}" style="${pos(60 + i * (kw + 8), 330, kw, 42)}" aria-pressed=${latchable(k) ? String(on(k)) : nothing} aria-label=${k === 'fav' ? t(vm.faved ? 'in_favourites' : 'add_favourite') : l} @click=${() => { vm.buzz(); vm.key(k); }}><span>${ic}</span><span>${l.toLocaleUpperCase('el')}</span></button>`)}
   ${sh('switches') ? sw.map(([k, l, v], i) => html`<button type="button" class="tg ${v ? 'on' : ''}" aria-pressed=${v} style="${pos(60 + i * 150, 396)}" @click=${() => vm.key(k)}><span class="sw"><i></i></span><span class="tl">${l.toLocaleUpperCase('el')}</span></button>`) : nothing}
   ${sh('outputs') ? (list ? html`
     <button type="button" aria-label=${t('next_output')} style="${pos(936, 96, 72, 72)}border-radius:50%;cursor:pointer;background:radial-gradient(circle at 45% 30%,#f6f7f8,#b8bcc2 60%,#7c8188);box-shadow:inset 0 2px 2px rgba(255,255,255,.8),0 4px 8px rgba(0,0,0,.6),0 0 0 1px #000" @click=${vm.nextOutput}>
@@ -283,8 +303,7 @@ export function helmWide(vm: VM): TemplateResult {
   const pill = (x: number, y: number, w: number, h: number, col: string, side: 'both' | 'left' | 'right' = 'both') =>
     `${pos(x, y, w, h)}background:${col};border-radius:${side === 'both' ? `${h / 2}px` : side === 'left' ? `${h / 2}px 0 0 ${h / 2}px` : `0 ${h / 2}px ${h / 2}px 0`};`;
   // short titles: one big line; longer ones wrap onto two smaller lines (never cut), and the lines below move down
-  const len = vm.title.length, two = len > 22, tsize = !two ? 48 : len > 60 ? 26 : len > 40 ? 30 : 34;
-  const dy = two ? Math.round(tsize * 2.1) - 52 : 0;
+  const { two, tsize, dy } = helmTitle(vm.title);
   const keys: [string, string, string, string][] = [];
   if (c.prev) keys.push(['prev', '⏮', t('prev'), HC.la]);
   if (c.seek) keys.push(['rew', '◀◀', `${vm.skip.back} S`, HC.bl]);
@@ -319,6 +338,10 @@ export function helmWide(vm: VM): TemplateResult {
   <div class="hm-stat" style="${pos(146, 76, 520)}">${statusHTML(vm)}</div>
   <div class="hm-tt ${two ? 'two' : ''}" style="${pos(146, 100, 540)}font-size:${tsize}px">${vm.title.toLocaleUpperCase('el')}</div>
   <div class="hm-ar" style="${pos(146, 152 + dy, 540)}">${[vm.artist, vm.album].filter(Boolean).join(' / ').toLocaleUpperCase('el')}</div>
+  ${txk(vm, vm.tx ? (() => { const p = vm.tx!, g = helmTitle(p.title), h = Math.max(dy, g.dy) + 82; return html`<div class="tx-hold" aria-hidden="true" style="${pos(140, 96, 556, h)}">
+    <div class="hm-tt ${g.two ? 'two' : ''}" style="${pos(6, 4, 540)}font-size:${g.tsize}px">${p.title.toLocaleUpperCase('el')}</div>
+    <div class="hm-ar" style="${pos(6, 56 + g.dy, 540)}">${[p.artist, p.album].filter(Boolean).join(' / ').toLocaleUpperCase('el')}</div></div>
+    <i class="tx-sw a" style="${pos(140, 96, 556, h)}"></i><i class="tx-sw b" style="${pos(140, 96, 556, h)}"></i>`; })() : html``)}
   ${vm.radio?.stream && !(sh('quality') && vm.fmtLine) ? html`<div class="hm-fmt" style="${pos(146, 182 + dy, 540)}">${vm.radio.stream}</div>` : nothing}
   ${sh('quality') && vm.fmtLine ? html`<div class="hm-fmt" style="${pos(146, 182 + dy, 540)}">${vm.fmtLine.toLocaleUpperCase('el')}${vm.fmtBadges.map((b, i) => html`<span style="background:${[HC.ye, HC.la, HC.bl][i % 3]}">${b}</span>`)}</div>` : nothing}
   ${sh('seek') ? html`<div class="hm-clk" data-k="el" style="${pos(690, 92, 176)}">0:00</div>
@@ -417,7 +440,7 @@ export function reelWide(vm: VM): TemplateResult {
   if (c.seek) keys.push(['ff', '▶▶', `${vm.skip.forward}s`]);
   if (vm.fav) keys.push(['fav', vm.faved ? '♥' : '♡', t('fav_short')]);
   const kw = keys.length ? Math.min(80, (548 - (keys.length - 1) * 6) / keys.length) : 0;
-  const on = (k: string) => (k === 'play' && vm.status === 'playing') || (k === 'pause' && vm.status === 'paused') || (k === 'stop' && vm.status === 'idle') || (k === 'fav' && vm.faved);
+  const on = latched(vm);
   const sw: [string, string, boolean][] = [];
   if (c.shuffle) sw.push(['shuffle', t('shuffle'), vm.shuffle]);
   if (c.repeat) sw.push(['repeat', t('repeat'), vm.repeat !== 'off']);
@@ -431,12 +454,16 @@ export function reelWide(vm: VM): TemplateResult {
   <div style="position:absolute;right:40px;top:24px;z-index:3">${themeToggle(vm)}</div>
   ${vm.brand ? html`<div class="c-brand" style="${pos(44, 22)}font-size:12px">${vm.brand}</div>` : nothing}
   <div style="${pos(30, 22, 580, 350)}">${reelDeck(vm)}</div>
-  ${keys.map(([k, ic, l], i) => html`<button type="button" class="ck rk ${on(k) ? 'on' : ''}" style="${pos(44 + i * (kw + 6), 382, kw, 50)}" aria-label=${k === 'fav' ? t(vm.faved ? 'in_favourites' : 'add_favourite') : l} @click=${() => vm.key(k)}><span>${ic}</span><span>${l.toLocaleUpperCase('el')}</span></button>`)}
+  ${keys.map(([k, ic, l], i) => html`<button type="button" class="ck rk mech ${on(k) ? 'on' : ''}" style="${pos(44 + i * (kw + 6), 376, kw, 50)}" aria-pressed=${latchable(k) ? String(on(k)) : nothing} aria-label=${k === 'fav' ? t(vm.faved ? 'in_favourites' : 'add_favourite') : l} @click=${() => { vm.buzz(); vm.key(k); }}><span>${ic}</span><span>${l.toLocaleUpperCase('el')}</span></button>`)}
   <div style="${pos(624, 28, 1, 404)}background:linear-gradient(180deg,transparent,rgba(255,255,255,.12),transparent)"></div>
-  <div class="r-tape" style="${pos(644, 34, 380, 70)}">
+  ${txk(vm, html`<div class="r-tape ${vm.tx ? 'tx-stick' : ''}" style="${pos(644, 34, 380, 70)}">
     <div class="r-title">${vm.title}</div>
     <div class="r-artist">${[vm.artist, vm.album].filter(Boolean).join(' · ')}</div>
   </div>
+  ${vm.tx ? html`<div class="r-tape tx-peel" aria-hidden="true" style="${pos(644, 34, 380, 70)}">
+    <div class="r-title">${vm.tx.title}</div>
+    <div class="r-artist">${[vm.tx.artist, vm.tx.album].filter(Boolean).join(' · ')}</div>
+  </div>` : nothing}`)}
   <div class="r-stat" style="${pos(644, 116, 520)}">${statusHTML(vm)}</div>
   <div class="r-ctr" data-k="ctr" aria-hidden="true" style="${pos(644, 136, 112, 38)}"><i>0</i><i>0</i><i>0</i><i>0</i></div>
   <div class="r-time" data-k="cel" style="${pos(772, 136)}">0:00</div>
@@ -466,8 +493,8 @@ export function compact(vm: VM): TemplateResult {
         : sh('art') ? html`<div class="cp-art">${artBox(vm)}</div>` : nothing}
       <div class="cp-info ${con ? 'cp-vfd' : ''}">
         <div class="cp-status">${statusHTML(vm)}</div>
-        <div class="cp-title">${con || helm ? vm.title.toLocaleUpperCase('el') : vm.title}</div>
-        <div class="cp-artist">${con ? vm.artist.toLocaleUpperCase('el') : vm.artist}</div>
+        ${txk(vm, html`<div class="cp-title ${vm.tx ? 'tx-up' : ''}">${con || helm ? vm.title.toLocaleUpperCase('el') : vm.title}</div>
+        <div class="cp-artist ${vm.tx ? 'tx-up' : ''}">${con ? vm.artist.toLocaleUpperCase('el') : vm.artist}</div>`)}
         ${vm.fmtLine ? html`<div class="cp-fmt">${con ? vm.fmtShort : vm.fmtLine}</div>` : vm.radio?.stream ? html`<div class="cp-fmt">${vm.radio.stream}</div>` : nothing}
         ${sh('chips') && !con ? html`<div class="cp-chips">${vm.chips.map(([c, k]) => html`<span class="chip ${k}">${c}</span>`)}</div>` : nothing}
         ${sh('seek') ? html`<div class="cp-seek" @click=${vm.seek} role="slider" data-sk tabindex=${vm.caps.seek ? 0 : -1} aria-label=${vm.t('position')} aria-valuemin="0" @keydown=${vm.seekKey}><div data-k="pfill" data-w="%" class="cp-fill"></div></div>
@@ -499,7 +526,7 @@ export function mini(vm: VM, open: () => void, withVolume = true): TemplateResul
   return html`<div class="mn ${con ? 'con' : helm ? 'helm' : reel ? 'reel' : 'str'}">
     <button type="button" class="mn-open" aria-label=${vm.title} @click=${open}>
       ${reel ? html`<div class="mn-reels">${reelDeck(vm, true)}</div>` : con ? html`<div class="mn-vu ${vm.light ? '' : 'dim'}">${vm.radio ? vu(0, 0, 72, 52, 'L', vm.radio.signal, 'signal', 'SIG') : vu(0, 0, 72, 52, 'L', t('left'))}</div>` : helm ? html`<span class="mn-cap"></span>` : html`<div class="mn-art">${artBox(vm)}</div>`}
-      <span class="mn-txt"><span class="mn-title">${vm.title}</span><span class="mn-artist">${vm.phase ? vm.phaseText : vm.artist || (vm.out ? vm.outName(vm.out) : '')}</span></span>
+      <span class="mn-txt">${txk(vm, html`<span class="mn-title ${vm.tx ? 'tx-up' : ''}">${vm.title}</span>`)}<span class="mn-artist">${vm.phase ? vm.phaseText : vm.artist || (vm.out ? vm.outName(vm.out) : '')}</span></span>
     </button>
     ${vm.caps.play || vm.caps.pause ? html`<button type="button" class="tb big" aria-label=${vm.status === 'playing' ? t('pause') : t('play')} @click=${() => vm.key('toggle')}>${vm.status === 'playing' ? '❚❚' : '▶'}</button>` : nothing}
     ${vm.caps.next ? html`<button type="button" class="tb" aria-label=${t('next')} @click=${() => vm.key('next')}>⏭</button>` : nothing}

@@ -18,7 +18,7 @@ const LABELS: Record<string, string> = {
   layout: 'Layout', max_height: 'Maximum height (px)', idle_text: 'Text when nothing plays',
   art: 'Artwork', spectrum: 'Spectrum', meters: 'Level meters / VU', seek: 'Seek bar', outputs: 'Output selector', switches: 'Switches (Console)', chips: 'Badges', volume: 'Volume knob', quality: 'Audio format (codec, resolution, bitrate)',
   back: 'Skip back (s)', forward: 'Skip forward (s)', step: 'Volume step (0–1)', max: 'Maximum volume (0–1)', confirm_timeout: 'Wait for the player to confirm volume (s)',
-  visualizer: 'Visualiser', radio_mode: 'Radio mode', reduced_motion: 'Reduced motion', pause_offscreen: 'Pause animation when off screen', language: 'Language',
+  visualizer: 'Visualiser', spectrum_style: 'Spectrum style', transitions: 'Animate track changes', haptics: 'Vibrate on key presses (phones)', radio_mode: 'Radio mode', reduced_motion: 'Reduced motion', pause_offscreen: 'Pause animation when off screen', language: 'Language',
 };
 const sel = (options: [string, string][]) => ({ select: { mode: 'dropdown', options: options.map(([value, label]) => ({ value, label })) } });
 
@@ -241,9 +241,12 @@ export class HifiMusicPlayerCardEditor extends LitElement {
       { name: 'max', selector: { number: { min: 0.05, max: 1, step: 0.05, mode: 'box' } } },
       { name: 'confirm_timeout', selector: { number: { min: 1, max: 60, mode: 'box' } } },
     ], (v) => this._merge(['volume'], v))}
-    ${this._form(this._config, [
+    ${this._form({ ...this._config, transitions: this._config.transitions !== false, haptics: this._config.haptics !== false, pause_offscreen: this._config.pause_offscreen !== false }, [
       { name: 'visualizer', selector: sel([['auto', 'Real levels only'], ['animated', 'Animate when no real levels'], ['off', 'Off']]) },
+      { name: 'spectrum_style', selector: sel([['bars', 'Bars'], ['led', 'LED dots'], ['mirror', 'Mirror']]) },
       { name: 'radio_mode', selector: sel([['auto', 'Stream information on the meters'], ['off', 'Off']]) },
+      { name: 'transitions', selector: { boolean: {} } },
+      { name: 'haptics', selector: { boolean: {} } },
       { name: 'pause_offscreen', selector: { boolean: {} } },
       { name: 'language', selector: sel([['', 'Home Assistant language'], ['en', 'English'], ['el', 'Ελληνικά'], ['de', 'Deutsch'], ['fr', 'Français'], ['es', 'Español'], ['it', 'Italiano']]) },
     ], (v) => this._merge(null, v))}`;

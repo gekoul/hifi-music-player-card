@@ -116,6 +116,12 @@ export interface CardConfig {
   skip?: { back?: number; forward?: number };
   volume?: { step?: number; max?: number; confirm_timeout?: number };
   visualizer?: 'auto' | 'animated' | 'off';
+  /** how the spectrum is drawn: bars (default), LED dots, or a mirrored line */
+  spectrum_style?: 'bars' | 'led' | 'mirror';
+  /** a short animation when the track changes (default on; off with reduced motion) */
+  transitions?: boolean;
+  /** a short vibration on key presses, on phones that support it (default on) */
+  haptics?: boolean;
   /** live streams without real levels: show stream information on the meters (auto) or leave them still (off) */
   radio_mode?: 'auto' | 'off';
   /** stations for the Console tuner dial, in order; `freq` in MHz puts them on an FM scale. Default: recently played stations */

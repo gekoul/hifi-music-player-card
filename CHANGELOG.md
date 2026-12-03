@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 — 2026-12-04
+
+- **Mechanical keys** in VU Console and Reel Deck: deeper key travel and a spring on release; PLAY stays down while playing or paused, PAUSE stays down while paused, STOP springs back. A short vibration on key presses on phones that support it (new option `haptics`, default on).
+- **Track change animations** in every theme: Streamer crossfades the cover and slides the title in, VU Console wipes the display with a scan line, Helm sweeps colour blocks over the title, Reel Deck peels the tape label off and sticks a new one on. The tablet and phone layouts slide the new title in. New option `transitions` (default on); off with reduced motion.
+- **Spectrum styles**: new option `spectrum_style`: `bars` (default), `led` (LED dots) or `mirror` (a line mirrored around the centre), in every theme's colours.
+
 ## 1.1.0 — 2026-12-03
 
 - New **Reel Deck** theme: an open-reel tape deck. Two metal reels turn while it plays (the one with less tape faster), the tape packs move from the left reel to the right as the track plays, a hand-written masking-tape label with title and artist, a tape counter, two VU meters (SIGNAL / KBPS in radio mode), lever keys, an output-level knob. Wide, compact and mini layouts, dark and light colours. `theme: reel`.
