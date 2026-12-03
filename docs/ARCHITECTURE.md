@@ -8,6 +8,7 @@ One ES module, `dist/hifi-music-player-card.js`, built by Rollup from `src/` (Ty
 | --- | --- |
 | `hifi-music-player-card.ts` | The card (LitElement). Config, output selection, layout choice, view model (`_vm()`), actions (play, volume, seek), the frame loop that draws times, meters and spectrum, radio mode, connecting/error states. |
 | `themes.ts` | Pure templates: `streamerWide`, `consoleWide`, `helmWide`, `reelWide` (with `reelDeck`, `reelPacks`, `reelTangent` for the reels the card turns and sizes in its frame loop), `compact`, `mini`, `outputSelect`. They take a `VM` and return Lit templates; no state of their own. `THEMES` lists themes with their menu swatches. |
+| `spectrum.ts` | Spectrum drawing styles (`bars`, `led`, `mirror`): pure geometry (`ledGrid`, `ledColumns`, `litDots`, `mirrorPoints`) and `drawSpectrum`, called from the card's meter loop. |
 | `ui.ts` | Shared drawing pieces: stage size (`SW`×`SH` = 1200×460), `pos()`, `vu()` needle faces (VU, SIGNAL, KBPS scales), knobs, surfaces, fonts, `LS` (localStorage wrapper), `fmt`, `clamp`. |
 | `styles.ts` | All CSS for the card (themes, layouts, light mode). |
 | `discovery.ts` | `buildOutputs(hass, config)`: which players are listed, in which order and groups. |

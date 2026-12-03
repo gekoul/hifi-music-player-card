@@ -331,4 +331,38 @@ button:focus-visible,select:focus-visible,[role=slider]:focus-visible{box-shadow
 .light .reel .tg .sw{background:#b9bec5}
 .light .reel .phb.wait{background:rgba(255,255,255,.85);color:#14171a}
 .light .tmenu.reel .tbtn{background:#f4f5f7;color:#5b430a;box-shadow:inset 0 0 0 1px #a9aeb5}
+
+/* ── mechanical keys (VU Console, Reel Deck): deeper travel, latching, a spring on release ── */
+.ck.mech{box-shadow:inset 0 1px 0 #fff,0 5px 0 #6f747b,0 6px 0 #2c2e32,0 10px 14px rgba(0,0,0,.55);transition:transform .26s cubic-bezier(.25,1.9,.45,1),box-shadow .26s ease-out,background .15s}
+.ck.mech:active{transform:translateY(5px);transition-duration:.06s;box-shadow:inset 0 2px 4px rgba(0,0,0,.3),0 1px 0 #6f747b,0 2px 3px rgba(0,0,0,.5)}
+.ck.mech.on{transform:translateY(4px);transition-duration:.08s;box-shadow:inset 0 2px 4px rgba(0,0,0,.35),inset 0 0 16px color-mix(in srgb,var(--acc) 40%,transparent),0 1px 0 #6f747b,0 2px 3px rgba(0,0,0,.5)}
+.reel .ck.mech{box-shadow:inset 0 1px 0 #fff,0 6px 0 #7b8087,0 7px 0 #34373c,0 11px 14px rgba(0,0,0,.6)}
+.reel .ck.mech.on{transform:translateY(5px);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -2px 4px rgba(0,0,0,.25),0 1px 0 #7b8087,0 2px 0 #34373c,0 3px 5px rgba(0,0,0,.5)}
+.reel .ck.mech:active{transform:translateY(6px)}
+/* ── track change ── */
+.tx-up{animation:txUp .45s ease-out .15s both}
+@keyframes txUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.tx-gone{animation:txGone .25s ease-in both;pointer-events:none}
+@keyframes txGone{to{opacity:0;transform:translateY(-10px)}}
+.tx-zoom{animation:txZoom .6s ease-out both}
+@keyframes txZoom{from{transform:scale(1.04)}to{transform:none}}
+.tx-fade{animation:txFade .6s ease-in-out both;pointer-events:none}
+@keyframes txFade{from{opacity:1}to{opacity:0;transform:scale(.98)}}
+.tx-wo{animation:txWo .4s linear both;pointer-events:none}
+@keyframes txWo{from{clip-path:inset(0 0 0 0)}to{clip-path:inset(0 0 0 100%)}}
+.tx-wi{animation:txWi .4s linear .45s both}
+@keyframes txWi{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+.tx-scan{background:linear-gradient(90deg,transparent,rgba(255,226,176,.95),transparent);box-shadow:0 0 18px 6px color-mix(in srgb,var(--acc) 55%,transparent);animation:txScan .85s linear both;pointer-events:none}
+@keyframes txScan{0%{left:0;opacity:1}47%{left:calc(100% - 6px);opacity:1}48%{left:0}100%{left:calc(100% - 6px);opacity:0}}
+.tx-hold{background:#000;animation:txHold .45s steps(1,end) both;pointer-events:none}
+@keyframes txHold{to{visibility:hidden}}
+.tx-sw{border-radius:0 40px 40px 0;pointer-events:none;animation:txSw .95s cubic-bezier(.65,0,.35,1) both}
+.tx-sw.a{background:#cc99ff}.tx-sw.b{background:#ff9c3a;animation-duration:.8s;animation-delay:.08s}
+@keyframes txSw{0%{clip-path:inset(0 100% 0 0)}45%{clip-path:inset(0 0 0 0)}55%{clip-path:inset(0 0 0 0)}100%{clip-path:inset(0 0 0 100%)}}
+.tx-peel{transform-origin:100% 0;animation:txPeel .55s ease-in both;pointer-events:none}
+@keyframes txPeel{0%{transform:rotate(-1deg)}30%{transform:translate(-4px,2px) rotate(-3deg) skewX(-4deg)}100%{opacity:0;transform:translate(70px,-70px) rotate(16deg) skewX(-10deg)}}
+.tx-stick{animation:txStick .4s cubic-bezier(.2,1.4,.4,1) .35s both}
+@keyframes txStick{from{opacity:0;transform:translate(-36px,-26px) rotate(-8deg) scale(1.03)}to{opacity:1;transform:rotate(-1deg)}}
+.light .tx-hold{background:#f3eee6}
+@media (prefers-reduced-motion: reduce){.ck.mech{transition:none}[class*="tx-"]{animation:none!important}.tx-gone,.tx-fade,.tx-wo,.tx-scan,.tx-hold,.tx-sw,.tx-peel{display:none}}
 `;

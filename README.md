@@ -97,6 +97,12 @@ Everything can be set in the visual editor (edit the dashboard, click the card, 
 
 Every theme has dark and light colours: `mode: light`, or `mode: auto` to follow Home Assistant's dark / light setting (the light VU Console has a silver face, the light Helm a warm paper background, the light Reel Deck a silver face). The media browser follows.
 
+### Look and feel
+
+- **Mechanical keys** (VU Console, Reel Deck): the keys travel deeper and spring back. PLAY stays down while playing or paused, PAUSE stays down while paused, STOP springs back. On phones that support it a key press gives a short vibration (`haptics: false` turns it off).
+- **Track changes** are animated in each theme's way: Streamer crossfades the cover and slides the new title in; VU Console wipes the display across with a scan line; Helm sweeps colour blocks over the title and pulls them back on the new one; Reel Deck peels the old tape label off and sticks a new one on. `transitions: false` or reduced motion turns them off.
+- **Spectrum styles**: `spectrum_style: led` draws rows of LED dots, `mirror` a line mirrored around the centre; `bars` is the default.
+
 The **theme menu** (top right of the card) switches between them; each browser remembers its choice. Limit the menu with `themes`, hide it with `theme_switch: false`. Each theme has its own layout for wide cards, tablets (compact) and phones (mini).
 
 ## Options
@@ -136,6 +142,7 @@ YAML reference. All of it is also in the editor.
 | `mode` | `dark` | Colours of every theme and the media browser: `dark`, `light`, `auto` (follows Home Assistant) |
 | `accent` | per theme | Accent colour, e.g. `"#7dd3fc"` (teal for Streamer, amber for Console, orange for Helm, gold for Reel Deck) |
 | `spectrum_colors` | from accent | List of colours, bottom to top |
+| `spectrum_style` | `bars` | `bars`, `led` (rows of LED dots) or `mirror` (a line mirrored around the centre) |
 | `brand`, `model` | empty | Text printed on the Console face (Helm shows `brand` in its top bar) |
 | `background` | `theme` | `theme`, `card` (your HA theme's card colour) or `transparent` |
 | `fonts` | `web` | `system` avoids loading Google Fonts |
@@ -163,6 +170,8 @@ YAML reference. All of it is also in the editor.
 | `radio_presets` | recently played | Stations on the Console tuner dial, in order: names, or `{name, freq, match}` (`freq` in MHz puts them on an FM scale; `match`: other text to recognise the station by) |
 | `radio_buffer` | `20` | Seconds of buffer that count as full on the meters |
 | `reduced_motion` | `auto` | Follows the system setting; `true` freezes meters |
+| `transitions` | `true` | A short animation when the track changes (see [Look and feel](#look-and-feel)); off with reduced motion |
+| `haptics` | `true` | A short vibration on key presses in VU Console and Reel Deck, on phones that support it (Android; iPhones don't) |
 | `pause_offscreen` | `true` | Stop drawing when the card is off screen |
 | `language` | HA language | `en`, `el`, `de`, `fr`, `es` or `it`. To add a language, see [CONTRIBUTING.md](CONTRIBUTING.md) |
 | `connect_timeout` | `20` | Seconds a stream or speaker may take to start before the card says it failed (see [Connecting and errors](#connecting-and-errors)) |

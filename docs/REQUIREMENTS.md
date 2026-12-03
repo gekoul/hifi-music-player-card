@@ -16,6 +16,7 @@ A Home Assistant dashboard card for playing music that looks and works like prem
 | 2026-11-26 | Test before every release (unit + browser tests in CI). |
 | 2026-11-26 | Media browser is music-only (no video, images, cameras, TTS). |
 | 2026-11-28 | Third theme, Helm: a retro-futuristic control panel. An original design, not a copy of any franchise's interface. |
+| 2026-12-04 | Look and feel: mechanical latching keys (VU Console, Reel Deck) with optional vibration, track-change animations per theme (off with reduced motion or `transitions: false`), spectrum styles bars / LED / mirror. Same levels in every style: only the drawing changes. |
 | 2026-12-03 | Fourth theme, Reel Deck: an open-reel tape deck. The reels turn only while playing and stand still with reduced motion; tape packs follow the real position (half way for live radio). |
 | 2026-11-29 | Radio mode: when a live stream has no real levels, meters show real stream information, never simulated levels (see below). |
 | 2026-11-29 | HACS must show version numbers: releases only (`hide_default_branch`), stable releases without a hyphen. |

@@ -4,6 +4,7 @@ import { F } from './features';
 import { BROWSER_CAPS, caps, type Caps } from './features';
 import { localizer, type Localize } from './localize';
 import { cardStyles } from './styles';
+import { drawSpectrum, specPaint, specStyle } from './spectrum';
 import { REEL, THEMES, compact, outputSelect, consoleWide, helmWide, mini, reelPacks, reelTangent, reelWide, streamerWide, type Status, type ThemeId, type VM } from './themes';
 import type { CardConfig, HomeAssistant, LibraryConfig, Output, PlayerView } from './types';
 import { LS, SH, SW, TEAL, AMBER, clamp, fmt } from './ui';
@@ -575,21 +576,17 @@ export class HifiMusicPlayerCard extends LitElement {
     if (still && this._idle) return;
     this._idle = still;
     const root = this.renderRoot, acc = this._accent();
+    const sty = specStyle(this._config.spectrum_style);
     root.querySelectorAll<HTMLCanvasElement>('[data-cv="spc"]').forEach((cv) => {
       const g = cv.getContext('2d'); if (!g) return;
       const W = cv.width, H = cv.height, pal = cv.dataset.pal;
       const sig = `${acc}|${(this._config.spectrum_colors || []).join(',')}|${H}`;
       if ((cv as any)._sig !== sig) {
-        const gr = g.createLinearGradient(0, H, 0, 0);
-        const cols = this._config.spectrum_colors?.length ? this._config.spectrum_colors : pal === 's' ? [acc, acc, '#c8fff3', '#ffffff'] : pal === 'h' ? ['#99ccff', '#cc99ff', '#ffcc99', acc] : [acc, '#ffc04d', '#fff0c8', '#ff3b30'];
-        cols.forEach((c2, i) => { try { gr.addColorStop(cols.length > 1 ? i / (cols.length - 1) : 0, String(c2)); } catch { gr.addColorStop(cols.length > 1 ? i / (cols.length - 1) : 0, acc); } });
-        (cv as any)._grad = gr; (cv as any)._sig = sig;
+        const cols = this._config.spectrum_colors?.length ? this._config.spectrum_colors.map(String) : pal === 's' ? [acc, acc, '#c8fff3', '#ffffff'] : pal === 'h' ? ['#99ccff', '#cc99ff', '#ffcc99', acc] : [acc, '#ffc04d', '#fff0c8', '#ff3b30'];
+        (cv as any)._paint = specPaint(g, H, cols, acc); (cv as any)._sig = sig;
       }
-      g.clearRect(0, 0, W, H);
-      const pitch = W / B, bw = Math.max(1, pitch - 2);
-      g.globalAlpha = 0.08; g.fillStyle = acc; for (let b = 0; b < B; b++) g.fillRect(b * pitch, 0, bw, H);
-      g.globalAlpha = 1; g.fillStyle = (cv as any)._grad;
-      for (let b = 0; b < B; b++) { const h = Math.max(2, m.spec[b] * H); g.fillRect(b * pitch, H - h, bw, h); }
+      cv.dataset.sty = sty;
+      drawSpectrum(g, W, H, m.spec, sty, (cv as any)._paint);
     });
     root.querySelectorAll<HTMLCanvasElement>('[data-cv="mtr"]').forEach((mt) => {
       const g = mt.getContext('2d'); if (!g) return;
@@ -607,6 +604,28 @@ export class HifiMusicPlayerCard extends LitElement {
       }));
     }
   }
+
+  // ── track change animation ──
+  private _txSeen?: { sel?: string; key: string; title: string; artist: string; album: string; art: string };
+  private _tx?: VM['tx'];
+  private _txN = 0;
+  private _txTimer?: number;
+  /**
+   * The track shown until now, for about a second after the title or artist changes on the same output (not when
+   * switching outputs, not on the first render, not with reduced motion or `transitions: false`).
+   */
+  private _trackChange(cur: { title: string; artist: string; album: string; art: string }): VM['tx'] {
+    const key = `${cur.title}|${cur.artist}`, prev = this._txSeen, c = this._config;
+    const reduce = c.reduced_motion === true || (c.reduced_motion !== false && this._rm?.matches);
+    if (prev && prev.sel === this._selId && prev.key !== key && c.transitions !== false && !reduce) {
+      this._tx = { id: ++this._txN, title: prev.title, artist: prev.artist, album: prev.album, art: prev.art };
+      clearTimeout(this._txTimer);
+      this._txTimer = window.setTimeout(() => { this._tx = undefined; this.requestUpdate(); }, 1100);
+    } else if (prev && prev.sel !== this._selId) this._tx = undefined;
+    this._txSeen = { sel: this._selId, key, ...cur };
+    return this._tx;
+  }
+  private _buzz = () => { if (this._config.haptics !== false) try { navigator.vibrate?.(10); } catch { /* not supported */ } };
 
   // ── render ──
   private _vm(): VM {
@@ -633,12 +652,15 @@ export class HifiMusicPlayerCard extends LitElement {
     const R = this._radio && live ? this._radioInfo(a, o, q ?? playingFormat(this.hass!, a, () => this.requestUpdate())) : undefined;
     if (R) chips.splice(1, 0, [t('radio').toLocaleUpperCase('el'), '']);
     const outs = this._outputs;
+    const shown = {
+      title: R ? R.song || R.station : String(title), artist: R ? (R.song ? R.station : '') : String(a.media_artist || ''),
+      album: R ? (R.preset >= 0 ? t('preset_n', { n: String(R.preset + 1) }) : '') : String(a.media_album_name || ''),
+      art: pic && this.hass?.hassUrl && pic.startsWith('/') ? this.hass.hassUrl(pic) : pic,
+    };
     return {
       t, outputs: outs, out: o, sel: Math.max(0, outs.findIndex((x) => x.id === this._selId)),
-      status, title: R ? R.song || R.station : String(title), artist: R ? (R.song ? R.station : '') : String(a.media_artist || ''),
-      album: R ? (R.preset >= 0 ? t('preset_n', { n: String(R.preset + 1) }) : '') : String(a.media_album_name || ''),
+      status, ...shown, tx: this._trackChange(shown),
       radio: R, fmt: q,
-      art: pic && this.hass?.hassUrl && pic.startsWith('/') ? this.hass.hassUrl(pic) : pic,
       placeholder: this._config.placeholder_art,
       fmtLine: formatLine(q), fmtShort: formatShort(q), fmtBadges: formatBadges(q),
       themes: this._themes(), menuOpen: this._menu, toggleMenu: () => { this._menu = !this._menu; },
@@ -652,7 +674,7 @@ export class HifiMusicPlayerCard extends LitElement {
       light: this._light, brand: this._config.brand || '', model: this._config.model || '',
       show: this._show, themeSwitch: this._show('theme_switch'), theme: this._theme, skip: this._skip(),
       srcLine: o?.browser ? t('plays_in_tab') : [o?.area, this.hass?.states[o?.entity || '']?.attributes.friendly_name].filter(Boolean).join(' · '),
-      key: this._keyAction, pick: (i) => this._pick(i), setTheme: (th) => this._setTheme(th), seek: this._onSeek, seekKey: this._onSeekKey,
+      key: this._keyAction, buzz: this._buzz, pick: (i) => this._pick(i), setTheme: (th) => this._setTheme(th), seek: this._onSeek, seekKey: this._onSeekKey,
       nextOutput: () => { const i = outs.findIndex((x) => x.id === this._selId); this._pick((i + 1) % outs.length); },
       outName: (x) => (x.browser ? (Array.isArray(this._config.outputs) ? x.name : t('this_browser')) : x.name + (x.entity && knownRadioOnly(x.entity) && isEcho(this.hass, x.entity) ? ` · ${t('radio_tag')}` : '')),
     };
