@@ -3,7 +3,7 @@ import { calls, load } from './helpers';
 
 const R = (page: any, js: string) => page.evaluate(`(() => { const R = el.shadowRoot; return (${js}); })()`);
 
-for (const theme of ['streamer', 'console', 'helm']) {
+for (const theme of ['streamer', 'console', 'helm', 'reel']) {
   test(`Speakers: play together and move the music (${theme})`, async ({ page }) => {
     await load(page, { theme, remember_theme: false }, 1200, '&group=1');
     await R(page, `R.querySelector('.spkb').click()`);

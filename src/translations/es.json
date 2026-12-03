@@ -65,6 +65,7 @@
   "shuffling_on": "Aleatorio en {output}: {title}",
   "no_shuffle": "{output} no puede reproducir al azar; suena en orden",
   "helm": "Helm",
+  "reel": "Reel Deck",
   "audio_console": "Consola de audio",
   "remaining": "Restante",
   "tuning": "Sintonizando {title}…",

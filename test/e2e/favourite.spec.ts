@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { calls, load } from './helpers';
 
-for (const theme of ['streamer', 'console', 'helm']) {
+for (const theme of ['streamer', 'console', 'helm', 'reel']) {
   test(`favourite the playing track: ${theme}`, async ({ page }) => {
     await load(page, { theme, remember_theme: false });
     const fav = (js: string) => page.evaluate(`(() => { const R = el.shadowRoot; const b = R.querySelector('.fav') || [...R.querySelectorAll('button')].find((x) => /favourite/i.test(x.getAttribute('aria-label') || '')); return (${js}); })()`);

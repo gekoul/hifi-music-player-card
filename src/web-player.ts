@@ -46,6 +46,8 @@ class WebPlayerImpl {
   timeoutS = CONNECT_TIMEOUT;
   private played = false;
   private addrT0 = 0;
+  /** a station is being looked up: no address is loading yet, so nothing can time out */
+  private lookup = false;
   queue: Track[] = [];
   idx = -1;
   gen = 0;
@@ -125,7 +127,7 @@ class WebPlayerImpl {
     const t = this.queue[this.idx];
     const a = t.cross || this.noGraph ? this.elX() : this.el();
     if (this.active && this.active !== a) this.active.pause();
-    this.active = a; this.stopped = false; this.zero = 0; this.failed = false; this.played = false;
+    this.active = a; this.stopped = false; this.zero = 0; this.failed = false; this.played = false; this.lookup = false;
     this.addrT0 = Date.now();
     this.phase = { kind: 'connecting', t0: sameTrack && this.phase ? this.phase.t0 : Date.now(), title: t.title, more: !!t.alt?.length };
     if (a === this.audio) this.graph();
@@ -159,6 +161,8 @@ class WebPlayerImpl {
     const p = this.phase;
     if (!p || (p.kind !== 'connecting' && p.kind !== 'buffering')) return;
     if (this.active?.paused && this.stopped) { this.phase = null; return; }
+    // looking a station up: count the seconds, but the time limit is for loading an address, which hasn't begun
+    if (this.lookup) { this.emit(); return; }
     const b = this.buffer();
     if (p.kind === 'buffering' && b) p.ready = b.ahead;
     if (Date.now() - this.addrT0 > this.timeoutS * 1000) {
@@ -171,12 +175,12 @@ class WebPlayerImpl {
   }
   /** Before a track is known (a station being looked up): show "Connecting". */
   preparing(title: string) {
-    this.gen++; this.active?.pause(); this.failed = false;
+    this.gen++; this.active?.pause(); this.failed = false; this.lookup = true;
     this.phase = { kind: 'connecting', t0: Date.now(), title };
     this.emit();
   }
   /** The lookup found no stream. */
-  failLookup(title: string) { this.phase = { kind: 'failed', t0: this.phase?.t0 || Date.now(), title, cause: 'notfound' }; this.emit(); }
+  failLookup(title: string) { this.lookup = false; this.phase = { kind: 'failed', t0: this.phase?.t0 || Date.now(), title, cause: 'notfound' }; this.emit(); }
   /** After a failure: start the track again from its first address. */
   retry() {
     const c = this.cur(); if (!c) return;

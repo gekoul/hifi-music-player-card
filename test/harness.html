@@ -93,6 +93,7 @@ const hass = {
     if (m.type === 'call_service' && m.domain === 'jellyha' && m.service === 'get_playlists') return { response: { playlists: [{ id: 'p1', name: 'Morning Coffee' }] } };
     if (m.type === 'media_source/resolve_media' && m.media_content_id.startsWith('media-source://radio_browser/')) {
       if (window.noRadioBrowser) throw new Error('not found');
+      if (window.rbDelay) await new Promise((ok) => setTimeout(ok, window.rbDelay));
       if (window.rbUrl) return { url: window.rbUrl };
       return { url: { 'rb-rock': 'https://stream.example/ha-rock.mp3', 'rb-classic': 'https://other.example/classic.mp3' }[m.media_content_id.split('/').pop()] || null };
     }

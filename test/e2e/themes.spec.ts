@@ -7,8 +7,8 @@ test('theme menu lists all themes with swatches and switches theme', async ({ pa
   const errors = await load(page, { remember_theme: false });
   await sr(page, `(R) => R.querySelector('.tbtn').click()`);
   const items = await sr(page, `(R) => [...R.querySelectorAll('.tlist [role=menuitemradio]')].map((b) => b.textContent.trim())`);
-  expect(items).toEqual(['Streamer', 'VU Console', 'Helm']);
-  expect(await sr(page, `(R) => R.querySelectorAll('.tlist .sw3 i').length`)).toBe(9);
+  expect(items).toEqual(['Streamer', 'VU Console', 'Helm', 'Reel Deck']);
+  expect(await sr(page, `(R) => R.querySelectorAll('.tlist .sw3 i').length`)).toBe(12);
   await sr(page, `(R) => [...R.querySelectorAll('.tlist button')].find((b) => b.textContent.includes('Helm')).click()`);
   await expect.poll(() => sr(page, `(R) => !!R.querySelector('.st.helm .hm-tt')`)).toBe(true);
   expect(await sr(page, `(R) => R.querySelector('.tlist')`)).toBe(null);
@@ -66,3 +66,39 @@ test('Helm: long titles wrap onto two lines and side blocks hide unknown values'
   expect(blocks[0]).toMatch(/01/);
   expect(blocks.slice(2)).toEqual(['', '', '']);
 });
+
+test('Reel: lever keys, tape counter, packs follow the position and the reels turn while playing', async ({ page }) => {
+  const errors = await load(page, { theme: 'reel', remember_theme: false });
+  await expect.poll(() => sr(page, `(R) => R.querySelector('.r-title')?.textContent`)).toBe('Brothers in Arms');
+  // the counter shows the seconds played, the time the position
+  await expect.poll(() => sr(page, `(R) => R.querySelector('[data-k="ctr"]').textContent`)).toMatch(/^[0-9]{4}$/);
+  const secs = +(await sr(page, `(R) => R.querySelector('[data-k="ctr"]').textContent`));
+  const [m, s] = (await sr(page, `(R) => R.querySelector('[data-k="cel"]').textContent`)).split(':').map(Number);
+  expect(Math.abs(m * 60 + s - secs)).toBeLessThanOrEqual(1);
+  // part way through: more tape on the left reel than on the right
+  const packs = await sr(page, `(R) => [...R.querySelectorAll('.st [data-pack]')].map((c) => +c.getAttribute('r'))`);
+  expect(packs[0]).toBeGreaterThan(packs[1]);
+  // the reels turn while playing; the right one (less tape) faster
+  const ang = () => sr(page, `(R) => [...R.querySelectorAll('.st [data-reel]')].map((g) => parseFloat(((g.getAttribute('transform') || 'rotate(0').split('(')[1])))`);
+  const a0 = await ang(); await page.waitForTimeout(400); const a1 = await ang();
+  expect(a1[0]).not.toBe(a0[0]);
+  expect(((a1[1] - a0[1] + 360) % 360)).toBeGreaterThan(((a1[0] - a0[0] + 360) % 360));
+  await clearCalls(page);
+  await sr(page, `(R) => [...R.querySelectorAll('.ck.rk')].find((b) => b.textContent.includes('NEXT')).click()`);
+  await expect.poll(() => calls(page)).toEqual([['media_player', 'media_next_track', { entity_id: 'media_player.wiim_pro_6a20' }]]);
+  expect(errors).toEqual([]);
+});
+
+test('Reel: the reels stand still with reduced motion', async ({ page }) => {
+  await load(page, { theme: 'reel', remember_theme: false, reduced_motion: true });
+  await page.waitForTimeout(400);
+  expect(await sr(page, `(R) => [...R.querySelectorAll('[data-reel]')].every((g) => !g.getAttribute('transform'))`)).toBe(true);
+});
+
+for (const [w, sel] of [[720, '.cp.reel .cp-reels [data-reel]'], [400, '.mn.reel .mn-reels [data-reel]']] as const) {
+  test(`Reel at ${w}px uses its own compact style with small reels`, async ({ page }) => {
+    const errors = await load(page, { theme: 'reel', remember_theme: false }, w);
+    await expect.poll(() => sr(page, `(R) => !!R.querySelector('${sel}')`)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+}

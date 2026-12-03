@@ -197,7 +197,7 @@ export class HifiMusicPlayerCardEditor extends LitElement {
   private _basic() {
     const l = this._config.library, on = l !== false;
     return html`
-      ${this._form(this._config, [{ name: 'theme', selector: sel([['streamer', 'Streamer'], ['console', 'VU Console'], ['helm', 'Helm']]) }], (v) => this._merge(null, v))}
+      ${this._form(this._config, [{ name: 'theme', selector: sel([['streamer', 'Streamer'], ['console', 'VU Console'], ['helm', 'Helm'], ['reel', 'Reel Deck']]) }], (v) => this._merge(null, v))}
       ${this._accent()}
       <div class="sub">Players</div>
       ${this._players(true)}
@@ -207,8 +207,8 @@ export class HifiMusicPlayerCardEditor extends LitElement {
   }
   private _look() {
     return html`${this._form(this._config, [
-      { name: 'theme', selector: sel([['streamer', 'Streamer'], ['console', 'VU Console'], ['helm', 'Helm']]) },
-      { name: 'themes', selector: { select: { multiple: true, mode: 'list', options: [{ value: 'streamer', label: 'Streamer' }, { value: 'console', label: 'VU Console' }, { value: 'helm', label: 'Helm' }] } } },
+      { name: 'theme', selector: sel([['streamer', 'Streamer'], ['console', 'VU Console'], ['helm', 'Helm'], ['reel', 'Reel Deck']]) },
+      { name: 'themes', selector: { select: { multiple: true, mode: 'list', options: [{ value: 'streamer', label: 'Streamer' }, { value: 'console', label: 'VU Console' }, { value: 'helm', label: 'Helm' }, { value: 'reel', label: 'Reel Deck' }] } } },
       { name: 'theme_switch', selector: { boolean: {} } },
       { name: 'remember_theme', selector: { boolean: {} } },
       { name: 'mode', selector: sel([['dark', 'Dark'], ['light', 'Light'], ['auto', 'Follow Home Assistant']]) },

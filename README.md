@@ -2,11 +2,12 @@
 
 [![Open your Home Assistant instance and open this repository inside HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=gekoul&repository=hifi-music-player-card&category=plugin)
 
-A Home Assistant dashboard card that looks and works like premium hi-fi gear. It has three themes and a theme menu on the card: **Streamer** (black glass), **VU Console** (brushed aluminium with needle meters) and **Helm** (a retro-futuristic control panel with pastel blocks and pill keys). It finds your players by itself and has a built-in media browser.
+A Home Assistant dashboard card that looks and works like premium hi-fi gear. It has four themes and a theme menu on the card: **Streamer** (black glass), **VU Console** (brushed aluminium with needle meters), **Helm** (a retro-futuristic control panel with pastel blocks and pill keys) and **Reel Deck** (an open-reel tape deck whose reels turn while it plays). It finds your players by itself and has a built-in media browser.
 
 ![Streamer theme](images/streamer.png)
 ![VU Console theme](images/console.png)
 ![Helm theme](images/helm.png)
+![Reel Deck theme](images/reel.png)
 
 - Works with **every `media_player`** in Home Assistant, including the players Music Assistant creates. The card finds them by itself, or you choose and name them in the editor.
 - Shows only the controls each player supports: no dead buttons.
@@ -92,8 +93,9 @@ Everything can be set in the visual editor (edit the dashboard, click the card, 
 | **Streamer** | Black glass, large artwork, spectrum and level meters. |
 | **VU Console** | Brushed aluminium, two needle VU meters, a display window, your brand and model text on the face. |
 | **Helm** | Retro-futuristic control panel: coloured side blocks (output, volume, kHz, bit, kbps), pill keys, a segmented volume bar. Long titles wrap onto two lines; blocks without a value stay plain colour. |
+| **Reel Deck** | An open-reel tape deck: two metal reels that turn while it plays (the reel with less tape turns faster), tape packs that move from the left reel to the right as the track plays, a hand-written masking-tape label, a tape counter (seconds played), two VU meters and lever keys. The reels stand still with reduced motion. |
 
-Every theme has dark and light colours: `mode: light`, or `mode: auto` to follow Home Assistant's dark / light setting (the light VU Console has a silver face, the light Helm a warm paper background). The media browser follows.
+Every theme has dark and light colours: `mode: light`, or `mode: auto` to follow Home Assistant's dark / light setting (the light VU Console has a silver face, the light Helm a warm paper background, the light Reel Deck a silver face). The media browser follows.
 
 The **theme menu** (top right of the card) switches between them; each browser remembers its choice. Limit the menu with `themes`, hide it with `theme_switch: false`. Each theme has its own layout for wide cards, tablets (compact) and phones (mini).
 
@@ -127,12 +129,12 @@ YAML reference. All of it is also in the editor.
 
 | Option | Default | What it does |
 | --- | --- | --- |
-| `theme` | `streamer` | `streamer`, `console` or `helm` |
+| `theme` | `streamer` | `streamer`, `console`, `helm` or `reel` |
 | `themes` | all | Themes offered in the theme menu, e.g. `[streamer, helm]` |
 | `theme_switch` | `true` | Show the theme menu on the card |
 | `remember_theme` | `true` | Remember the theme per browser |
 | `mode` | `dark` | Colours of every theme and the media browser: `dark`, `light`, `auto` (follows Home Assistant) |
-| `accent` | per theme | Accent colour, e.g. `"#7dd3fc"` (teal for Streamer, amber for Console, orange for Helm) |
+| `accent` | per theme | Accent colour, e.g. `"#7dd3fc"` (teal for Streamer, amber for Console, orange for Helm, gold for Reel Deck) |
 | `spectrum_colors` | from accent | List of colours, bottom to top |
 | `brand`, `model` | empty | Text printed on the Console face (Helm shows `brand` in its top bar) |
 | `background` | `theme` | `theme`, `card` (your HA theme's card colour) or `transparent` |
@@ -205,7 +207,7 @@ The **⧉ Speakers** button next to the outputs (it shows only when there is som
 
 ## Favourites
 
-On Music Assistant players the card shows **♡** (a heart above the title in Streamer, a FAVOURITE / FAV key in VU Console and Helm). It adds the playing track or station to Music Assistant's favourites, through the player's *Favorite current song* button, and turns into **♥**.
+On Music Assistant players the card shows **♡** (a heart above the title in Streamer, a FAVOURITE / FAV key in VU Console, Helm and Reel Deck). It adds the playing track or station to Music Assistant's favourites, through the player's *Favorite current song* button, and turns into **♥**.
 
 ### How it finds your music
 
@@ -271,6 +273,7 @@ A radio stream from another server plays in the browser without levels (the serv
 | **Streamer** | Buffer health: one bar per second for the last 2 minutes, red where the stream stalled | **KB** row: bitrate (of 320 kbps). **BF** row: buffer fill, with a mark at the lowest point of the last minute. A line under it says the values in words | Time on air on the left, the clock on the right |
 | **VU Console** | A tuner dial with your presets and a glowing pointer on the station | Left needle **SIGNAL** (buffer health 0–5); right needle **KBPS** (32–320). Same faces, radio scales | The display reads like a radio: song title (scrolling when long), `PS` station name and preset, clock and time on air, `RDS` |
 | **Helm** | Buffer health in the Helm colours | **KB** / **BF** rows | Big clock, **ON AIR** time below it; the **KBPS** side block shows the stream bitrate |
+| **Reel Deck** | (no spectrum) | **SIGNAL** and **KBPS** needles, as in VU Console; the tape packs stay half way | The clock, time on air below it; the counter counts the seconds on air |
 
 Where the information comes from:
 
@@ -284,6 +287,7 @@ Turn it off with `radio_mode: off`.
 ![Radio mode, Streamer](images/radio-streamer.png)
 ![Radio mode, VU Console](images/radio-console.png)
 ![Radio mode, Helm](images/radio-helm.png)
+![Radio mode, Reel Deck](images/radio-reel.png)
 
 ## Echo speakers
 

@@ -65,6 +65,7 @@
   "shuffling_on": "Τυχαία σε {output}: {title}",
   "no_shuffle": "Το {output} δεν κάνει τυχαία σειρά· παίζει με τη σειρά",
   "helm": "Helm",
+  "reel": "Reel Deck",
   "audio_console": "Κονσόλα ήχου",
   "remaining": "Απομένει",
   "tuning": "Συντονισμός: {title}…",

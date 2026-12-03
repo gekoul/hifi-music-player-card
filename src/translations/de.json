@@ -65,6 +65,7 @@
   "shuffling_on": "Zufallswiedergabe auf {output}: {title}",
   "no_shuffle": "{output} kann nicht zufällig abspielen; Wiedergabe in Reihenfolge",
   "helm": "Helm",
+  "reel": "Reel Deck",
   "audio_console": "Audio-Konsole",
   "remaining": "Verbleibend",
   "tuning": "{title} wird eingestellt…",

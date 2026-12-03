@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0 — 2026-12-03
+
+- New **Reel Deck** theme: an open-reel tape deck. Two metal reels turn while it plays (the one with less tape faster), the tape packs move from the left reel to the right as the track plays, a hand-written masking-tape label with title and artist, a tape counter, two VU meters (SIGNAL / KBPS in radio mode), lever keys, an output-level knob. Wide, compact and mini layouts, dark and light colours. `theme: reel`.
+- Fix: while a station was still being looked up, the timer could show a false "didn't start within 20 seconds" for a moment.
+
 ## 1.0.0 — 2026-12-01
 
 First stable release: the same card as 1.0.0-rc.2, which had no reported problems.
