@@ -2,9 +2,10 @@ import { expect, test } from '@playwright/test';
 import { lib, load, openLibrary } from './helpers';
 
 const phase = (page: any) => page.evaluate(() => (window as any).el.shadowRoot.querySelector('.phb')?.textContent?.replace(/\s+/g, ' ').trim() || '');
-async function playStation(page: any, cfg: Record<string, unknown> = {}, url = '') {
+async function playStation(page: any, cfg: Record<string, unknown> = {}, url = '', lookupMs = 0) {
   await load(page, cfg);
   if (url) await page.evaluate((u: string) => { (window as any).rbUrl = u; }, url);
+  if (lookupMs) await page.evaluate((d: number) => { (window as any).rbDelay = d; }, lookupMs);
   await page.evaluate(() => [...(window as any).el.shadowRoot.querySelectorAll('.ob')].find((b: any) => b.textContent.includes('browser')).click());
   await openLibrary(page);
   await lib(page, `(L) => [...L.querySelectorAll('.r[data-c="0"]')].find((r) => r.innerText.split('\\n').map((x) => x.trim()).includes('Radio stations')).click()`);
@@ -60,4 +61,14 @@ test('a speaker: Connecting on the player until it reports the new track', async
     w.hass = { ...w.hass, states: { ...w.hass.states, [id]: { ...st, attributes: { ...st.attributes, media_title: 'Money for Nothing', media_content_id: 'ms/ds/2' } } } }; w.el.hass = w.hass;
   });
   await expect.poll(() => phase(page)).toBe('');
+});
+
+test('a station that takes a moment to look up shows Connecting, never a timeout, then plays', async ({ page }) => {
+  const seen: string[] = [];
+  // the station lookup (Home Assistant's Radio Browser) takes 2.5 s
+  await playStation(page, {}, 'http://localhost:8790/stream/tone.wav', 2500);
+  for (let i = 0; i < 12; i++) { seen.push(await phase(page)); await page.waitForTimeout(400); }
+  expect(seen.filter((x) => /didn't start|didn't answer|Not playing/i.test(x))).toEqual([]);
+  expect(seen.some((x) => x.includes('Connecting to Rock FM 96.9'))).toBe(true);
+  await expect.poll(() => page.evaluate(() => (window as any).__hifiWebPlayer.phase?.kind), { timeout: 10000 }).toBe('playing');
 });

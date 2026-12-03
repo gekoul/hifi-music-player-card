@@ -16,6 +16,7 @@ A Home Assistant dashboard card for playing music that looks and works like prem
 | 2026-11-26 | Test before every release (unit + browser tests in CI). |
 | 2026-11-26 | Media browser is music-only (no video, images, cameras, TTS). |
 | 2026-11-28 | Third theme, Helm: a retro-futuristic control panel. An original design, not a copy of any franchise's interface. |
+| 2026-12-03 | Fourth theme, Reel Deck: an open-reel tape deck. The reels turn only while playing and stand still with reduced motion; tape packs follow the real position (half way for live radio). |
 | 2026-11-29 | Radio mode: when a live stream has no real levels, meters show real stream information, never simulated levels (see below). |
 | 2026-11-29 | HACS must show version numbers: releases only (`hide_default_branch`), stable releases without a hyphen. |
 | 2026-12-01 | 1.0.0 released as the first stable version; next step is the HACS default store. |
@@ -31,13 +32,14 @@ A Home Assistant dashboard card for playing music that looks and works like prem
 - Speakers panel: group speakers, move the music to another Music Assistant player.
 
 ### Display
-- Three themes (Streamer, VU Console, Helm), each in wide, compact (tablet) and mini (phone) layouts, dark and light.
+- Four themes (Streamer, VU Console, Helm, Reel Deck), each in wide, compact (tablet) and mini (phone) layouts, dark and light.
 - Audio format when known, only the known parts (`FLAC · 24-bit / 96 kHz · 4.6 Mbps`), HI-RES / LOSSLESS badges.
 - Status that tells the truth: Connecting, Buffering, Reconnecting, "Sent to …" then "Playing on …", clear errors with what to do next.
 - Radio mode (live stream, no levels for 2 s, or any speaker):
   - Streamer: 2-minute buffer-health graph, KB (bitrate) / BF (buffer) rows, time on air and clock.
   - VU Console: SIGNAL (buffer, or LINK on speakers) and KBPS needle meters on the same faces, a preset tuner dial, a radio-style display (song, `PS` station, clock, on-air time, RDS).
   - Helm: buffer health in Helm colours, KB / BF rows, big clock with ON AIR, KBPS side block.
+  - Reel Deck: SIGNAL and KBPS needles as VU Console, clock with on-air time, the counter counts seconds on air.
   - Bitrate/codec for browser radio from the Radio Browser directory entry of the stream address; speakers report none, so the KBPS meter stays at rest.
 
 ### Media browser

@@ -1102,14 +1102,15 @@ export class HifiLibrary extends LitElement {
 .lib.helm .r.sel{background:linear-gradient(90deg,rgba(255,156,58,.25),transparent);border-left-color:#ff9c3a}
 .lib.helm .pa{border-color:#ff9c3a;color:#ff9c3a}
 .lib.helm .acts{background:linear-gradient(90deg,transparent,#000 16px)}.lib.helm .rp,.lib.helm .rq{background:#000}
+.lib.reel{background:linear-gradient(180deg,#26282b,#161719);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 0 1px #000;border-top:3px solid #d9b45a}
 .lib.console{background:linear-gradient(180deg,#2a2c30,#18191c);box-shadow:inset 0 1px 0 rgba(255,250,240,.16),0 0 0 1px #000;border-left:14px solid #5a331b;border-right:14px solid #5a331b}
 .bar{display:flex;align-items:center;gap:12px;padding:8px 14px;flex-wrap:wrap}
 button{font-family:inherit;border:none;background:none;color:inherit;cursor:pointer;padding:0}
 button:focus-visible,.r:focus-visible,input:focus-visible{outline:2px solid #7dd3fc;outline-offset:-2px}
 .tog{display:flex;align-items:center;gap:8px;font:700 10px inherit;font-weight:700;font-size:10px;letter-spacing:.18em;color:#c9ccd1;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
-.console .tog{background:linear-gradient(180deg,#f6f7f8,#c6cad0 50%,#a3a8af);color:#2b2e33;box-shadow:inset 0 1px 0 #fff,0 2px 0 #4a4e55}
+.reel .tog,.console .tog{background:linear-gradient(180deg,#f6f7f8,#c6cad0 50%,#a3a8af);color:#2b2e33;box-shadow:inset 0 1px 0 #fff,0 2px 0 #4a4e55}
 .chev{display:inline-block;transition:transform .2s;color:var(--acc)}.chev.up{transform:rotate(180deg)}
-.console .chev{color:#5b3608}
+.reel .chev,.console .chev{color:#5b3608}
 .on{margin-left:auto;font-size:10px;letter-spacing:.12em;color:#8b949e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .on b{color:var(--acc);font-weight:600}
 .q{display:flex;align-items:center;gap:6px;background:#0b0c0d;border:1px solid #333;border-radius:8px;padding:0 8px;min-width:180px;flex:0 1 320px;color:#6f6f6f}
@@ -1179,6 +1180,7 @@ button:focus-visible,.r:focus-visible,input:focus-visible{outline:2px solid #7dd
 .lib.lt.streamer{background:linear-gradient(180deg,#f7f8fa,#eceff2);box-shadow:inset 0 1px 0 #fff,0 0 0 1px rgba(0,0,0,.08)}
 .lib.lt.console{background:linear-gradient(180deg,#eceef1,#d5d9de)}
 .lib.lt.helm{background:#f3eee6}
+.lib.lt.reel{background:linear-gradient(180deg,#eceef1,#d5d9de)}
 .lib.lt .col{background:rgba(255,255,255,.55);border-right-color:rgba(0,0,0,.06)}.lib.lt .col:first-child{background:rgba(0,0,0,.03)}
 .lib.lt.helm .col{background:#f3eee6}.lib.lt.helm .col:first-child{background:#ece4f5}
 .lib.lt .ch{border-bottom-color:rgba(0,0,0,.07)}.lib.lt .mill{border-top-color:rgba(0,0,0,.07)}

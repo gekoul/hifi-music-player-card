@@ -65,6 +65,7 @@
   "shuffling_on": "Lecture aléatoire sur {output} : {title}",
   "no_shuffle": "{output} ne peut pas lire au hasard ; lecture dans l'ordre",
   "helm": "Helm",
+  "reel": "Reel Deck",
   "audio_console": "Console audio",
   "remaining": "Restant",
   "tuning": "Réglage sur {title}…",

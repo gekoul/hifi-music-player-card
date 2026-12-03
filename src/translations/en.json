@@ -65,6 +65,7 @@
   "shuffling_on": "Shuffling on {output}: {title}",
   "no_shuffle": "{output} can't shuffle; playing in order",
   "helm": "Helm",
+  "reel": "Reel Deck",
   "audio_console": "Audio console",
   "remaining": "Remaining",
   "tuning": "Tuning in {title}…",

@@ -50,8 +50,8 @@ The harness: `http://localhost:8790/test/harness.html?w=1200&cfg=<url-encoded JS
 
 ## Where things stand (update this section when it changes)
 
-- Current release: **v1.0.0** (2026-12-01), first stable. Pre-releases before it: 1.0.0-beta.1…12, rc.1, rc.2.
+- Current release: **v1.1.0** (2026-12-03), adds the Reel Deck theme. v1.0.0 (2026-12-01) was the first stable. Pre-releases before it: 1.0.0-beta.1…12, rc.1, rc.2.
 - HACS default store: submission PR to `hacs/default` (add `gekoul/hifi-music-player-card` to `plugin`, alphabetical, after `geertmeersman/garmin-cards`) is to be opened by George from his account; text in `docs/RELEASING.md`.
 - GitHub description still to update (text in `docs/RELEASING.md`).
-- Publicity plan (after store listing): Home Assistant forum thread in "Share your Projects!", Music Assistant community, r/homeassistant; README GIFs of the three themes.
+- Publicity plan (after store listing): Home Assistant forum thread in "Share your Projects!", Music Assistant community, r/homeassistant; README GIFs of the four themes.
 - Untested players: Sonos, Cast, DLNA, HEOS, MusicCast, Bluesound, Spotify, Apple TV, Kodi, Plex (see COMPATIBILITY.md).

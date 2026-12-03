@@ -52,7 +52,7 @@ Do not request reviewers (the template says such PRs are closed). If a newer rel
 
 ### GitHub description (open item, set in the repo's About ⚙)
 
-> Hi-fi music player card for Home Assistant: Streamer, VU Console and Helm themes, radio mode, multi-speaker playback, automatic Music Assistant players and a built-in media browser (folders, Jellyfin, Plex, DLNA, radio).
+> Hi-fi music player card for Home Assistant: Streamer, VU Console, Helm and Reel Deck themes, radio mode, multi-speaker playback, automatic Music Assistant players and a built-in media browser (folders, Jellyfin, Plex, DLNA, radio).
 
 ## Publicity (after the store listing)
 
