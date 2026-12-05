@@ -7,8 +7,9 @@ test('theme menu lists all themes with swatches and switches theme', async ({ pa
   const errors = await load(page, { remember_theme: false });
   await sr(page, `(R) => R.querySelector('.tbtn').click()`);
   const items = await sr(page, `(R) => [...R.querySelectorAll('.tlist [role=menuitemradio]')].map((b) => b.textContent.trim())`);
-  expect(items).toEqual(['Streamer', 'VU Console', 'Helm', 'Reel Deck']);
-  expect(await sr(page, `(R) => R.querySelectorAll('.tlist .sw3 i').length`)).toBe(12);
+  expect(items).toEqual(['Streamer', 'VU Console', 'Helm', 'Reel Deck', 'Winamp', 'Turntable', 'Cassette Deck', 'Aura']);
+  const swatchSizes = await sr(page, `(R) => [...R.querySelectorAll('.tlist [role=menuitemradio]')].map((b) => b.querySelectorAll('.sw3 i').length)`);
+  expect(swatchSizes).toEqual(items.map(() => 3));
   await sr(page, `(R) => [...R.querySelectorAll('.tlist button')].find((b) => b.textContent.includes('Helm')).click()`);
   await expect.poll(() => sr(page, `(R) => !!R.querySelector('.st.helm .hm-tt')`)).toBe(true);
   expect(await sr(page, `(R) => R.querySelector('.tlist')`)).toBe(null);
@@ -18,7 +19,8 @@ test('theme menu lists all themes with swatches and switches theme', async ({ pa
 test('themes option limits the menu; Escape closes it', async ({ page }) => {
   await load(page, { themes: ['streamer', 'helm'], remember_theme: false });
   await sr(page, `(R) => R.querySelector('.tbtn').click()`);
-  expect(await sr(page, `(R) => R.querySelectorAll('.tlist button').length`)).toBe(2);
+  const items = page.getByRole('menuitemradio');
+  await expect(items).toHaveText(['Streamer', 'Helm']);
   await sr(page, `(R) => R.querySelector('.tlist button').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }))`);
   await expect.poll(() => sr(page, `(R) => R.querySelector('.tlist')`)).toBe(null);
 });
