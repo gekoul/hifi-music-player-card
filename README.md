@@ -358,6 +358,10 @@ How the code is organised, the requirements behind it and the release process: [
 
 Releases: bump `version` in `package.json` and merge to `main`. The Release workflow tests, tags `vX.Y.Z` and publishes a GitHub release with the built file, which HACS installs. A version with a hyphen (`1.0.0-beta.1`) becomes a pre-release. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
+## Feature ideas
+
+[Browse feature ideas](https://github.com/gekoul/hifi-music-player-card/issues?q=is%3Aissue+is%3Aopen+label%3Aenhancement) and react with 👍 on an idea’s first post to vote for it. If your idea is new, [submit a feature request](https://github.com/gekoul/hifi-music-player-card/issues/new?template=feature_request.yml) and describe what you’d like to do with the card.
+
 ## Contributors
 
 - [George Koulogiannis (@gekoul)](https://github.com/gekoul) maintains the card.

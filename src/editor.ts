@@ -47,6 +47,8 @@ export class HifiMusicPlayerCardEditor extends LitElement {
     this._config = c;
     this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: c }, bubbles: true, composed: true }));
   }
+  // Both setters remove cleared fields so the card can apply its defaults.
+  // Preserve explicit false values because they can override enabled defaults.
   private _set(path: string[], v: unknown) {
     const c: any = structuredClone(this._config);
     let o = c;

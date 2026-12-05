@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Questions and ideas
-    url: https://github.com/gekoul/hifi-music-player-card/discussions
-    about: Ask a question or share your setup
+  - name: Browse and vote on feature ideas
+    url: "https://github.com/gekoul/hifi-music-player-card/issues?q=is%3Aissue+is%3Aopen+label%3Aenhancement"
+    about: Add a thumbs-up reaction to the first post of an existing idea.
