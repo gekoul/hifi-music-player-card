@@ -2,7 +2,7 @@
 
 [![Open your Home Assistant instance and open this repository inside HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=gekoul&repository=hifi-music-player-card&category=plugin)
 
-A Home Assistant dashboard card that looks and works like premium hi-fi gear. It has four themes and a theme menu on the card: **Streamer** (black glass), **VU Console** (brushed aluminium with needle meters), **Helm** (a retro-futuristic control panel with pastel blocks and pill keys) and **Reel Deck** (an open-reel tape deck whose reels turn while it plays). It finds your players by itself and has a built-in media browser.
+A Home Assistant dashboard card with eight hi-fi themes, automatic player discovery and a built-in media browser. Pick a theme from the menu on the card.
 
 ![Streamer theme](images/streamer.png)
 ![VU Console theme](images/console.png)
@@ -94,6 +94,10 @@ Everything can be set in the visual editor (edit the dashboard, click the card, 
 | **VU Console** | Brushed aluminium, two needle VU meters, a display window, your brand and model text on the face. |
 | **Helm** | Retro-futuristic control panel: coloured side blocks (output, volume, kHz, bit, kbps), pill keys, a segmented volume bar. Long titles wrap onto two lines; blocks without a value stay plain colour. |
 | **Reel Deck** | An open-reel tape deck: two metal reels that turn while it plays (the reel with less tape turns faster), tape packs that move from the left reel to the right as the track plays, a hand-written masking-tape label, a tape counter (seconds played), two VU meters and lever keys. The reels stand still with reduced motion. |
+| **Winamp** | A retro desktop player with green text and classic transport controls. |
+| **Turntable** | A vinyl player with a record and tonearm. |
+| **Cassette Deck** | A cassette player with a tape window and transport controls. |
+| **Aura** | A glass-style player with cyan and pink accents. |
 
 Every theme has dark and light colours: `mode: light`, or `mode: auto` to follow Home Assistant's dark / light setting (the light VU Console has a silver face, the light Helm a warm paper background, the light Reel Deck a silver face). The media browser follows.
 
@@ -135,7 +139,7 @@ YAML reference. All of it is also in the editor.
 
 | Option | Default | What it does |
 | --- | --- | --- |
-| `theme` | `streamer` | `streamer`, `console`, `helm` or `reel` |
+| `theme` | `streamer` | `streamer`, `console`, `helm`, `reel`, `winamp`, `vinyl`, `cassette` or `aura` |
 | `themes` | all | Themes offered in the theme menu, e.g. `[streamer, helm]` |
 | `theme_switch` | `true` | Show the theme menu on the card |
 | `remember_theme` | `true` | Remember the theme per browser |
@@ -353,6 +357,11 @@ npm test           # unit tests (Vitest) and browser tests (Playwright, test/har
 How the code is organised, the requirements behind it and the release process: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md), [docs/RELEASING.md](docs/RELEASING.md). [CLAUDE.md](CLAUDE.md) has the working rules for AI coding agents (Claude Code).
 
 Releases: bump `version` in `package.json` and merge to `main`. The Release workflow tests, tags `vX.Y.Z` and publishes a GitHub release with the built file, which HACS installs. A version with a hyphen (`1.0.0-beta.1`) becomes a pre-release. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+
+## Contributors
+
+- [George Koulogiannis (@gekoul)](https://github.com/gekoul) maintains the card.
+- [@arkas80](https://github.com/arkas80) contributed the Winamp, Turntable, Cassette Deck and Aura themes in [PR #12](https://github.com/gekoul/hifi-music-player-card/pull/12).
 
 ## Licence
 
