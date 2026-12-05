@@ -112,8 +112,6 @@ export class HifiMusicPlayerCard extends LitElement {
   /** Themes offered in the menu: `themes` from the config, else all. */
   private _themes(): ThemeId[] {
     const all = THEMES.map((x) => x.id), want = (this._config?.themes || []).filter((x) => all.includes(x as ThemeId)) as ThemeId[];
-    // Keep newly bundled Aura reachable for older cards whose explicit themes list predates it.
-    if (want.length && all.includes('aura') && !want.includes('aura')) want.push('aura');
     return want.length ? want : all;
   }
   private _cfgTheme(): ThemeId {
