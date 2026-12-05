@@ -8,13 +8,17 @@ import type { AudioFormat } from './quality';
 import { AMBER, BRUSH, GLASS, HERO, KNOB_ALU, KNOB_DARK, MONO, VFD, WELL, WOOD, knob, pos, vu } from './ui';
 
 export type Status = 'playing' | 'paused' | 'idle' | 'unavailable';
-export type ThemeId = 'streamer' | 'console' | 'helm' | 'reel';
+export type ThemeId = 'streamer' | 'console' | 'helm' | 'reel' | 'winamp' | 'vinyl' | 'cassette' | 'aura' | 'aurora';
 /** Every theme, in menu order, with the colours its menu swatch shows. */
 export const THEMES: { id: ThemeId; swatch: string[] }[] = [
   { id: 'streamer', swatch: ['#0c0d0f', '#3ee6c4', '#f4f6f8'] },
   { id: 'console', swatch: ['#6e4024', '#c6cad0', '#ffb347'] },
   { id: 'helm', swatch: ['#ff9c3a', '#cc99ff', '#99ccff'] },
   { id: 'reel', swatch: ['#c3c7cc', '#4a2e1a', '#efe6c8'] },
+  { id: 'winamp', swatch: ['#232333', '#00e200', '#18305a'] },
+  { id: 'vinyl', swatch: ['#18191c', '#f59e0b', '#d1d5db'] },
+  { id: 'cassette', swatch: ['#2b2d31', '#ff6b35', '#f3ead2'] },
+  { id: 'aura', swatch: ['#0a0f19', '#00d4ff', '#ec4899'] },
 ];
 
 export interface VM {
@@ -482,18 +486,142 @@ export function reelWide(vm: VM): TemplateResult {
 `;
 }
 
+// ─────────────────────────── Turntable, wide ───────────────────────────
+export function vinylWide(vm: VM): TemplateResult {
+  const t = vm.t, c = vm.caps, playing = vm.status === 'playing';
+  const keys = [c.prev && ['prev', '⏮'], (c.play || c.pause) && ['toggle', playing ? '❚❚' : '▶'], c.stop && ['stop', '■'], c.next && ['next', '⏭'], ['mute', vm.muted ? '🔇' : '🔈']].filter(Boolean) as [string, string][];
+  return html`
+    <div class="vi-stage vi-wood" style="${pos(16, 16, 1168, 428)}"></div>
+    <div style="position:absolute;right:34px;top:28px;z-index:6">${themeToggle(vm)}</div>
+    ${vm.brand ? html`<div class="vn-brand" style="${pos(42, 30)}z-index:5">${vm.brand}</div>` : nothing}
+    <div class="vi-deck" style="${pos(48, 58, 350, 350)}">
+      <div class="vi-disc vi-spin ${playing ? '' : 'paused'}">
+        <div class="vi-label"><div class="vi-l1">${vm.title || '—'}</div><div class="vi-l2">${vm.artist || '—'}</div></div>
+      </div>
+      <div class="vi-arm ${playing || vm.status === 'paused' ? 'down' : ''}"></div>
+    </div>
+    <div class="vi-info" style="${pos(438, 82, 690, 326)}">
+      <div class="vi-status">${statusHTML(vm)}</div>
+      <div class="vi-title">${vm.title || t('nothing_playing')}</div>
+      <div class="vi-artist">${[vm.artist, vm.album].filter(Boolean).join(' · ') || '—'}</div>
+      <div class="vi-meta">${vm.fmtLine || vm.short}</div>
+      ${vm.show('seek') ? html`<div class="vi-seek" @click=${vm.seek} role="slider" data-sk tabindex=${c.seek ? 0 : -1} aria-label=${t('position')} aria-valuemin="0" @keydown=${vm.seekKey}><i data-k="pfill" data-w="650"></i></div>
+        <div class="vi-times"><span data-k="el">0:00</span><span data-k="rm"></span></div>` : nothing}
+      <div class="vi-controls">${keys.map(([k, ic]) => html`<button type="button" class="tb ${k === 'toggle' ? 'big' : ''} ${k === 'mute' && vm.muted ? 'act' : ''}" aria-pressed=${k === 'mute' ? vm.muted : nothing} @click=${() => { vm.buzz(); vm.key(k); }}>${ic}</button>`)}</div>
+      <div class="vi-bottom">
+        ${vm.show('outputs') ? html`<div class="vi-output">${outputSelect(vm, 's', 'flex:1;height:34px')}${spkBtn(vm, 'tb', 'height:34px')}</div>` : nothing}
+        ${vm.show('volume') ? html`<div class="vi-volume">${knob('s', 33, 33, 62, KNOB_ALU, 10, t('volume'))}<span>VOL <b data-k="vv">—</b>%</span></div>` : nothing}
+      </div>
+    </div>
+  `;
+}
+
+// ─────────────────────────── Cassette deck, wide ───────────────────────────
+export function cassetteWide(vm: VM): TemplateResult {
+  const t = vm.t, c = vm.caps, playing = vm.status === 'playing';
+  const keys = [c.prev && ['prev', '◀◀'], (c.play || c.pause) && ['toggle', playing ? '❚❚' : '▶'], c.stop && ['stop', '■'], c.next && ['next', '▶▶'], ['mute', vm.muted ? '🔇' : '🔈']].filter(Boolean) as [string, string][];
+  return html`
+    <div class="ca-body" style="${pos(16, 16, 1168, 428)}"></div>
+    <div class="ca-top" style="${pos(42, 34, 1114, 34)}"><span class="ca-label">COUNTER</span><strong class="ca-counter" data-k="cactr">0000</strong><span class="ca-label">${vm.fmtLine || 'TYPE II · NR ON'}</span>${themeToggle(vm)}</div>
+    <div class="ca-tape" style="${pos(260, 82, 680, 200)}"><div class="ca-mark"><span>SIDE A</span><span>C-60</span></div><div class="ca-window" style="${pos(68, 50, 544, 100)}"><i class="ca-reel ${playing ? 'spinning' : ''}" style="${pos(46, 15, 70, 70)}"></i><i class="ca-reel ${playing ? 'spinning' : ''}" style="${pos(428, 15, 70, 70)}"></i><i class="ca-ribbon" style="left:80px;right:80px"></i><i class="ca-head ${playing ? 'playing' : ''}"></i></div></div>
+    <div class="ca-info" style="${pos(42, 306, 430, 74)}"><div class="ca-status">${statusHTML(vm)}</div><div class="ca-title">${vm.title || 'Nothing playing'}</div><div class="ca-artist">${[vm.artist, vm.album].filter(Boolean).join(' · ') || '—'}</div></div>
+    <div class="ca-controls" style="${pos(480, 306, 340, 62)}">${keys.map(([k, ic]) => html`<button type="button" class="ca-btn ${k === 'toggle' && playing ? 'on big' : k === 'toggle' ? 'big' : k === 'mute' && vm.muted ? 'on' : ''}" aria-pressed=${k === 'mute' ? vm.muted : nothing} @click=${() => { vm.buzz(); vm.key(k); }}>${ic}</button>`)}</div>
+    ${vm.show('outputs') ? html`<div class="ca-output" style="${pos(800, 312, 300, 38)}">${outputSelect(vm, 'c', 'flex:1;height:38px')}${spkBtn(vm, 'ca-btn', 'width:76px;height:38px')}</div>` : nothing}
+    ${vm.show('seek') ? html`<div class="ca-seek" style="${pos(42, 398, 900, 8)}" @click=${vm.seek} role="slider" data-sk tabindex=${c.seek ? 0 : -1} aria-label=${t('position')} aria-valuemin="0" @keydown=${vm.seekKey}><i data-k="pfill" data-w="900"></i></div><div class="ca-times" style="${pos(42, 412, 900)}"><span data-k="el">0:00</span><span data-k="rm"></span></div>` : nothing}
+    ${vm.show('volume') ? html`${knob('c', 1090, 382, 78, KNOB_ALU, 11, t('volume'))}<div class="cs-vol" style="${pos(1025, 427, 130)}">VOL <b data-k="vv">—</b></div>` : nothing}`;
+}
+
+// ─────────────────────────── Aurora modern glass, wide ───────────────────────────
+export function auroraWide(vm: VM): TemplateResult {
+  const t = vm.t, c = vm.caps, playing = vm.status === 'playing';
+  const keys = [c.prev && ['prev', '⏮', t('prev')], (c.play || c.pause) && ['toggle', playing ? '❚❚' : '▶', playing ? t('pause') : t('play')], c.stop && ['stop', '■', t('stop')], c.next && ['next', '⏭', t('next')], ['mute', vm.muted ? '🔇' : '🔈', t('mute')]].filter(Boolean) as [string, string, string][];
+  const art = vm.art || vm.placeholder || '';
+  return html`
+    <i class="au-blob b1"></i><i class="au-blob b2"></i><i class="au-blob b3"></i>
+    <div class="au-stage" style="${pos(16, 16, 1168, 428)}"><div class="au-glass">
+      <div class="au-top"><span class="au-status">${statusHTML(vm)}</span><div class="au-chips">${vm.fmtLine ? html`<span class="au-chip">${vm.fmtLine}</span>` : nothing}<span class="au-chip"><b data-k="vv">—</b>%</span>${themeToggle(vm)}</div></div>
+      <div class="au-main">
+        <div class="au-art" style=${art ? `background-image:url("${art.replace(/"/g, '%22')}")` : ''}></div>
+        <div class="au-info"><div class="au-title">${vm.title || 'Nothing playing'}</div><div class="au-artist">${vm.artist || '—'}</div><div class="au-label">${vm.album || (vm.out ? vm.outName(vm.out) : '')}</div>
+          ${vm.show('spectrum') ? html`<div class="au-bars"><canvas data-cv="spc" data-pal="h" width="1200" height="120"></canvas></div>` : nothing}
+          ${phaseBox(vm)}
+          ${vm.show('seek') ? html`<div class="au-progress" @click=${vm.seek} role="slider" data-sk tabindex=${c.seek ? 0 : -1} aria-label=${t('position')} aria-valuemin="0" @keydown=${vm.seekKey}><i class="au-fill" data-k="pfill" data-w="%"></i></div><div class="au-times"><span data-k="el">0:00</span><span data-k="rm"></span></div>` : nothing}
+        </div>
+      </div>
+      <div class="au-bottom"><div class="au-controls">${keys.map(([k, ic, label]) => html`<button type="button" class="au-btn ${k === 'toggle' ? 'big' : ''} ${k === 'mute' && vm.muted ? 'on' : ''}" aria-label=${label} aria-pressed=${k === 'mute' ? vm.muted : nothing} @click=${() => { vm.buzz(); vm.key(k); }}>${ic}</button>`)}</div>
+        <div class="au-actions">${vm.show('outputs') ? html`${outputSelect(vm, 's', 'width:250px;height:38px')}${spkBtn(vm, 'au-btn', 'width:44px;height:38px', false)}` : nothing}
+          ${vm.show('volume') ? html`<div data-vk="h" role="slider" tabindex="0" aria-label=${t('volume')} aria-valuemin="0" aria-valuemax="100" class="au-vol">${Array.from({ length: 20 }, (_, i) => html`<i data-vseg=${i} style="left:${i * 6}px"></i>`)}</div>` : nothing}</div>
+      </div>
+    </div></div>`;
+}
+
 // ─────────────────────────── compact (all themes) ───────────────────────────
+// ─────────────────────────── Winamp 2.x, wide ───────────────────────────
+export function winampWide(vm: VM): TemplateResult {
+  const t = vm.t, sh = vm.show, c = vm.caps, f = vm.fmt;
+  const khz = f?.rate ? (f.rate / 1000).toFixed(f.rate % 1000 ? 1 : 0) : '44';
+  const kbps = f?.kbps ? String(Math.round(f.kbps)) : (vm.radio ? '128' : '320');
+  const track = [vm.artist, vm.title].filter(Boolean).join(' - ') || vm.title || 'WINAMP';
+  const keys = [
+    c.prev && ['prev', '⏮', t('prev')], c.play && ['play', '▶', t('play')],
+    c.pause && ['pause', '❚❚', t('pause')], c.stop && ['stop', '■', t('stop')],
+    c.next && ['next', '⏭', t('next')],
+  ].filter(Boolean) as [string, string, string][];
+  const bar = (title: string, extra: TemplateResult | typeof nothing = nothing) => html`
+    <div class="wa-titlebar"><span class="wa-bolt">⚡</span><span class="wa-brand">${title}</span><span class="wa-lines"><i></i><i></i><i></i></span>${extra}<span class="wa-winbtn">−</span><span class="wa-winbtn">×</span></div>`;
+  return html`
+    <section class="wa-window wa-main" style="${pos(10, 8, 1180, 322)}">
+      ${bar((vm.brand || 'WINAMP').toLocaleUpperCase('el'), themeToggle(vm))}
+      <div class="wa-lcd" style="${pos(12, 44, 510, 262)}">
+        <span class="wa-state">${vm.status === 'playing' ? '▶' : vm.status === 'paused' ? '❚❚' : '■'}</span>
+        <span class="wa-timer ${vm.radio ? 'radio' : ''}" data-k="el">0:00</span><span class="wa-rem ${vm.radio ? 'radio' : ''}" data-k="rm"></span>
+        ${sh('spectrum') ? html`<canvas data-cv="spc" data-pal="w" width="528" height="226" style="${pos(234, 14, 264, 113)}"></canvas>` : nothing}
+        ${phaseBox(vm, pos(234, 14, 264, 113))}
+        <div class="wa-marquee-box" style="${pos(12, 148, 486, 42)}">
+          ${track.length > 42 ? html`<span class="mq wa-track" style="--d:${Math.round(track.length * .35)}s">${track}&nbsp;&nbsp;***&nbsp;&nbsp;${track}&nbsp;&nbsp;***&nbsp;&nbsp;</span>` : html`<span class="wa-track">${track}</span>`}
+        </div>
+        <div class="wa-badges" style="${pos(12, 208, 486, 32)}"><span class="wa-badge">${kbps} <small>KBPS</small></span><span class="wa-badge">${khz} <small>KHZ</small></span><span class="wa-stereo"><b class=${vm.status === 'playing' ? 'on' : ''}>STEREO</b></span><span class="wa-sub">${(vm.out ? vm.outName(vm.out) : '—').toLocaleUpperCase('el')}</span></div>
+      </div>
+      ${sh('seek') ? html`<div class="wa-seek-groove" style="${pos(542, 76, 620, 20)}cursor:${c.seek ? 'pointer' : 'default'}" @click=${vm.seek} role="slider" data-sk tabindex=${c.seek ? 0 : -1} aria-label=${t('position')} aria-valuemin="0" @keydown=${vm.seekKey}><div data-k="pfill" data-w="616" style="${pos(0, 0, 0, 16)}background:#00e200"></div></div>` : nothing}
+      <div class="wa-transport" style="${pos(542, 118, 620, 88)}">${keys.map(([k, ic, label]) => html`<button type="button" class="wa-key ${(k === 'play' && vm.status === 'playing') || (k === 'pause' && vm.status === 'paused') ? 'on' : ''}" aria-label=${label} @click=${() => { vm.buzz(); vm.key(k); }}>${ic}</button>`)}</div>
+      <div class="wa-main-logo" style="${pos(542, 230, 620, 34)}">WINAMP 2.91 · HIFI AUDIO</div>
+      <div class="wa-footer" style="${pos(544, 290, 614, 18)}text-align:right">NULLSOFT WINAMP · IT REALLY WHIPS THE LLAMA'S ASS!</div>
+    </section>
+    <section class="wa-window wa-eq" style="${pos(10, 340, 1180, 250)}">
+      ${bar('WINAMP EQUALIZER')}
+      ${sh('volume') ? html`<div class="wa-label" style="${pos(18, 58)}">VOLUME <b data-k="vv">—</b>%</div>
+        <div data-vk="h" role="slider" tabindex="0" aria-label=${t('volume')} aria-valuemin="0" aria-valuemax="100" class="wa-volbar" style="${pos(18, 82, 340, 30)}">
+          ${Array.from({ length: 24 }, (_, i) => html`<i data-vseg=${i} style="left:${i * 13.8 + 4}px;width:10px;background:${i > 20 ? '#f22' : i > 16 ? '#fb0' : '#0e0'}"></i>`)}</div>` : nothing}
+      <div class="wa-eq-screen" style="${pos(380, 46, 782, 155)}">
+        <canvas data-cv="spc" data-pal="w" width="1564" height="310"></canvas>
+        <span class="wa-eq-pre">PREAMP</span>
+        <div class="wa-eq-freq"><span>60</span><span>170</span><span>310</span><span>600</span><span>1K</span><span>3K</span><span>6K</span><span>12K</span></div>
+      </div>
+      ${sh('outputs') ? html`<div class="wa-output" style="${pos(18, 128, 340, 36)}">${outputSelect(vm, 'w', 'flex:1;height:36px')}${spkBtn(vm, 'wa-btn-sm', 'width:70px;height:36px', false)}</div>` : nothing}
+      ${sh('switches') ? html`<div class="wa-switches" style="${pos(18, 182, 340, 38)}">
+        ${c.shuffle ? html`<button type="button" class="wa-tog ${vm.shuffle ? 'on' : ''}" @click=${() => vm.key('shuffle')}>SHUFFLE</button>` : nothing}
+        ${c.repeat ? html`<button type="button" class="wa-tog ${vm.repeat !== 'off' ? 'on' : ''}" @click=${() => vm.key('repeat')}>REPEAT</button>` : nothing}
+        ${c.mute ? html`<button type="button" class="wa-tog ${vm.muted ? 'on' : ''}" @click=${() => vm.key('mute')}>MUTE</button>` : nothing}
+        ${vm.hasLibrary ? html`<button type="button" class="wa-btn-sm" @click=${vm.toggleLibrary}>PL</button>` : nothing}
+      </div>` : nothing}
+      <div class="wa-footer wa-version" style="${pos(380, 218, 782, 18)}">${vm.fmtLine ? vm.fmtLine.toLocaleUpperCase('el') : 'WINAMP 2.91 · HIFI AUDIO'}</div>
+    </section>`;
+}
+
 export function compact(vm: VM): TemplateResult {
-  const t = vm.t, sh = vm.show, con = vm.theme === 'console', helm = vm.theme === 'helm', reel = vm.theme === 'reel';
+  const t = vm.t, sh = vm.show, con = vm.theme === 'console', helm = vm.theme === 'helm', reel = vm.theme === 'reel', wa = vm.theme === 'winamp', vi = vm.theme === 'vinyl', ca = vm.theme === 'cassette', au = vm.theme === 'aura' || vm.theme === 'aurora';
   const btns = transport(vm);
-  return html`<div class="cp ${con ? 'con' : helm ? 'helm' : reel ? 'reel' : 'str'}">
+  return html`<div class="cp ${con ? 'con' : helm ? 'helm' : reel ? 'reel' : wa ? 'wa' : vi ? 'vi' : ca ? 'ca' : au ? 'au' : 'str'}">
     <div class="cp-top">
       ${reel ? html`<div class="cp-reels">${reelDeck(vm, true)}</div>` : con ? (sh('meters') ? html`<div class="cp-vu ${vm.light ? '' : 'dim'}"><div class="cp-vuw">${vm.radio ? vu(0, 0, 130, 100, 'L', vm.radio.signal, 'signal', t('signal').toLocaleUpperCase('el')) : vu(0, 0, 130, 100, 'L', t('left'))}</div><div class="cp-vuw">${vm.radio ? vu(0, 0, 130, 100, 'R', t('bitrate'), 'kbps') : vu(0, 0, 130, 100, 'R', t('right'))}</div></div>` : nothing)
         : helm ? html`<div class="cp-hblocks"><span style="background:#ff9c3a">${String(vm.sel + 1).padStart(2, '0')}</span><span style="background:#cc99ff"><b data-k="vv">—</b></span><span style="background:#99ccff">${vm.fmtShort.split(' ')[0] || ''}</span></div>`
-        : sh('art') ? html`<div class="cp-art">${artBox(vm)}</div>` : nothing}
-      <div class="cp-info ${con ? 'cp-vfd' : ''}">
+        : vi ? html`<div class="cp-vi-disc ${vm.status === 'playing' ? 'vi-spin' : ''}"></div>`
+        : ca ? html`<div class="cp-ca-tape"><i></i><i></i><span>TYPE II</span></div>`
+        : au ? html`<div class="cp-au-art" style=${vm.art ? `background-image:url("${vm.art.replace(/"/g, '%22')}")` : ''}></div>`
+        : sh('art') && !wa ? html`<div class="cp-art">${artBox(vm)}</div>` : nothing}
+      <div class="cp-info ${con ? 'cp-vfd' : wa ? 'cp-walcd' : ''}">
         <div class="cp-status">${statusHTML(vm)}</div>
-        ${txk(vm, html`<div class="cp-title ${vm.tx ? 'tx-up' : ''}">${con || helm ? vm.title.toLocaleUpperCase('el') : vm.title}</div>
+        ${txk(vm, html`<div class="cp-title ${vm.tx ? 'tx-up' : ''}">${con || helm || wa ? vm.title.toLocaleUpperCase('el') : vm.title}</div>
         <div class="cp-artist ${vm.tx ? 'tx-up' : ''}">${con ? vm.artist.toLocaleUpperCase('el') : vm.artist}</div>`)}
         ${vm.fmtLine ? html`<div class="cp-fmt">${con ? vm.fmtShort : vm.fmtLine}</div>` : vm.radio?.stream ? html`<div class="cp-fmt">${vm.radio.stream}</div>` : nothing}
         ${sh('chips') && !con ? html`<div class="cp-chips">${vm.chips.map(([c, k]) => html`<span class="chip ${k}">${c}</span>`)}</div>` : nothing}
@@ -502,17 +630,17 @@ export function compact(vm: VM): TemplateResult {
       </div>
     </div>
     ${phaseBox(vm)}
-    ${sh('spectrum') ? html`<div class="cp-spc"><canvas data-cv="spc" data-pal=${con || reel ? 'c' : helm ? 'h' : 's'} width="1200" height="80"></canvas></div>` : nothing}
+    ${sh('spectrum') ? html`<div class="cp-spc"><canvas data-cv="spc" data-pal=${con || reel ? 'c' : helm ? 'h' : wa ? 'w' : 's'} width="1200" height="80"></canvas></div>` : nothing}
     <div class="cp-bot">
       <div class="cp-tr">${btns.map((b) => html`<button type="button" class="tb ${b.size === 62 ? 'big' : ''} ${(b.k === 'shuffle' && vm.shuffle) || (b.k === 'repeat' && vm.repeat !== 'off') ? 'act' : ''}" aria-label=${b.label} @click=${() => vm.key(b.k)}>${b.ic}</button>`)}
         ${vm.caps.stop ? html`<button type="button" class="tb" aria-label=${t('stop')} @click=${() => vm.key('stop')}>■</button>` : nothing}
         ${favBtn(vm, 'tb')}
         ${vm.caps.mute ? html`<button type="button" class="tb ${vm.muted ? 'act' : ''}" aria-label=${t('mute')} @click=${() => vm.key('mute')}>${vm.muted ? '🔇' : '🔈'}</button>` : nothing}</div>
       <div class="cp-right">
-        ${sh('outputs') ? html`${outputSelect(vm, con || reel ? 'c' : 's')}${spkBtn(vm, 'tb', '', false)}` : nothing}
+        ${sh('outputs') ? html`${outputSelect(vm, con || reel || ca ? 'c' : 's')}${spkBtn(vm, 'tb', '', false)}` : nothing}
         ${sh('volume') ? (helm ? html`<div data-vk="h" role="slider" tabindex="0" aria-label=${t('volume')} class="hm-vseg cp-hvseg">
             ${Array.from({ length: 16 }, (_, i) => html`<i data-vseg=${i} style="left:${i * 10}px;width:7px;background:${i >= 14 ? '#ff5a4a' : '#ffcc99'}"></i>`)}</div>`
-          : html`<div class="cp-knob">${knob('k', 44, 44, 64, con || reel ? KNOB_ALU : KNOB_DARK, 12, t('volume'))}</div>`) : nothing}
+          : html`<div class="cp-knob">${knob('k', 44, 44, 64, con || reel || ca ? KNOB_ALU : KNOB_DARK, 12, t('volume'))}</div>`) : nothing}
         ${sh('volume') ? html`<div class="cp-vv"><b data-k="vv">—</b></div>` : nothing}
         ${themeToggle(vm)}
       </div>
@@ -522,10 +650,10 @@ export function compact(vm: VM): TemplateResult {
 
 // ─────────────────────────── mini (one row) ───────────────────────────
 export function mini(vm: VM, open: () => void, withVolume = true): TemplateResult {
-  const t = vm.t, con = vm.theme === 'console', helm = vm.theme === 'helm', reel = vm.theme === 'reel';
-  return html`<div class="mn ${con ? 'con' : helm ? 'helm' : reel ? 'reel' : 'str'}">
+  const t = vm.t, con = vm.theme === 'console', helm = vm.theme === 'helm', reel = vm.theme === 'reel', wa = vm.theme === 'winamp', vi = vm.theme === 'vinyl', ca = vm.theme === 'cassette', au = vm.theme === 'aura' || vm.theme === 'aurora';
+  return html`<div class="mn ${con ? 'con' : helm ? 'helm' : reel ? 'reel' : wa ? 'wa' : vi ? 'vi' : ca ? 'ca' : au ? 'au' : 'str'}">
     <button type="button" class="mn-open" aria-label=${vm.title} @click=${open}>
-      ${reel ? html`<div class="mn-reels">${reelDeck(vm, true)}</div>` : con ? html`<div class="mn-vu ${vm.light ? '' : 'dim'}">${vm.radio ? vu(0, 0, 72, 52, 'L', vm.radio.signal, 'signal', 'SIG') : vu(0, 0, 72, 52, 'L', t('left'))}</div>` : helm ? html`<span class="mn-cap"></span>` : html`<div class="mn-art">${artBox(vm)}</div>`}
+      ${reel ? html`<div class="mn-reels">${reelDeck(vm, true)}</div>` : con ? html`<div class="mn-vu ${vm.light ? '' : 'dim'}">${vm.radio ? vu(0, 0, 72, 52, 'L', vm.radio.signal, 'signal', 'SIG') : vu(0, 0, 72, 52, 'L', t('left'))}</div>` : helm ? html`<span class="mn-cap"></span>` : wa ? html`<span class="mn-wacap">⚡</span>` : vi ? html`<span class="mn-vi-disc ${vm.status === 'playing' ? 'vi-spin' : ''}"></span>` : ca ? html`<span class="mn-ca-tape"><i></i><i></i></span>` : au ? html`<span class="mn-au-art" style=${vm.art ? `background-image:url("${vm.art.replace(/"/g, '%22')}")` : ''}></span>` : html`<div class="mn-art">${artBox(vm)}</div>`}
       <span class="mn-txt">${txk(vm, html`<span class="mn-title ${vm.tx ? 'tx-up' : ''}">${vm.title}</span>`)}<span class="mn-artist">${vm.phase ? vm.phaseText : vm.artist || (vm.out ? vm.outName(vm.out) : '')}</span></span>
     </button>
     ${vm.caps.play || vm.caps.pause ? html`<button type="button" class="tb big" aria-label=${vm.status === 'playing' ? t('pause') : t('play')} @click=${() => vm.key('toggle')}>${vm.status === 'playing' ? '❚❚' : '▶'}</button>` : nothing}

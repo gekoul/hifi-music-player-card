@@ -94,9 +94,9 @@ export interface CardConfig {
   unavailable?: 'dim' | 'hide';
   browser_player?: boolean;
 
-  theme?: 'streamer' | 'console' | 'helm' | 'reel';
+  theme?: 'streamer' | 'console' | 'helm' | 'reel' | 'winamp' | 'vinyl' | 'cassette' | 'aura' | 'aurora';
   /** themes offered in the theme menu (default: all) */
-  themes?: ('streamer' | 'console' | 'helm' | 'reel')[];
+  themes?: ('streamer' | 'console' | 'helm' | 'reel' | 'winamp' | 'vinyl' | 'cassette' | 'aura' | 'aurora')[];
   theme_switch?: boolean;
   remember_theme?: boolean;
   mode?: 'auto' | 'dark' | 'light';
