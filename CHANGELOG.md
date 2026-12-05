@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0 — 2026-12-05
+
+- Added four themes: **Winamp**, **Turntable**, **Cassette Deck** and **Aura**. Thanks to [@arkas80](https://github.com/arkas80) for [contributing the themes](https://github.com/gekoul/hifi-music-player-card/pull/12).
+- The theme menu respects an explicit `themes` list. Cards without a list offer all eight themes.
+
 ## 1.2.0 — 2026-12-04
 
 - **Mechanical keys** in VU Console and Reel Deck: deeper key travel and a spring on release; PLAY stays down while playing or paused, PAUSE stays down while paused, STOP springs back. A short vibration on key presses on phones that support it (new option `haptics`, default on).
