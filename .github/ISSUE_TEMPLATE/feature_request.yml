@@ -1,7 +1,11 @@
 name: Feature request
-description: Suggest an idea
+description: Suggest an enhancement for the card
 labels: [enhancement]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        [Browse existing ideas](https://github.com/gekoul/hifi-music-player-card/issues?q=is%3Aissue+is%3Aopen+label%3Aenhancement) first. If your idea is already listed, add a 👍 reaction to its first post.
   - type: textarea
     id: idea
     attributes: { label: What would you like, and why? }

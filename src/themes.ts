@@ -8,6 +8,9 @@ import type { AudioFormat } from './quality';
 import { AMBER, BRUSH, GLASS, HERO, KNOB_ALU, KNOB_DARK, MONO, VFD, WELL, WOOD, knob, pos, vu } from './ui';
 
 export type Status = 'playing' | 'paused' | 'idle' | 'unavailable';
+/** Select `aura` in card configuration. Renderers also recognize the internal spelling `aurora`.
+ * `THEMES` is the list of IDs accepted by the theme configuration and shown in the menu.
+ */
 export type ThemeId = 'streamer' | 'console' | 'helm' | 'reel' | 'winamp' | 'vinyl' | 'cassette' | 'aura' | 'aurora';
 /** Every theme, in menu order, with the colours its menu swatch shows. */
 export const THEMES: { id: ThemeId; swatch: string[] }[] = [

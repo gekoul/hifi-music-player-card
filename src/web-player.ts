@@ -239,6 +239,9 @@ class WebPlayerImpl {
     this.emit();
   }
 
+  /** Reports the transport state. An unpaused element can report `playing` while the
+   * connection phase is still buffering. Use `phase` to wait for the browser's `playing` event.
+   */
   state(): { state: string; attributes: Record<string, any> } {
     const a = this.active, t = this.cur();
     const sv = lsGet(VOL_KEY);
