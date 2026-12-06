@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.2 — 2026-12-06
+
+Fixes for **This browser** when tracks can't be played, for example after Home Assistant restarts while the dashboard stays open.
+
+- Fix: **the player no longer runs through the whole list** when every track fails. It skips at most two tracks that can't play; after three in a row it stops and says why, with Try again.
+- Fix: **Stop always stops.** A track that failed to load after Stop was pressed could start the next one.
+- Fix: **Jellyfin (JellyHA) tracks keep playing after Home Assistant restarts.** JellyHA's stream addresses are signed, and a restart makes the old signatures invalid. The card now notices the reconnect and gets fresh addresses for an album the next time you play from it: one request per album, not per track. Addresses that are still good are never fetched again; one that is about to run out (they last 24 hours) is renewed before it plays. If a track is still refused, the card asks for a fresh address once before moving on.
+- Play after a failure starts the track again.
+
 ## 1.3.1 — 2026-12-06
 
 - Fix: **Shuffle and Repeat looked dead in the light colours**. In Streamer and VU Console (tablet layout) with `mode: light` (or `auto` on a light HA theme), the light-mode button style hid the "on" look, so pressing Shuffle seemed to do nothing. "On" is now a filled accent ring with a dot under the button, in dark and light.

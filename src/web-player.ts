@@ -20,7 +20,14 @@ export interface Track {
   /** every address, for Try again */
   urls?: string[];
   live?: boolean;
+  /** gets a fresh address when this one fails (a signed address that expired or was signed before a restart) */
+  refresh?: () => Promise<string | undefined>;
+  /** `refresh` was tried for this track since it was last started by hand */
+  refreshed?: boolean;
 }
+
+/** Tracks that fail one after another before the player stops and says why, instead of running through the list. */
+export const MAX_FAILS = 3;
 
 export interface Levels { l: number; r: number; spec: number[] }
 
@@ -48,6 +55,8 @@ class WebPlayerImpl {
   private addrT0 = 0;
   /** a station is being looked up: no address is loading yet, so nothing can time out */
   private lookup = false;
+  /** tracks skipped one after another because they failed; reset when one plays or the user starts something */
+  private fails = 0;
   queue: Track[] = [];
   idx = -1;
   gen = 0;
@@ -73,20 +82,35 @@ class WebPlayerImpl {
     ['loadedmetadata', 'loadeddata', 'progress', 'canplay'].forEach((ev) => a.addEventListener(ev, () => {
       if (a === this.active && !this.played && this.phase?.kind === 'connecting') { this.phase = { ...this.phase, kind: 'buffering' }; this.emit(); }
     }));
-    a.addEventListener('playing', () => { if (a !== this.active) return; this.played = true; this.phase = { kind: 'playing', t0: Date.now(), title: this.cur()?.title }; this.emit(); });
+    a.addEventListener('playing', () => { if (a !== this.active) return; this.played = true; this.fails = 0; this.phase = { kind: 'playing', t0: Date.now(), title: this.cur()?.title }; this.emit(); });
     ['waiting', 'stalled'].forEach((ev) => a.addEventListener(ev, () => {
       if (a === this.active && this.played && !a.paused && this.phase?.kind === 'playing') { this.phase = { ...this.phase, kind: 'stalled', t0: Date.now() }; this.emit(); }
     }));
     a.addEventListener('error', () => {
-      if (a !== this.active || !a.getAttribute('src')) return;
+      // after Stop, a load that was still under way may fail: that must not start anything
+      if (a !== this.active || !a.getAttribute('src') || this.stopped) return;
       const c = this.cur();
       // another address for the same stream: try it (plain element, as it is usually another server)
       if (c?.alt?.length) { c.url = c.alt.shift()!; c.cross = true; this.idx--; this.next(false, true); return; }
-      // a file that can't play: go on with the rest of the list
-      if (!c?.live && this.idx + 1 < this.queue.length) { this.next(); return; }
-      this.fail(classify({ code: a.error?.code, url: c?.url || '', pageHttps: location.protocol === 'https:', hlsOk: !!a.canPlayType('application/vnd.apple.mpegurl') }));
+      // a signed address that may have run out (or was signed before a restart): ask once for a fresh one
+      if (c?.refresh && !c.refreshed) {
+        c.refreshed = true;
+        const i = this.idx, g = this.gen, same = () => i === this.idx && g === this.gen && !this.stopped;
+        c.refresh().then((u) => {
+          if (!same()) return;
+          if (u && u !== c.url) { c.url = u; c.urls = [u]; this.idx--; this.next(false, true); } else this.skipOrFail(a, c);
+        }, () => { if (same()) this.skipOrFail(a, c); });
+        return;
+      }
+      this.skipOrFail(a, c);
     });
     return a;
+  }
+  /** A track can't play: go on with the rest of the list, but stop after MAX_FAILS in a row and say why. */
+  private skipOrFail(a: HTMLAudioElement, c: Track | undefined) {
+    if (!c?.live && this.idx + 1 < this.queue.length && this.fails < MAX_FAILS - 1) { this.fails++; this.next(); return; }
+    this.fails = 0;
+    this.fail(classify({ code: a.error?.code, url: c?.url || '', pageHttps: location.protocol === 'https:', hlsOk: !!a.canPlayType('application/vnd.apple.mpegurl') }));
   }
   private el() { if (!this.audio) this.audio = this.mk(); return this.audio; }
   private elX() { if (!this.audioX) this.audioX = this.mk(); return this.audioX; }
@@ -112,6 +136,7 @@ class WebPlayerImpl {
     this.queue = list.filter((t) => t && t.url).map((t) => ({ ...t, alt: t.alt && [...t.alt], urls: t.urls || [t.url, ...(t.alt || [])], cross: t.cross ?? isCross(t.url) }));
     this.idx = Math.max(0, start) - 1;
     this.gen++;
+    this.fails = 0;
     this.next();
     return this.gen;
   }
@@ -186,6 +211,7 @@ class WebPlayerImpl {
     const c = this.cur(); if (!c) return;
     const all = c.urls || [c.url];
     c.url = all[0]; c.alt = all.slice(1); c.cross = c.cross ?? isCross(c.url);
+    c.refreshed = false; this.fails = 0;
     this.idx--; this.next();
   }
   /** After a failure: try the station's next address. */
@@ -223,11 +249,13 @@ class WebPlayerImpl {
 
   cmd(k: string, arg?: number) {
     const a = this.media();
+    // Play after a failure (or a failed load stopped by hand): start the track again, fresh address included
+    if (k === 'play' && this.cur() && (this.failed || a.error)) { this.retry(); return; }
     if (k === 'play') { const c = this.cur(); if (c) { if (a === this.audio) this.graph(); if (this.stopped && c.cross) a.src = c.url; a.play().catch(() => {}); } }
     else if (k === 'pause') a.pause();
     else if (k === 'stop') { this.phase = null; a.pause(); try { if (this.cur()?.cross) { a.removeAttribute('src'); a.load(); } else a.currentTime = 0; } catch { /* not seekable */ } this.stopped = true; this.emit(); return; }
-    else if (k === 'next') this.next();
-    else if (k === 'prev') this.prev();
+    else if (k === 'next') { this.fails = 0; this.next(); }
+    else if (k === 'prev') { this.fails = 0; this.prev(); }
     else if (k === 'seek' && arg !== undefined) { try { a.currentTime = Math.max(0, arg); } catch { /* live */ } }
     else if (k === 'mute') { a.muted = !a.muted; this.emit(); return; }
     if (['play', 'next', 'prev', 'seek'].includes(k)) this.stopped = false;

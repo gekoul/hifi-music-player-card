@@ -8,6 +8,11 @@ import type { Phase } from './connect';
 import { SKILL_HELP, ampTwin, dismissNotice, isEcho, knownRadioOnly, markRadioOnly, noticeDismissed, radioOnly, refused } from './alexa';
 import { forgetStation, normStation, radioCandidates, radioStreams, type HaRadio } from './radio';
 import { formatBadges, fromJellyHA, fromPath, type AudioFormat } from './quality';
+import { needsFresh } from './signed';
+
+/** When this page last reconnected to Home Assistant (0 = not since it loaded): a restart invalidates signed addresses. */
+let JH_SINCE = 0;
+const watchedConns = new WeakSet<object>();
 
 // ── data model ──
 interface Item {
@@ -29,6 +34,8 @@ interface Item {
   jk?: 'tree' | 'dir' | 'album' | 'playlists' | 'playlist' | 'track';  // JellyHA item kind
   jdir?: JhNode;
   url?: string;       // JellyHA signed stream URL
+  at?: number;        // when `url` was fetched (ms)
+  albumId?: string;   // JellyHA album of a track: fresh addresses are fetched per album
   album?: string;
   fmt?: AudioFormat;
 }
@@ -177,6 +184,11 @@ export class HifiLibrary extends LitElement {
   override disconnectedCallback() { super.disconnectedCallback(); this._ro?.disconnect(); }
   private _cfgSig = '';
   protected override willUpdate(ch: PropertyValues) {
+    if (ch.has('hass')) {
+      // a reconnect (Home Assistant restarted, or the network dropped): addresses signed before it may be refused
+      const conn = (this.hass as any)?.connection;
+      if (conn?.addEventListener && !watchedConns.has(conn)) { watchedConns.add(conn); conn.addEventListener('ready', () => { JH_SINCE = Date.now(); }); }
+    }
     if (ch.has('cfg')) {
       const sig = JSON.stringify(this.cfg);
       if (this._inited && this._cfgSig && sig !== this._cfgSig) { this._inited = false; this._cols = []; this._jhRoot = undefined; NAV.delete(this.storeKey); }
@@ -309,8 +321,38 @@ export class HifiLibrary extends LitElement {
     return {
       src: 'jh', jk: 'track', id: x.id, t: fixText(x.name).trim() || fixText(String(x.path || '').split('/').pop()), s: fixText(x.artist_name),
       ic: 'mdi:music-note', img: x.image_url ? this._url(x.image_url) : undefined, dur: x.duration_seconds, play: true, url: x.stream_url ? this._url(x.stream_url) : undefined,
+      at: Date.now(), albumId: x.album_id || undefined,
       album: fixText(x.album), fmt: fromJellyHA(x) || fromPath(x.path),
     };
+  }
+  /** Fresh tracks of a JellyHA album: one call per album and minute, however many tracks ask (and none from before a reconnect). */
+  private _jhFreshAlbums = new Map<string, { at: number; p: Promise<Map<string, Item>> }>();
+  private _jhAlbum(albumId: string): Promise<Map<string, Item>> {
+    const e = this._jhFreshAlbums.get(albumId);
+    if (e && Date.now() - e.at < 60_000 && e.at >= JH_SINCE) return e.p;
+    const p = this._jhTracks(albumId).then((l) => new Map(l.map((x) => [x.id!, x] as [string, Item])));
+    p.catch(() => this._jhFreshAlbums.delete(albumId));
+    this._jhFreshAlbums.set(albumId, { at: Date.now(), p });
+    return p;
+  }
+  /**
+   * Before playing in this browser: swap addresses that are about to run out, or were signed before Home Assistant
+   * reconnected, for fresh ones. Nothing is fetched while they are good; otherwise one call per album.
+   */
+  private async _jhFreshen(list: Item[]) {
+    const stale = list.filter((x) => x.src === 'jh' && x.albumId && needsFresh(x.url, x.at, JH_SINCE));
+    const albums = [...new Set(stale.map((x) => x.albumId!))];
+    const maps = await Promise.all(albums.map((id) => this._jhAlbum(id).catch(() => new Map<string, Item>())));
+    const fresh = new Map<string, Item>();
+    maps.forEach((m) => m.forEach((v, k) => fresh.set(k, v)));
+    for (const x of stale) { const f = fresh.get(x.id!); if (f?.url) { x.url = f.url; x.at = f.at; } }
+  }
+  /** For the browser player, after a track's address was refused: a fresh address (undefined when there is none). */
+  private async _jhRefresh(x: Item): Promise<string | undefined> {
+    if (!x.albumId) return undefined;
+    const f = (await this._jhAlbum(x.albumId)).get(x.id!);
+    if (f?.url) { x.url = f.url; x.at = f.at; }
+    return f?.url;
   }
   private async _jhTracks(parentId: string): Promise<Item[]> {
     let off = 0, all: any[] = [];
@@ -880,7 +922,9 @@ export class HifiLibrary extends LitElement {
       if (out.browser || it.jk === 'playlist') tracks = await this._jhTracks(id);
     }
     if (out.browser) {
-      const q = (x: Item) => ({ id: x.id, fmt: x.fmt, url: x.url!, title: x.t, artist: x.s, album: x.album, art: x.img, dur: x.dur });
+      await this._jhFreshen(enqueue && it.jk === 'track' ? [it] : tracks);
+      const q = (x: Item): Track => ({ id: x.id, fmt: x.fmt, url: x.url!, title: x.t, artist: x.s, album: x.album, art: x.img, dur: x.dur,
+        refresh: x.albumId ? () => this._jhRefresh(x) : undefined });
       let list = tracks.filter((x) => x.url);
       if (!list.length) throw new Error(t('browser_cant'));
       if (enqueue) { WebPlayer.append(WebPlayer.gen, q(it.jk === 'track' ? it : list[0])); this._say(t('queued_on', { output: name, title: it.t }), true); return; }
