@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { F, caps } from '../../src/features';
+import { F, caps, controlCaps } from '../../src/features';
+
+describe('controlCaps', () => {
+  const c = caps(F.PAUSE | F.SHUFFLE_SET | F.REPEAT_SET);
+  it('keeps shuffle and repeat when the player reports them', () => {
+    expect(controlCaps(c, { shuffle: false, repeat: 'off' })).toMatchObject({ shuffle: true, repeat: true, pause: true });
+  });
+  it('drops them when the player claims them but never reports a state (JellyHA)', () => {
+    expect(controlCaps(c, {})).toMatchObject({ shuffle: false, repeat: false, pause: true });
+    expect(controlCaps(c, undefined)).toMatchObject({ shuffle: false, repeat: false });
+  });
+  it('never adds a switch the player does not claim', () => {
+    expect(controlCaps(caps(F.PAUSE), { shuffle: true, repeat: 'all' })).toMatchObject({ shuffle: false, repeat: false });
+  });
+});
 
 describe('caps', () => {
   it('reads nothing from 0 or undefined', () => {

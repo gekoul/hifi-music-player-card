@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1 — 2026-12-06
+
+- Fix: **Shuffle and Repeat looked dead in the light colours**. In Streamer and VU Console (tablet layout) with `mode: light` (or `auto` on a light HA theme), the light-mode button style hid the "on" look, so pressing Shuffle seemed to do nothing. "On" is now a filled accent ring with a dot under the button, in dark and light.
+- Fix: **players that claim Shuffle / Repeat but never report them** (JellyHA, some desktop players) no longer show those switches. The card couldn't show their state, and every press sent "on" again. Shuffle play in the media browser still works on them.
+- The Streamer and tablet Shuffle / Repeat buttons tell screen readers whether they are on (`aria-pressed`).
+
 ## 1.3.0 — 2026-12-05
 
 - Added four themes: **Winamp**, **Turntable**, **Cassette Deck** and **Aura**. Thanks to [@arkas80](https://github.com/arkas80) for [contributing the themes](https://github.com/gekoul/hifi-music-player-card/pull/12).
