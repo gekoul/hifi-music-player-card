@@ -167,6 +167,10 @@ const spkBtn = (vm: VM, cls: string, style = '', label = true) => vm.speakers ? 
 const favBtn = (vm: VM, cls: string, style = '') => vm.fav ? html`<button type="button" class="${cls} fav ${vm.faved ? 'act' : ''}" style=${style} aria-pressed=${vm.faved}
   title=${vm.t(vm.faved ? 'in_favourites' : 'add_favourite')} aria-label=${vm.t(vm.faved ? 'in_favourites' : 'add_favourite')} @click=${() => vm.key('fav')}>${vm.faved ? '♥' : '♡'}</button>` : nothing;
 
+/** aria-pressed for the two switches among the transport buttons; undefined for the others. */
+const pressed = (vm: VM, k: string): 'true' | 'false' | undefined =>
+  k === 'shuffle' ? String(vm.shuffle) as 'true' | 'false' : k === 'repeat' ? String(vm.repeat !== 'off') as 'true' | 'false' : undefined;
+
 function transport(vm: VM): Btn[] {
   const c = vm.caps, t = vm.t, b: Btn[] = [];
   if (c.shuffle) b.push({ k: 'shuffle', ic: '⇄', label: t('shuffle'), size: 30 });
@@ -187,7 +191,7 @@ export function streamerWide(vm: VM): TemplateResult {
   let x = X;
   const btns = transport(vm).map((b) => {
     const el = html`<button type="button" class="tb ${b.size === 62 ? 'big' : ''} ${(b.k === 'shuffle' && vm.shuffle) || (b.k === 'repeat' && vm.repeat !== 'off') ? 'act' : ''}"
-      style="${pos(x, 376 - b.size / 2, b.size, b.size)}" aria-label=${b.label} @click=${() => vm.key(b.k)}>${b.ic}</button>`;
+      style="${pos(x, 376 - b.size / 2, b.size, b.size)}" aria-label=${b.label} aria-pressed=${pressed(vm, b.k) ?? nothing} @click=${() => vm.key(b.k)}>${b.ic}</button>`;
     x += b.size + 22; return el;
   });
   const many = vm.outputs.length > 10;
@@ -635,7 +639,7 @@ export function compact(vm: VM): TemplateResult {
     ${phaseBox(vm)}
     ${sh('spectrum') ? html`<div class="cp-spc"><canvas data-cv="spc" data-pal=${con || reel ? 'c' : helm ? 'h' : wa ? 'w' : 's'} width="1200" height="80"></canvas></div>` : nothing}
     <div class="cp-bot">
-      <div class="cp-tr">${btns.map((b) => html`<button type="button" class="tb ${b.size === 62 ? 'big' : ''} ${(b.k === 'shuffle' && vm.shuffle) || (b.k === 'repeat' && vm.repeat !== 'off') ? 'act' : ''}" aria-label=${b.label} @click=${() => vm.key(b.k)}>${b.ic}</button>`)}
+      <div class="cp-tr">${btns.map((b) => html`<button type="button" class="tb ${b.size === 62 ? 'big' : ''} ${(b.k === 'shuffle' && vm.shuffle) || (b.k === 'repeat' && vm.repeat !== 'off') ? 'act' : ''}" aria-label=${b.label} aria-pressed=${pressed(vm, b.k) ?? nothing} @click=${() => vm.key(b.k)}>${b.ic}</button>`)}
         ${vm.caps.stop ? html`<button type="button" class="tb" aria-label=${t('stop')} @click=${() => vm.key('stop')}>■</button>` : nothing}
         ${favBtn(vm, 'tb')}
         ${vm.caps.mute ? html`<button type="button" class="tb ${vm.muted ? 'act' : ''}" aria-label=${t('mute')} @click=${() => vm.key('mute')}>${vm.muted ? '🔇' : '🔈'}</button>` : nothing}</div>

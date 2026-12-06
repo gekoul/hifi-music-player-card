@@ -62,3 +62,13 @@ export function caps(sf: number | undefined): Caps {
     enqueue: has(F.MEDIA_ENQUEUE),
   };
 }
+
+/**
+ * The switches the player can show. A player that claims SHUFFLE_SET / REPEAT_SET but never reports
+ * `shuffle` / `repeat` (JellyHA, some desktop players) can't show whether it is on, and the card
+ * can't toggle it, so the switch is left out. The media browser keeps the full `caps` for Shuffle play.
+ */
+export function controlCaps(c: Caps, attrs: Record<string, unknown> | undefined): Caps {
+  const a = attrs || {};
+  return { ...c, shuffle: c.shuffle && typeof a.shuffle === 'boolean', repeat: c.repeat && typeof a.repeat === 'string' };
+}
