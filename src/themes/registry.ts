@@ -22,3 +22,6 @@ export const THEMES: ThemeDef[] = [
 
 /** The theme with this id, or the first (Streamer). */
 export const themeOf = (id: string | undefined): ThemeDef => THEMES.find((x) => x.id === id) || THEMES[0];
+
+/** A configured or saved theme name as a theme id: aliases (e.g. `aurora`) resolve to their theme; anything else is returned as it is. */
+export const themeIdOf = (name: unknown): string => { const n = String(name ?? ''); return (THEMES.find((x) => x.id === n || x.aliases?.includes(n)) || { id: n }).id; };

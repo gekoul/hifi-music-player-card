@@ -25,6 +25,14 @@ test('themes option limits the menu; Escape closes it', async ({ page }) => {
   await expect.poll(() => sr(page, `(R) => R.querySelector('.tlist')`)).toBe(null);
 });
 
+test('the old spelling aurora shows Aura, in theme and in themes', async ({ page }) => {
+  const errors = await load(page, { theme: 'aurora', themes: ['streamer', 'aurora'], remember_theme: false });
+  await expect.poll(() => sr(page, `(R) => !!R.querySelector('.st.aura')`)).toBe(true);
+  await sr(page, `(R) => R.querySelector('.tbtn').click()`);
+  await expect(page.getByRole('menuitemradio')).toHaveText(['Streamer', 'Aura']);
+  expect(errors).toEqual([]);
+});
+
 test('Helm: transport, volume segments and library key work', async ({ page }) => {
   const errors = await load(page, { theme: 'helm', remember_theme: false });
   await expect(page.locator('hifi-music-player-card')).toContainText('BROTHERS IN ARMS');

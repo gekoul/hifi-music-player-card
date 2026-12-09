@@ -11,7 +11,7 @@ export { artBox, latched, outputSelect, phaseBox };
 
 // ─────────────────────────── compact (all themes) ───────────────────────────
 export function compact(vm: VM): TemplateResult {
-  const t = vm.t, sh = vm.show, con = vm.theme === 'console', helm = vm.theme === 'helm', reel = vm.theme === 'reel', wa = vm.theme === 'winamp', vi = vm.theme === 'vinyl', ca = vm.theme === 'cassette', au = vm.theme === 'aura' || vm.theme === 'aurora';
+  const t = vm.t, sh = vm.show, con = vm.theme === 'console', helm = vm.theme === 'helm', reel = vm.theme === 'reel', wa = vm.theme === 'winamp', vi = vm.theme === 'vinyl', ca = vm.theme === 'cassette', au = vm.theme === 'aura';
   const btns = transport(vm);
   return html`<div class="cp ${con ? 'con' : helm ? 'helm' : reel ? 'reel' : wa ? 'wa' : vi ? 'vi' : ca ? 'ca' : au ? 'au' : 'str'}">
     <div class="cp-top">
@@ -52,7 +52,7 @@ export function compact(vm: VM): TemplateResult {
 
 // ─────────────────────────── mini (one row) ───────────────────────────
 export function mini(vm: VM, open: () => void, withVolume = true): TemplateResult {
-  const t = vm.t, con = vm.theme === 'console', helm = vm.theme === 'helm', reel = vm.theme === 'reel', wa = vm.theme === 'winamp', vi = vm.theme === 'vinyl', ca = vm.theme === 'cassette', au = vm.theme === 'aura' || vm.theme === 'aurora';
+  const t = vm.t, con = vm.theme === 'console', helm = vm.theme === 'helm', reel = vm.theme === 'reel', wa = vm.theme === 'winamp', vi = vm.theme === 'vinyl', ca = vm.theme === 'cassette', au = vm.theme === 'aura';
   return html`<div class="mn ${con ? 'con' : helm ? 'helm' : reel ? 'reel' : wa ? 'wa' : vi ? 'vi' : ca ? 'ca' : au ? 'au' : 'str'}">
     <button type="button" class="mn-open" aria-label=${vm.title} @click=${open}>
       ${reel ? html`<div class="mn-reels">${reelDeck(vm, true)}</div>` : con ? html`<div class="mn-vu ${vm.light ? '' : 'dim'}">${vm.radio ? vu(0, 0, 72, 52, 'L', vm.radio.signal, 'signal', 'SIG') : vu(0, 0, 72, 52, 'L', t('left'))}</div>` : helm ? html`<span class="mn-cap"></span>` : wa ? html`<span class="mn-wacap">⚡</span>` : vi ? html`<span class="mn-vi-disc ${vm.status === 'playing' ? 'vi-spin' : ''}"></span>` : ca ? html`<span class="mn-ca-tape"><i></i><i></i></span>` : au ? html`<span class="mn-au-art" style=${vm.art ? `background-image:url("${vm.art.replace(/"/g, '%22')}")` : ''}></span>` : html`<div class="mn-art">${artBox(vm)}</div>`}

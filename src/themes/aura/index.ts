@@ -5,7 +5,7 @@ import type { ThemeDef, VM } from '../types';
 import { styles } from './styles';
 
 // ─────────────────────────── Aurora modern glass, wide ───────────────────────────
-export function auroraWide(vm: VM): TemplateResult {
+export function auraWide(vm: VM): TemplateResult {
   const t = vm.t, c = vm.caps, playing = vm.status === 'playing';
   const keys = [c.prev && ['prev', '⏮', t('prev')], (c.play || c.pause) && ['toggle', playing ? '❚❚' : '▶', playing ? t('pause') : t('play')], c.stop && ['stop', '■', t('stop')], c.next && ['next', '⏭', t('next')], ['mute', vm.muted ? '🔇' : '🔈', t('mute')]].filter(Boolean) as [string, string, string][];
   const art = vm.art || vm.placeholder || '';
@@ -29,5 +29,5 @@ export function auroraWide(vm: VM): TemplateResult {
 }
 
 export const aura: ThemeDef = {
-  id: 'aura', swatch: ['#0a0f19', '#00d4ff', '#ec4899'], accent: '#00d4ff', meterBars: 120, outputStyle: 's', wide: auroraWide, styles,
+  id: 'aura', aliases: ['aurora'], swatch: ['#0a0f19', '#00d4ff', '#ec4899'], accent: '#00d4ff', meterBars: 120, outputStyle: 's', wide: auraWide, styles,
 };
