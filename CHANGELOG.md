@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Fix: **a page error while a stream was connecting or failing.** The connecting/failed text was updated in a way that broke the card's next redraw ("Cannot set properties of null"). It has been there since 1.0.0-rc.2.
+- Fix: **Aura's background kept moving** when the device asks for reduced motion.
+- Screen readers: the Turntable and Cassette Deck keys are named (Prev, Play, Pause, Stop, Next, Mute). Helm's Shuffle and Repeat switches say what they are and whether they're on, and so does its favourite key. Winamp's Shuffle, Repeat and Mute say whether they're on.
+- Tests: a theme contract (`test/e2e/contract.spec.ts`) checks every theme, in dark and light, for the same controls and behaviour, found by their accessible names. The controls some themes still lack are listed as known gaps.
+
 ## 1.3.2 — 2026-12-06
 
 Fixes for **This browser** when tracks can't be played, for example after Home Assistant restarts while the dashboard stays open.

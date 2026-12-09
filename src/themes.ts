@@ -119,7 +119,7 @@ export const phaseBox = (vm: VM, style = '') => {
       ${vm.phaseDismiss ? html`<button type="button" class="phx" aria-label=${t('close')} @click=${vm.phaseDismiss}>✕</button>` : nothing}
     </div></div>`;
   return html`<div class="phb wait ${p.kind}" role="status" style=${style}>
-    <span class="phd" aria-hidden="true"><i></i><i></i><i></i></span><span class="phm" data-k="ph">${vm.phaseText}</span>
+    <span class="phd" aria-hidden="true"><i></i><i></i><i></i></span><span class="phm" data-k="ph" .textContent=${vm.phaseText}></span>
     <span class="phbar" aria-hidden="true"><i></i></span></div>`;
 };
 
@@ -170,6 +170,9 @@ const favBtn = (vm: VM, cls: string, style = '') => vm.fav ? html`<button type="
 /** aria-pressed for the two switches among the transport buttons; undefined for the others. */
 const pressed = (vm: VM, k: string): 'true' | 'false' | undefined =>
   k === 'shuffle' ? String(vm.shuffle) as 'true' | 'false' : k === 'repeat' ? String(vm.repeat !== 'off') as 'true' | 'false' : undefined;
+
+/** What a screen reader says for a key drawn only as a symbol (◀◀, ■, 🔈 …). */
+const keyLabel = (vm: VM, k: string) => vm.t((k === 'toggle' ? (vm.status === 'playing' ? 'pause' : 'play') : k) as Parameters<Localize>[0]);
 
 function transport(vm: VM): Btn[] {
   const c = vm.caps, t = vm.t, b: Btn[] = [];
@@ -369,14 +372,14 @@ export function helmWide(vm: VM): TemplateResult {
   ${sh('meters') ? html`<div class="hm-ch" style="${pos(898, 146)}">${vm.radio ? 'KB' : 'L'}</div><div class="hm-ch" style="${pos(898, 164)}">${vm.radio ? 'BF' : 'R'}</div>
     <canvas data-cv="mtr" width="548" height="40" style="${pos(914, 148, 274, 20)}"></canvas>` : nothing}
   ${sh('switches') ? html`${c.shuffle ? html`<div class="hm-lab cut" style="${pos(898, 192, 88)}" title=${t('shuffle')}>${t('shuffle').toLocaleUpperCase('el')}</div>
-      <button type="button" class="hm-pill ${vm.shuffle ? 'on' : ''}" aria-pressed=${vm.shuffle} style="${pos(990, 190, 56, 22)}" @click=${() => vm.key('shuffle')}>${vm.shuffle ? 'ON' : 'OFF'}</button>` : nothing}
+      <button type="button" class="hm-pill ${vm.shuffle ? 'on' : ''}" aria-label=${t('shuffle')} aria-pressed=${vm.shuffle} style="${pos(990, 190, 56, 22)}" @click=${() => vm.key('shuffle')}>${vm.shuffle ? 'ON' : 'OFF'}</button>` : nothing}
     ${c.repeat ? html`<div class="hm-lab cut" style="${pos(1056, 192, 72)}" title=${t('repeat')}>${t('repeat').toLocaleUpperCase('el')}</div>
-      <button type="button" class="hm-pill ${vm.repeat !== 'off' ? 'on' : ''}" style="${pos(1132, 190, 56, 22)}" @click=${() => vm.key('repeat')}>${vm.repeat.toLocaleUpperCase('el')}</button>` : nothing}` : nothing}
+      <button type="button" class="hm-pill ${vm.repeat !== 'off' ? 'on' : ''}" aria-label=${t('repeat')} aria-pressed=${vm.repeat !== 'off'} style="${pos(1132, 190, 56, 22)}" @click=${() => vm.key('repeat')}>${vm.repeat.toLocaleUpperCase('el')}</button>` : nothing}` : nothing}
   ${sh('outputs') ? html`<div class="hm-lab or" style="${pos(898, 226)}">${t('play_on').toLocaleUpperCase('el')}</div>${spkBtn(vm, 'hm-pill', pos(1058, 222, 130, 22))}
     <div class="hm-outs" style="${pos(898, 250, 290, 108)}">${vm.outputs.map((o, i) => html`<button type="button" class="hm-out ${i === vm.sel ? 'on' : ''} ${o.na ? 'na' : ''}" @click=${() => vm.pick(i)}>${i === vm.sel ? '● ' : ''}${vm.outName(o).toLocaleUpperCase('el')}</button>`)}</div>` : nothing}
   <!-- bottom bar: transport -->
   <div style="${pill(12, 372, 90, 76, HC.la, 'left')}"></div>
-  ${keys.map(([k, ic, l, col], i) => html`<button type="button" class="hm-key ${on(k) ? 'on' : ''}" aria-label=${k === 'fav' ? t(vm.faved ? 'in_favourites' : 'add_favourite') : l} style="${pos(108 + i * (kw + 6), 372, kw, 76)}background:${col}" @click=${() => vm.key(k)}><span>${ic}</span><span>${l.toLocaleUpperCase('el')}</span></button>`)}
+  ${keys.map(([k, ic, l, col], i) => html`<button type="button" class="hm-key ${on(k) ? 'on' : ''}" aria-label=${k === 'fav' ? t(vm.faved ? 'in_favourites' : 'add_favourite') : l} aria-pressed=${k === 'fav' ? vm.faved : nothing} style="${pos(108 + i * (kw + 6), 372, kw, 76)}background:${col}" @click=${() => vm.key(k)}><span>${ic}</span><span>${l.toLocaleUpperCase('el')}</span></button>`)}
   ${vm.hasLibrary ? html`<button type="button" class="hm-lib" style="${pill(898, 372, 290, 76, HC.pu, 'right')}" @click=${vm.toggleLibrary}>${t('library').toLocaleUpperCase('el')} ▾</button>`
     : html`<div style="${pill(898, 372, 290, 76, HC.pu, 'right')}"></div>`}`;
 }
@@ -514,7 +517,7 @@ export function vinylWide(vm: VM): TemplateResult {
       <div class="vi-meta">${vm.fmtLine || vm.short}</div>
       ${vm.show('seek') ? html`<div class="vi-seek" @click=${vm.seek} role="slider" data-sk tabindex=${c.seek ? 0 : -1} aria-label=${t('position')} aria-valuemin="0" @keydown=${vm.seekKey}><i data-k="pfill" data-w="650"></i></div>
         <div class="vi-times"><span data-k="el">0:00</span><span data-k="rm"></span></div>` : nothing}
-      <div class="vi-controls">${keys.map(([k, ic]) => html`<button type="button" class="tb ${k === 'toggle' ? 'big' : ''} ${k === 'mute' && vm.muted ? 'act' : ''}" aria-pressed=${k === 'mute' ? vm.muted : nothing} @click=${() => { vm.buzz(); vm.key(k); }}>${ic}</button>`)}</div>
+      <div class="vi-controls">${keys.map(([k, ic]) => html`<button type="button" class="tb ${k === 'toggle' ? 'big' : ''} ${k === 'mute' && vm.muted ? 'act' : ''}" aria-label=${keyLabel(vm, k)} aria-pressed=${k === 'mute' ? vm.muted : nothing} @click=${() => { vm.buzz(); vm.key(k); }}>${ic}</button>`)}</div>
       <div class="vi-bottom">
         ${vm.show('outputs') ? html`<div class="vi-output">${outputSelect(vm, 's', 'flex:1;height:34px')}${spkBtn(vm, 'tb', 'height:34px')}</div>` : nothing}
         ${vm.show('volume') ? html`<div class="vi-volume">${knob('s', 33, 33, 62, KNOB_ALU, 10, t('volume'))}<span>VOL <b data-k="vv">—</b>%</span></div>` : nothing}
@@ -532,7 +535,7 @@ export function cassetteWide(vm: VM): TemplateResult {
     <div class="ca-top" style="${pos(42, 34, 1114, 34)}"><span class="ca-label">COUNTER</span><strong class="ca-counter" data-k="cactr">0000</strong><span class="ca-label">${vm.fmtLine || 'TYPE II · NR ON'}</span>${themeToggle(vm)}</div>
     <div class="ca-tape" style="${pos(260, 82, 680, 200)}"><div class="ca-mark"><span>SIDE A</span><span>C-60</span></div><div class="ca-window" style="${pos(68, 50, 544, 100)}"><i class="ca-reel ${playing ? 'spinning' : ''}" style="${pos(46, 15, 70, 70)}"></i><i class="ca-reel ${playing ? 'spinning' : ''}" style="${pos(428, 15, 70, 70)}"></i><i class="ca-ribbon" style="left:80px;right:80px"></i><i class="ca-head ${playing ? 'playing' : ''}"></i></div></div>
     <div class="ca-info" style="${pos(42, 306, 430, 74)}"><div class="ca-status">${statusHTML(vm)}</div><div class="ca-title">${vm.title || 'Nothing playing'}</div><div class="ca-artist">${[vm.artist, vm.album].filter(Boolean).join(' · ') || '—'}</div></div>
-    <div class="ca-controls" style="${pos(480, 306, 340, 62)}">${keys.map(([k, ic]) => html`<button type="button" class="ca-btn ${k === 'toggle' && playing ? 'on big' : k === 'toggle' ? 'big' : k === 'mute' && vm.muted ? 'on' : ''}" aria-pressed=${k === 'mute' ? vm.muted : nothing} @click=${() => { vm.buzz(); vm.key(k); }}>${ic}</button>`)}</div>
+    <div class="ca-controls" style="${pos(480, 306, 340, 62)}">${keys.map(([k, ic]) => html`<button type="button" class="ca-btn ${k === 'toggle' && playing ? 'on big' : k === 'toggle' ? 'big' : k === 'mute' && vm.muted ? 'on' : ''}" aria-label=${keyLabel(vm, k)} aria-pressed=${k === 'mute' ? vm.muted : nothing} @click=${() => { vm.buzz(); vm.key(k); }}>${ic}</button>`)}</div>
     ${vm.show('outputs') ? html`<div class="ca-output" style="${pos(800, 312, 300, 38)}">${outputSelect(vm, 'c', 'flex:1;height:38px')}${spkBtn(vm, 'ca-btn', 'width:76px;height:38px')}</div>` : nothing}
     ${vm.show('seek') ? html`<div class="ca-seek" style="${pos(42, 398, 900, 8)}" @click=${vm.seek} role="slider" data-sk tabindex=${c.seek ? 0 : -1} aria-label=${t('position')} aria-valuemin="0" @keydown=${vm.seekKey}><i data-k="pfill" data-w="900"></i></div><div class="ca-times" style="${pos(42, 412, 900)}"><span data-k="el">0:00</span><span data-k="rm"></span></div>` : nothing}
     ${vm.show('volume') ? html`${knob('c', 1090, 382, 78, KNOB_ALU, 11, t('volume'))}<div class="cs-vol" style="${pos(1025, 427, 130)}">VOL <b data-k="vv">—</b></div>` : nothing}`;
@@ -606,9 +609,9 @@ export function winampWide(vm: VM): TemplateResult {
       </div>
       ${sh('outputs') ? html`<div class="wa-output" style="${pos(18, 128, 340, 36)}">${outputSelect(vm, 'w', 'flex:1;height:36px')}${spkBtn(vm, 'wa-btn-sm', 'width:70px;height:36px', false)}</div>` : nothing}
       ${sh('switches') ? html`<div class="wa-switches" style="${pos(18, 182, 340, 38)}">
-        ${c.shuffle ? html`<button type="button" class="wa-tog ${vm.shuffle ? 'on' : ''}" @click=${() => vm.key('shuffle')}>SHUFFLE</button>` : nothing}
-        ${c.repeat ? html`<button type="button" class="wa-tog ${vm.repeat !== 'off' ? 'on' : ''}" @click=${() => vm.key('repeat')}>REPEAT</button>` : nothing}
-        ${c.mute ? html`<button type="button" class="wa-tog ${vm.muted ? 'on' : ''}" @click=${() => vm.key('mute')}>MUTE</button>` : nothing}
+        ${c.shuffle ? html`<button type="button" class="wa-tog ${vm.shuffle ? 'on' : ''}" aria-pressed=${vm.shuffle} @click=${() => vm.key('shuffle')}>SHUFFLE</button>` : nothing}
+        ${c.repeat ? html`<button type="button" class="wa-tog ${vm.repeat !== 'off' ? 'on' : ''}" aria-pressed=${vm.repeat !== 'off'} @click=${() => vm.key('repeat')}>REPEAT</button>` : nothing}
+        ${c.mute ? html`<button type="button" class="wa-tog ${vm.muted ? 'on' : ''}" aria-pressed=${vm.muted} @click=${() => vm.key('mute')}>MUTE</button>` : nothing}
         ${vm.hasLibrary ? html`<button type="button" class="wa-btn-sm" @click=${vm.toggleLibrary}>PL</button>` : nothing}
       </div>` : nothing}
       <div class="wa-footer wa-version" style="${pos(380, 218, 782, 18)}">${vm.fmtLine ? vm.fmtLine.toLocaleUpperCase('el') : 'WINAMP 2.91 · HIFI AUDIO'}</div>
