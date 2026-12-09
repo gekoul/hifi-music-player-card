@@ -1,3 +1,4 @@
+import type { CSSResult, TemplateResult } from 'lit';
 import type { Phase } from '../connect';
 import type { Caps } from '../features';
 import type { Localize } from '../localize';
@@ -75,4 +76,51 @@ export interface VM {
   seekKey: (e: KeyboardEvent) => void;
   nextOutput: () => void;
   outName: (o: Output) => string;
+}
+
+/** Called on every animation frame while the card is visible: things that follow the position (tape counters, tape packs). */
+export interface FrameCtx {
+  root: ParentNode;
+  /** position 0…1 (0.5 for live radio) */
+  p: number;
+  /** seconds played (or on air, for radio) */
+  secs: number;
+  /** per-card scratch space for the theme, kept between calls */
+  state: Record<string, any>;
+}
+/** Called on every meter update (about 20 times a second): things that move on their own (reels). */
+export interface TickCtx {
+  root: ParentNode;
+  /** playing, no connecting/failed phase, and motion allowed */
+  moving: boolean;
+  state: Record<string, any>;
+}
+
+/** Everything the card needs to know about a theme. */
+export interface ThemeDef {
+  id: ThemeId;
+  /** the three colours the theme menu shows */
+  swatch: string[];
+  /** default accent colour (the `accent` option overrides it) */
+  accent: string;
+  /** height of the wide stage in stage units (width is always 1200); default 460 */
+  stageH?: number;
+  /** level bands asked of the browser player in the wide layout (the compact and phone layouts use 72) */
+  meterBars: number;
+  /** VU needles (`data-ndl`) the meter loop turns */
+  needles?: boolean;
+  /** style of the output picker in the phone dialog: `c` console-like, `s` streamer-like */
+  outputStyle: 'c' | 's';
+  /** radio mode, wide layout: the clock where the elapsed time was, listening time where the remaining time was */
+  radioClock?: boolean;
+  /** radio mode: colours of the stream-rate and buffer bars (default: the accent) */
+  radioColours?: { kbps: string; buffer: string };
+  /** the wide layout */
+  wide(vm: VM): TemplateResult;
+  /** the card's CSS for this theme (wide, compact and phone layouts; dark and light) */
+  styles: CSSResult;
+  /** the library drawer's CSS for this theme, if it has any */
+  libStyles?: CSSResult;
+  frame?(ctx: FrameCtx): void;
+  tick?(ctx: TickCtx): void;
 }
