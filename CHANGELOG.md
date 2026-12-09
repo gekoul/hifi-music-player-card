@@ -7,6 +7,7 @@
 - Screen readers: the Turntable and Cassette Deck keys are named (Prev, Play, Pause, Stop, Next, Mute). Helm's Shuffle and Repeat switches say what they are and whether they're on, and so does its favourite key. Winamp's Shuffle, Repeat and Mute say whether they're on.
 - Tests: a theme contract (`test/e2e/contract.spec.ts`) checks every theme, in dark and light, for the same controls and behaviour, found by their accessible names. The controls some themes still lack are listed as known gaps.
 - Internal: the theme types, the theme list and the shared building blocks (keys, output picker, theme menu, status, connecting/failed box, cover) moved to `src/themes/`. Nothing on screen changes: a local pixel check (`PIXELS=1 npx playwright test pixels`) compares every theme in dark and light at three widths with screenshots taken before the move.
+- Internal: a theme registry (`src/themes/registry.ts`). Each theme declares its accent, stage height, meters, output-picker style and per-frame drawing in one place, and the card looks them up instead of checking theme names. Nothing on screen changes (pixel check 48/48).
 
 ## 1.3.2 — 2026-12-06
 

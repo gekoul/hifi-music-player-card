@@ -1,5 +1,4 @@
 import { html, nothing } from 'lit';
-import { THEMES } from '../registry';
 import type { VM } from '../types';
 
 /** Theme button (current theme name) that opens a menu of all offered themes with colour swatches. */
@@ -12,7 +11,7 @@ export const themeToggle = (vm: VM, _dark?: string) => vm.themeSwitch && vm.them
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus(); }
     if (e.key === 'Escape' || e.key === 'Tab') vm.toggleMenu();
   }}>
-    ${THEMES.filter((x) => vm.themes.includes(x.id)).map((x) => html`<button type="button" role="menuitemradio" aria-checked=${vm.theme === x.id}
+    ${vm.themes.map((x) => html`<button type="button" role="menuitemradio" aria-checked=${vm.theme === x.id}
       class=${vm.theme === x.id ? 'on' : ''} @click=${(e: Event) => { e.stopPropagation(); vm.setTheme(x.id); vm.toggleMenu(); }}>
       <span class="sw3">${x.swatch.map((c) => html`<i style="background:${c}"></i>`)}</span>${vm.t(x.id)}${vm.theme === x.id ? html`<span class="ck" aria-hidden="true"></span>` : nothing}</button>`)}
   </div>` : nothing}

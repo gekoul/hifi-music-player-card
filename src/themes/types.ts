@@ -39,7 +39,8 @@ export interface VM {
   show: (k: string) => boolean;
   themeSwitch: boolean;
   theme: ThemeId;
-  themes: ThemeId[];
+  /** the themes the menu offers, in menu order, with their swatch colours */
+  themes: { id: ThemeId; swatch: string[] }[];
   menuOpen: boolean;
   toggleMenu: () => void;
   toggleLibrary: () => void;
