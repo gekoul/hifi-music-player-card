@@ -6,10 +6,10 @@ import type { Output } from '../types';
 import type { AudioFormat } from '../quality';
 
 export type Status = 'playing' | 'paused' | 'idle' | 'unavailable';
-/** Select `aura` in card configuration. Renderers also recognize the internal spelling `aurora`.
+/** Theme ids. A configuration may also use an old spelling (see `ThemeDef.aliases`, e.g. `aurora` for `aura`); the card resolves it first.
  * `THEMES` (registry.ts) is the list of IDs accepted by the theme configuration and shown in the menu.
  */
-export type ThemeId = 'streamer' | 'console' | 'helm' | 'reel' | 'winamp' | 'vinyl' | 'cassette' | 'aura' | 'aurora';
+export type ThemeId = 'streamer' | 'console' | 'helm' | 'reel' | 'winamp' | 'vinyl' | 'cassette' | 'aura';
 
 /** Everything a theme draws from: the state of the selected player and the actions its controls call. */
 export interface VM {
@@ -100,6 +100,8 @@ export interface TickCtx {
 export interface ThemeDef {
   id: ThemeId;
   /** the three colours the theme menu shows */
+  /** old spellings still accepted in the configuration and in saved settings */
+  aliases?: string[];
   swatch: string[];
   /** default accent colour (the `accent` option overrides it) */
   accent: string;

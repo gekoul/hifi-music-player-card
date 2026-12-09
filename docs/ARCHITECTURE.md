@@ -9,7 +9,7 @@ One ES module, `dist/hifi-music-player-card.js`, built by Rollup from `src/` (Ty
 | `hifi-music-player-card.ts` | The card (LitElement). Config, output selection, layout choice, view model (`_vm()`), actions (play, volume, seek), the frame loop that draws times, meters and spectrum, radio mode, connecting/error states. |
 | `themes.ts` | The layouts every theme shares: `compact` (tablet) and `mini` (phone row). |
 | `themes/types.ts` | `VM` (everything a theme draws from: player state and the actions its controls call), `Status`, `ThemeId`, and `ThemeDef` / `FrameCtx` / `TickCtx` (what a theme declares). |
-| `themes/registry.ts` | `THEMES`: one `ThemeDef` per theme, in menu order (the first is the fallback): menu swatch, default accent, wide stage height, meter bands, VU needles, phone output-picker style, radio clock and colours, the wide template, and optional `frame` / `tick` hooks the card's loops call (the Reel's counter, tape packs and turning reels, the Cassette counter). `themeOf(id)` looks one up. The card reads everything theme-specific from here; it has no `_theme === '…'` checks. |
+| `themes/registry.ts` | `THEMES`: one `ThemeDef` per theme, in menu order (the first is the fallback): menu swatch, default accent, wide stage height, meter bands, VU needles, phone output-picker style, radio clock and colours, the wide template, and optional `frame` / `tick` hooks the card's loops call (the Reel's counter, tape packs and turning reels, the Cassette counter). `themeOf(id)` looks one up; `themeIdOf(name)` turns a configured or saved name into an id (aliases such as `aurora` → `aura`). The card reads everything theme-specific from here; it has no `_theme === '…'` checks. |
 | `themes/<id>/` | One folder per theme (`streamer`, `console`, `helm`, `reel`, `winamp`, `vinyl`, `cassette`, `aura`): `index.ts` holds the wide template and the theme's `ThemeDef` (Reel: also the reel geometry and its frame/tick hooks; Cassette: its counter hook); `styles.ts` holds the theme's CSS for the card (`styles`, all layouts, dark and light) and, where it has any, for the library drawer (`libStyles`). |
 | `themes/parts/` | The building blocks themes draw their controls with: `transport`, `pressed`, `keyLabel`, `latched`, `favBtn` (keys); `outputSelect`, `spkBtn` (output); `themeToggle` (theme menu); `statusHTML`, `phaseBox`, `marquee` (status, connecting/failed); `artBox`, `txk` (cover, track-change animation). A theme arranges and styles them; it does not rebuild what they do. |
 | `spectrum.ts` | Spectrum drawing styles (`bars`, `led`, `mirror`): pure geometry (`ledGrid`, `ledColumns`, `litDots`, `mirrorPoints`) and `drawSpectrum`, called from the card's meter loop. |
@@ -24,7 +24,7 @@ One ES module, `dist/hifi-music-player-card.js`, built by Rollup from `src/` (Ty
 | `connect.ts` | Stream phases (connecting, buffering, playing, stalled, failed) and failure causes with what to tell the user. |
 | `quality.ts` | `AudioFormat`: from JellyHA item details, file extensions, This browser tracks; `formatLine/Short/Badges`. |
 | `alexa.ts` | Echo detection and the Alexa Media Player radio fallback. |
-| `editor.ts` | Visual editor (`ha-form` schemas): Basic page and five tabs. |
+| `editor.ts` | Visual editor (`ha-form` schemas): Basic page and five tabs. Its theme lists come from `THEMES`, labelled with the `en` translation of each id. |
 | `localize.ts`, `translations/*.json` | `t(key, vars)`; language from HA user or `language:`; English fallback. |
 | `types.ts` | Card config and minimal HA types. |
 

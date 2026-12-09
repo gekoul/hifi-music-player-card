@@ -6,7 +6,7 @@ import { localizer, type Localize } from './localize';
 import { cardLate, cardStyles } from './styles';
 import { drawSpectrum, specPaint, specStyle } from './spectrum';
 import { compact, outputSelect, mini, type Status, type ThemeId, type VM } from './themes';
-import { THEMES, themeOf } from './themes/registry';
+import { THEMES, themeIdOf, themeOf } from './themes/registry';
 import type { CardConfig, HomeAssistant, LibraryConfig, Output, PlayerView } from './types';
 import { LS, SH, SW, clamp, fmt } from './ui';
 import { WebPlayer } from './web-player';
@@ -107,13 +107,13 @@ export class HifiMusicPlayerCard extends LitElement {
     // a theme picked on the card wins until the configured theme itself changes
     const cfgTheme = this._cfgTheme();
     const [savedFor, saved] = String((c.remember_theme !== false && LS.get(this._key('theme'))) || '').split('|');
-    this._theme = saved && savedFor === cfgTheme && this._themes().includes(saved as ThemeId) ? saved as ThemeId : cfgTheme;
+    this._theme = saved && savedFor === cfgTheme && this._themes().includes(themeIdOf(saved) as ThemeId) ? themeIdOf(saved) as ThemeId : cfgTheme;
     this._light = LS.get(this._key('light'), '1') === '1';
     if (c.fonts !== 'system') this._loadFonts();
   }
   /** Themes offered in the menu: `themes` from the config, else all. */
   private _themes(): ThemeId[] {
-    const all = THEMES.map((x) => x.id), want = (this._config?.themes || []).filter((x) => all.includes(x as ThemeId)) as ThemeId[];
+    const all = THEMES.map((x) => x.id), want = (this._config?.themes || []).map(themeIdOf).filter((x) => all.includes(x as ThemeId)) as ThemeId[];
     return want.length ? want : all;
   }
   /** The current theme's definition (registry.ts). */
@@ -121,7 +121,7 @@ export class HifiMusicPlayerCard extends LitElement {
   /** Per-card scratch space for the theme's frame and tick hooks (the Reel keeps its reel angles here). */
   private _ts: Record<string, any> = {};
   private _cfgTheme(): ThemeId {
-    const t = this._config?.theme as ThemeId, list = this._themes();
+    const t = themeIdOf(this._config?.theme) as ThemeId, list = this._themes();
     return list.includes(t) ? t : list[0];
   }
   getCardSize() { return this._layout === 'mini' ? 1 : this._layout === 'compact' ? 6 : 9; }

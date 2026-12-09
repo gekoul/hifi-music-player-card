@@ -1,6 +1,8 @@
 import { LitElement, css, html, nothing } from 'lit';
 import { buildOutputs } from './discovery';
 import { isEcho } from './alexa';
+import { LANGS } from './localize';
+import { THEMES } from './themes/registry';
 import type { CardConfig, HomeAssistant, OutputConfig } from './types';
 
 type Tab = 'players' | 'library' | 'look' | 'layout' | 'controls';
@@ -21,6 +23,8 @@ const LABELS: Record<string, string> = {
   visualizer: 'Visualiser', spectrum_style: 'Spectrum style', transitions: 'Animate track changes', haptics: 'Vibrate on key presses (phones)', radio_mode: 'Radio mode', reduced_motion: 'Reduced motion', pause_offscreen: 'Pause animation when off screen', language: 'Language',
 };
 const sel = (options: [string, string][]) => ({ select: { mode: 'dropdown', options: options.map(([value, label]) => ({ value, label })) } });
+/** Every theme as [id, English name], in menu order (the editor is in English; the names are the translations' `en` entries). */
+const THEME_NAMES = (): [string, string][] => THEMES.map((x) => [x.id, LANGS.en[x.id] || x.id]);
 
 export class HifiMusicPlayerCardEditor extends LitElement {
   static override properties = { hass: { attribute: false }, _config: { state: true }, _tab: { state: true }, _all: { state: true } };
@@ -199,7 +203,7 @@ export class HifiMusicPlayerCardEditor extends LitElement {
   private _basic() {
     const l = this._config.library, on = l !== false;
     return html`
-      ${this._form(this._config, [{ name: 'theme', selector: sel([['streamer', 'Streamer'], ['console', 'VU Console'], ['helm', 'Helm'], ['reel', 'Reel Deck'], ['winamp', 'Winamp'], ['vinyl', 'Turntable'], ['cassette', 'Cassette Deck'], ['aura', 'Aura']]) }], (v) => this._merge(null, v))}
+      ${this._form(this._config, [{ name: 'theme', selector: sel(THEME_NAMES()) }], (v) => this._merge(null, v))}
       ${this._accent()}
       <div class="sub">Players</div>
       ${this._players(true)}
@@ -209,8 +213,8 @@ export class HifiMusicPlayerCardEditor extends LitElement {
   }
   private _look() {
     return html`${this._form(this._config, [
-      { name: 'theme', selector: sel([['streamer', 'Streamer'], ['console', 'VU Console'], ['helm', 'Helm'], ['reel', 'Reel Deck'], ['winamp', 'Winamp'], ['vinyl', 'Turntable'], ['cassette', 'Cassette Deck'], ['aura', 'Aura']]) },
-      { name: 'themes', selector: { select: { multiple: true, mode: 'list', options: [{ value: 'streamer', label: 'Streamer' }, { value: 'console', label: 'VU Console' }, { value: 'helm', label: 'Helm' }, { value: 'reel', label: 'Reel Deck' }, { value: 'winamp', label: 'Winamp' }, { value: 'vinyl', label: 'Turntable' }, { value: 'cassette', label: 'Cassette Deck' }, { value: 'aura', label: 'Aura' }] } } },
+      { name: 'theme', selector: sel(THEME_NAMES()) },
+      { name: 'themes', selector: { select: { multiple: true, mode: 'list', options: THEME_NAMES().map(([value, label]) => ({ value, label })) } } },
       { name: 'theme_switch', selector: { boolean: {} } },
       { name: 'remember_theme', selector: { boolean: {} } },
       { name: 'mode', selector: sel([['dark', 'Dark'], ['light', 'Light'], ['auto', 'Follow Home Assistant']]) },
