@@ -17,7 +17,6 @@ button:focus-visible,select:focus-visible,[role=slider]:focus-visible{box-shadow
 /* theme menu */
 .tmenu{position:relative;display:inline-block}
 .tbtn{height:28px;padding:0 14px;border-radius:14px;font:700 10px var(--hf);letter-spacing:.16em;white-space:nowrap;background:rgba(128,128,128,.16);color:#c9d1d9;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
-.tmenu.console .tbtn{background:#0b0b0c;color:#ffd79a;box-shadow:inset 0 1px 3px rgba(0,0,0,.7),0 1px 0 rgba(255,255,255,.08)}
 .tmenu.helm .tbtn{width:136px;height:36px;border-radius:0 18px 18px 0;background:#ff9c3a;color:#000;font:500 17px Antonio,'Arial Narrow',sans-serif;letter-spacing:.08em;box-shadow:none;text-align:right;padding-right:16px}
 .tlist{position:absolute;right:0;top:calc(100% + 6px);z-index:20;min-width:200px;padding:6px;border-radius:12px;background:#111316;box-shadow:0 12px 30px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.08);display:flex;flex-direction:column;gap:2px}
 .tlist button{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;background:transparent;color:#e4e6e8;font:600 13px var(--hf);text-align:left}
@@ -150,7 +149,6 @@ button:focus-visible,select:focus-visible,[role=slider]:focus-visible{box-shadow
 
 /* ── compact ── */
 .cp{position:relative;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
-.cp.con{background:linear-gradient(180deg,#2a2c30,#141517);border-left:14px solid #5a331b;border-right:14px solid #5a331b;color:#ffe2b0}
 .cp-top{display:flex;gap:14px;align-items:stretch;min-width:0}
 .cp-art{position:relative;flex:none;width:132px;height:132px;border-radius:8px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.5)}
 .cp-vu{display:flex;gap:8px;flex:none}
@@ -181,7 +179,6 @@ button:focus-visible,select:focus-visible,[role=slider]:focus-visible{box-shadow
 
 /* ── mini ── */
 .mn{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:14px}
-.mn.con{background:linear-gradient(180deg,#2a2c30,#141517);color:#ffe2b0}
 .mn-open{flex:1;min-width:0;display:flex;align-items:center;gap:10px;background:transparent;text-align:left}
 .mn-art{position:relative;flex:none;width:44px;height:44px;border-radius:6px;overflow:hidden}
 .mn-vu{position:relative;flex:none;width:72px;height:52px}
@@ -212,15 +209,6 @@ button:focus-visible,select:focus-visible,[role=slider]:focus-visible{box-shadow
 .cl{overflow:visible}.cl .cnm{overflow:hidden;text-overflow:ellipsis;min-width:0}
 
 @media (prefers-reduced-motion: reduce){.tg .sw i,.ck{transition:none}}
-/* ── light colours (mode: light, or auto with a light Home Assistant theme) ── */
-/* VU Console: silver brushed face; the display window, the spectrum and the VU meters stay as on the real thing */
-.light .console .panel{background:repeating-linear-gradient(90deg,rgba(255,255,255,.18) 0 1px,rgba(0,0,0,.03) 1px 3px),linear-gradient(180deg,#eceef1 0%,#d5d9de 60%,#c5cad0 100%)!important;box-shadow:inset 0 1px 0 #fff,inset 0 -1px 0 rgba(0,0,0,.25),0 10px 24px rgba(0,0,0,.18)!important}
-.light .console .c-brand{color:#2b2e33}
-.light .console .c-lab,.light .console .tg .tl{color:#3a3e44;text-shadow:0 1px 0 rgba(255,255,255,.7)}
-.light .console .cl{color:#4f555c}.light .console .cl.on{color:#8a4b00;text-shadow:none}
-.light .console .cvv{color:#8a4b00!important}
-.light .console .tg .sw{background:#b9bec5}
-.light .cp.con,.light .mn.con{background:linear-gradient(180deg,#eceef1,#cdd2d8);color:#2b2e33}
 .light .osel.c{background:#f4f5f7;color:#2b2e33;border-color:#a9aeb5}
 /* Helm: warm paper background, the coloured blocks and keys as they are, darker text */
 .light .hm-bg{background:#f3eee6!important}
@@ -253,7 +241,6 @@ button:focus-visible,select:focus-visible,[role=slider]:focus-visible{box-shadow
 .phbt button:hover{background:rgba(255,255,255,.2)}.phbt .phx{width:32px;padding:0}
 @media (pointer:coarse){.phbt button{min-height:44px}.phbt .phx{width:44px}}
 .phs.connecting,.phs.buffering{color:var(--acc)}.phs.stalled{color:#ffb450}.phs.failed{color:#ff6b6b}
-.console .phb{font-family:${mono};letter-spacing:.08em;text-transform:uppercase}.console .phb.wait{background:#050403;color:#ffcf8a}
 .helm .phb,.cp.helm .phb{font-family:Antonio,'Arial Narrow',sans-serif;font-size:17px;letter-spacing:.08em;text-transform:uppercase;border-radius:18px}
 .helm .phb.wait{background:#000;color:#ff9c3a;box-shadow:inset 0 0 0 2px #ff9c3a}.helm .phd i{background:#ff9c3a}.helm .phbar i{background:#ff9c3a}
 .helm .phb.fail{background:#000;color:#ff5a4a;box-shadow:inset 0 0 0 2px #ff5a4a}.helm .phbt button{border-radius:14px;background:#cc99ff;color:#000;box-shadow:none;font:500 15px Antonio,'Arial Narrow',sans-serif}
@@ -277,8 +264,6 @@ button:focus-visible,select:focus-visible,[role=slider]:focus-visible{box-shadow
 .tb.spkb{font-size:16px}.tb.pill.spkb{font-size:9px}
 .spkb{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 8px}
 .hm-lab.cut{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.light .cp.con .tb:not(.big),.light .mn.con .tb:not(.big){background:rgba(0,0,0,.06);color:#2b2e33;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
-.light .cp.con .cp-spc{background:#050506}
 .light .cp.helm .cp-spc{background:#e9e2d6}
 .light .cp.helm .chip{color:#5b2f91;border-color:#b9a3d6}
 .light .helm .hm-trk{background:#ddd3c4!important}

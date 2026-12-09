@@ -1147,7 +1147,6 @@ export class HifiLibrary extends LitElement {
 .lib.helm .pa{border-color:#ff9c3a;color:#ff9c3a}
 .lib.helm .acts{background:linear-gradient(90deg,transparent,#000 16px)}.lib.helm .rp,.lib.helm .rq{background:#000}
 .lib.reel{background:linear-gradient(180deg,#26282b,#161719);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 0 1px #000;border-top:3px solid #d9b45a}
-.lib.console{background:linear-gradient(180deg,#2a2c30,#18191c);box-shadow:inset 0 1px 0 rgba(255,250,240,.16),0 0 0 1px #000;border-left:14px solid #5a331b;border-right:14px solid #5a331b}
 .bar{display:flex;align-items:center;gap:12px;padding:8px 14px;flex-wrap:wrap}
 button{font-family:inherit;border:none;background:none;color:inherit;cursor:pointer;padding:0}
 button:focus-visible,.r:focus-visible,input:focus-visible{outline:2px solid #7dd3fc;outline-offset:-2px}
@@ -1221,7 +1220,6 @@ button:focus-visible,.r:focus-visible,input:focus-visible{outline:2px solid #7dd
 .toast.ok{background:rgba(8,32,28,.96);border-color:var(--acc);color:#dffdf6}
 /* light colours */
 .lib.lt{color:#22262b}
-.lib.lt.console{background:linear-gradient(180deg,#eceef1,#d5d9de)}
 .lib.lt.helm{background:#f3eee6}
 .lib.lt.reel{background:linear-gradient(180deg,#eceef1,#d5d9de)}
 .lib.lt .col{background:rgba(255,255,255,.55);border-right-color:rgba(0,0,0,.06)}.lib.lt .col:first-child{background:rgba(0,0,0,.03)}

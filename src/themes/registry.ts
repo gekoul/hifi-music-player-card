@@ -1,6 +1,6 @@
-import { REEL, auroraWide, cassetteWide, consoleWide, helmWide, reelPacks, reelTangent, reelWide, vinylWide, winampWide } from '../themes';
-import { AMBER } from '../ui';
+import { REEL, auroraWide, cassetteWide, helmWide, reelPacks, reelTangent, reelWide, vinylWide, winampWide } from '../themes';
 import { streamer } from './streamer';
+import { consoleTheme } from './console';
 import type { FrameCtx, ThemeDef, TickCtx } from './types';
 
 /** Reel: the tape counter (seconds played, or on air) and the tape packs moving from the left reel to the right. */
@@ -34,7 +34,7 @@ function cassetteFrame({ root, secs }: FrameCtx) {
 /** Every theme, in menu order. The first is the fallback for an unknown theme. */
 export const THEMES: ThemeDef[] = [
   streamer,
-  { id: 'console', swatch: ['#6e4024', '#c6cad0', '#ffb347'], accent: AMBER, meterBars: 180, needles: true, outputStyle: 'c', wide: consoleWide },
+  consoleTheme,
   { id: 'helm', swatch: ['#ff9c3a', '#cc99ff', '#99ccff'], accent: '#ff9c3a', meterBars: 80, outputStyle: 's', radioClock: true, radioColours: { kbps: '#99ccff', buffer: '#ffcc99' }, wide: helmWide },
   { id: 'reel', swatch: ['#c3c7cc', '#4a2e1a', '#efe6c8'], accent: '#d9b45a', meterBars: 180, needles: true, outputStyle: 'c', wide: reelWide, frame: reelFrame, tick: reelTick },
   { id: 'winamp', swatch: ['#232333', '#00e200', '#18305a'], accent: '#00e200', stageH: 600, meterBars: 64, outputStyle: 's', wide: winampWide },
