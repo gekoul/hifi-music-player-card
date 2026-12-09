@@ -5,3 +5,4 @@ test/out/
 .DS_Store
 test-results/
 playwright-report/
+test/e2e/pixels.spec.ts-snapshots/

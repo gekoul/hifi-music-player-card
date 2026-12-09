@@ -7,7 +7,10 @@ One ES module, `dist/hifi-music-player-card.js`, built by Rollup from `src/` (Ty
 | File | Role |
 | --- | --- |
 | `hifi-music-player-card.ts` | The card (LitElement). Config, output selection, layout choice, view model (`_vm()`), actions (play, volume, seek), the frame loop that draws times, meters and spectrum, radio mode, connecting/error states. |
-| `themes.ts` | Pure templates: `streamerWide`, `consoleWide`, `helmWide`, `reelWide` (with `reelDeck`, `reelPacks`, `reelTangent` for the reels the card turns and sizes in its frame loop), `compact`, `mini`, `outputSelect`. They take a `VM` and return Lit templates; no state of their own. `THEMES` lists themes with their menu swatches. |
+| `themes.ts` | Pure templates: `streamerWide`, `consoleWide`, `helmWide`, `reelWide`, `winampWide`, `vinylWide`, `cassetteWide`, `auroraWide` (with `reelDeck`, `reelPacks`, `reelTangent` for the reels the card turns and sizes in its frame loop), `compact`, `mini`. They take a `VM` and return Lit templates; no state of their own. Re-exports what the card needs from `themes/`. |
+| `themes/types.ts` | `VM` (everything a theme draws from: player state and the actions its controls call), `Status`, `ThemeId`. |
+| `themes/registry.ts` | `THEMES`: the themes in menu order with their menu swatches. |
+| `themes/parts/` | The building blocks themes draw their controls with: `transport`, `pressed`, `keyLabel`, `latched`, `favBtn` (keys); `outputSelect`, `spkBtn` (output); `themeToggle` (theme menu); `statusHTML`, `phaseBox`, `marquee` (status, connecting/failed); `artBox`, `txk` (cover, track-change animation). A theme arranges and styles them; it does not rebuild what they do. |
 | `spectrum.ts` | Spectrum drawing styles (`bars`, `led`, `mirror`): pure geometry (`ledGrid`, `ledColumns`, `litDots`, `mirrorPoints`) and `drawSpectrum`, called from the card's meter loop. |
 | `ui.ts` | Shared drawing pieces: stage size (`SW`×`SH` = 1200×460), `pos()`, `vu()` needle faces (VU, SIGNAL, KBPS scales), knobs, surfaces, fonts, `LS` (localStorage wrapper), `fmt`, `clamp`. |
 | `styles.ts` | All CSS for the card (themes, layouts, light mode). |
