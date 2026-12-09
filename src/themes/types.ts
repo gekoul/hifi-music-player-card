@@ -118,7 +118,7 @@ export interface ThemeDef {
   /** the wide layout */
   wide(vm: VM): TemplateResult;
   /** the card's CSS for this theme (wide, compact and phone layouts; dark and light) */
-  styles?: CSSResult;
+  styles: CSSResult;
   /** the library drawer's CSS for this theme, if it has any */
   libStyles?: CSSResult;
   frame?(ctx: FrameCtx): void;

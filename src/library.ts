@@ -1134,19 +1134,11 @@ export class HifiLibrary extends LitElement {
     this._cols = [...this._cols];
   }
 
-  static override styles = [css`
+  /** each theme's library CSS first, then the shared CSS: the shared light-mode and selection rules win over a theme's
+   * rules of the same specificity, as they did when they all lived here. */
+  static override styles = [...THEMES.flatMap((x) => (x.libStyles ? [x.libStyles] : [])), css`
 :host{display:block;font-family:var(--hf,Inter,Roboto,system-ui,sans-serif)}
 .lib{margin-top:8px;border-radius:16px;overflow:hidden;color:#d6d6d6}
-.lib.helm{background:#000;border-left:14px solid #9966cc;border-radius:22px 0 0 22px;font-family:Antonio,'Arial Narrow',sans-serif}
-.lib.helm .tog{background:#ff9c3a;color:#000;border-radius:14px;box-shadow:none;letter-spacing:.1em;font-size:12px}
-.lib.helm .chev{color:#000}
-.lib.helm .col{background:#000}.lib.helm .col:first-child{background:#0a0610}
-.lib.helm .ct,.lib.helm .hd{color:#cc99ff;letter-spacing:.14em}
-.lib.helm .rn{color:#ffcc99;font-size:14px;letter-spacing:.04em}
-.lib.helm .r.sel{background:linear-gradient(90deg,rgba(255,156,58,.25),transparent);border-left-color:#ff9c3a}
-.lib.helm .pa{border-color:#ff9c3a;color:#ff9c3a}
-.lib.helm .acts{background:linear-gradient(90deg,transparent,#000 16px)}.lib.helm .rp,.lib.helm .rq{background:#000}
-.lib.reel{background:linear-gradient(180deg,#26282b,#161719);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 0 1px #000;border-top:3px solid #d9b45a}
 .bar{display:flex;align-items:center;gap:12px;padding:8px 14px;flex-wrap:wrap}
 button{font-family:inherit;border:none;background:none;color:inherit;cursor:pointer;padding:0}
 button:focus-visible,.r:focus-visible,input:focus-visible{outline:2px solid #7dd3fc;outline-offset:-2px}
@@ -1220,23 +1212,22 @@ button:focus-visible,.r:focus-visible,input:focus-visible{outline:2px solid #7dd
 .toast.ok{background:rgba(8,32,28,.96);border-color:var(--acc);color:#dffdf6}
 /* light colours */
 .lib.lt{color:#22262b}
-.lib.lt.helm{background:#f3eee6}
-.lib.lt.reel{background:linear-gradient(180deg,#eceef1,#d5d9de)}
 .lib.lt .col{background:rgba(255,255,255,.55);border-right-color:rgba(0,0,0,.06)}.lib.lt .col:first-child{background:rgba(0,0,0,.03)}
+/* Helm, light: stays here (not in themes/helm/styles.ts) because it must come after the shared light rule above */
 .lib.lt.helm .col{background:#f3eee6}.lib.lt.helm .col:first-child{background:#ece4f5}
 .lib.lt .ch{border-bottom-color:rgba(0,0,0,.07)}.lib.lt .mill{border-top-color:rgba(0,0,0,.07)}
-.lib.lt .ct,.lib.lt .hd{color:#5b636c}.lib.lt.helm .ct,.lib.lt.helm .hd{color:#5b2f91}
-.lib.lt .rn{color:#1d2125}.lib.lt.helm .rn{color:#1f1a14}.lib.lt .rs{color:#5f6770}
+.lib.lt .ct,.lib.lt .hd{color:#5b636c}
+.lib.lt .rn{color:#1d2125}.lib.lt .rs{color:#5f6770}
 .lib.lt .r:hover{background:rgba(0,0,0,.04)}.lib.lt .r.sel .rn{color:#000}
 .lib.lt .q{background:#fff;border-color:#c9ced4;color:#7a838c}.lib.lt .q input{color:#14171a}
 .lib.lt .on{color:#5b646d}
-.lib.lt .acts{background:linear-gradient(90deg,transparent,#f1f3f5 16px)}.lib.lt.helm .acts{background:linear-gradient(90deg,transparent,#f3eee6 16px)}
+.lib.lt .acts{background:linear-gradient(90deg,transparent,#f1f3f5 16px)}
 .lib.lt .rp,.lib.lt .rq,.lib.lt.helm .rp,.lib.lt.helm .rq{background:#fff}.lib.lt .rq{border-color:#b8bec5;color:#4a5158}
 .lib.lt .msg{color:#6b737d}.lib.lt .cn{color:#8a929a}.lib.lt .qt{color:#4a5158;border-color:#c3c8ce}
 .lib.lt .rows::-webkit-scrollbar-thumb,.lib.lt .mill::-webkit-scrollbar-thumb{background:#c9ced4}
 .lib.lt .echo{background:rgba(255,176,46,.15)}
 .lib.lt .ri{background:#e3e6ea}.lib.lt .r.dir .ri{background:none}.lib.lt .ri ha-icon{color:#5b636c}
-`, ...THEMES.flatMap((x) => (x.libStyles ? [x.libStyles] : []))];
+`];
 }
 
 if (!customElements.get('hifi-library')) customElements.define('hifi-library', HifiLibrary);

@@ -3,7 +3,7 @@ import { buildOutputs } from './discovery';
 import { F } from './features';
 import { BROWSER_CAPS, caps, controlCaps, type Caps } from './features';
 import { localizer, type Localize } from './localize';
-import { cardStyles } from './styles';
+import { cardLate, cardStyles } from './styles';
 import { drawSpectrum, specPaint, specStyle } from './spectrum';
 import { compact, outputSelect, mini, type Status, type ThemeId, type VM } from './themes';
 import { THEMES, themeOf } from './themes/registry';
@@ -33,8 +33,8 @@ function ink(hex: unknown) {
 function hash(s: string) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
 
 export class HifiMusicPlayerCard extends LitElement {
-  /** the shared CSS, then each theme's own (src/themes/<id>/styles.ts) */
-  static override styles = [cardStyles, ...THEMES.flatMap((x) => (x.styles ? [x.styles] : []))];
+  /** the shared CSS, each theme's own (src/themes/<id>/styles.ts), then the few shared rules that must win over them */
+  static override styles = [cardStyles, ...THEMES.map((x) => x.styles), cardLate];
   static override properties = {
     hass: { attribute: false },
     _config: { state: true },
