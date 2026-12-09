@@ -3,8 +3,8 @@ import { AMBER, BRUSH, GLASS, HERO, KNOB_ALU, KNOB_DARK, MONO, VFD, WELL, WOOD, 
 import { artBox, favBtn, keyLabel, latchable, latched, marquee, outputSelect, phaseBox, pressed, spkBtn, statusHTML, themeToggle, transport, txk } from './themes/parts';
 import type { VM } from './themes/types';
 
-// The types, the theme list and the building blocks live in src/themes/; the card imports them from here.
-export { THEMES } from './themes/registry';
+// The types and the building blocks live in src/themes/. The theme list (src/themes/registry.ts) imports the templates
+// from here, so the card imports it directly, not through this file.
 export type { Status, ThemeId, VM } from './themes/types';
 export { artBox, latched, outputSelect, phaseBox };
 

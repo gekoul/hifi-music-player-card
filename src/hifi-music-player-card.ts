@@ -5,9 +5,10 @@ import { BROWSER_CAPS, caps, controlCaps, type Caps } from './features';
 import { localizer, type Localize } from './localize';
 import { cardStyles } from './styles';
 import { drawSpectrum, specPaint, specStyle } from './spectrum';
-import { REEL, THEMES, auroraWide, cassetteWide, compact, outputSelect, consoleWide, helmWide, mini, reelPacks, reelTangent, reelWide, streamerWide, vinylWide, winampWide, type Status, type ThemeId, type VM } from './themes';
+import { compact, outputSelect, mini, type Status, type ThemeId, type VM } from './themes';
+import { THEMES, themeOf } from './themes/registry';
 import type { CardConfig, HomeAssistant, LibraryConfig, Output, PlayerView } from './types';
-import { LS, SH, SW, TEAL, AMBER, clamp, fmt } from './ui';
+import { LS, SH, SW, clamp, fmt } from './ui';
 import { WebPlayer } from './web-player';
 import { ampTwin, isEcho, knownRadioOnly } from './alexa';
 import { formatBadges, formatLine, formatShort, playingFormat, type AudioFormat } from './quality';
@@ -114,6 +115,10 @@ export class HifiMusicPlayerCard extends LitElement {
     const all = THEMES.map((x) => x.id), want = (this._config?.themes || []).filter((x) => all.includes(x as ThemeId)) as ThemeId[];
     return want.length ? want : all;
   }
+  /** The current theme's definition (registry.ts). */
+  private get _def() { return themeOf(this._theme); }
+  /** Per-card scratch space for the theme's frame and tick hooks (the Reel keeps its reel angles here). */
+  private _ts: Record<string, any> = {};
   private _cfgTheme(): ThemeId {
     const t = this._config?.theme as ThemeId, list = this._themes();
     return list.includes(t) ? t : list[0];
@@ -165,7 +170,7 @@ export class HifiMusicPlayerCard extends LitElement {
       const cur = this._layout, wideAt = cur === 'wide' ? 880 : 900, compactAt = cur === 'mini' ? 490 : 480;
       l = w >= wideAt ? 'wide' : w >= compactAt ? 'compact' : 'mini';
     }
-    const stageH = this._theme === 'winamp' ? 600 : SH;
+    const stageH = this._def.stageH ?? SH;
     if (l === 'wide' && c.max_height && (w / SW) * stageH > c.max_height) l = 'compact';
     this._layout = l;
     this._scale = w / SW;
@@ -465,7 +470,7 @@ export class HifiMusicPlayerCard extends LitElement {
 
   /** Accent colour as a concrete colour: CSS variables are resolved, anything unusable falls back to the theme colour. */
   private _accent() {
-    const def = this._theme === 'console' ? AMBER : this._theme === 'helm' ? '#ff9c3a' : this._theme === 'reel' ? '#d9b45a' : this._theme === 'winamp' ? '#00e200' : this._theme === 'vinyl' ? '#f59e0b' : this._theme === 'cassette' ? '#ff6b35' : this._theme === 'aura' || this._theme === 'aurora' ? '#00d4ff' : TEAL;
+    const def = this._def.accent;
     let a = this._config.accent == null ? '' : String(this._config.accent).trim();
     const v = /^var\(\s*(--[\w-]+)/.exec(a);
     if (v) a = getComputedStyle(this).getPropertyValue(v[1]).trim();
@@ -499,11 +504,7 @@ export class HifiMusicPlayerCard extends LitElement {
       this.renderRoot.querySelectorAll<HTMLElement>('[data-k="crm"]').forEach((e) => { e.textContent = dur ? '-' + fmt(dur - pos) : ''; });
       }
       this.renderRoot.querySelectorAll<HTMLElement>('[data-k="pfill"],[data-k="cfill"]').forEach((e) => { const w = e.dataset.w!; e.style.width = w === '%' ? `${p * 100}%` : `${p * +w}px`; });
-      if (this._theme === 'reel') this._reelFrame(this._radio ? 0.5 : p, this._radio ? (Date.now() - this._air0) / 1000 : pos);
-      if (this._theme === 'cassette') {
-        const ctr = String(Math.floor(Math.max(0, this._radio ? (Date.now() - this._air0) / 1000 : pos)) % 10000).padStart(4, '0');
-        this.renderRoot.querySelectorAll<HTMLElement>('[data-k="cactr"]').forEach((e) => { e.textContent = ctr; });
-      }
+      this._def.frame?.({ root: this.renderRoot, p: this._radio ? 0.5 : p, secs: this._radio ? (Date.now() - this._air0) / 1000 : pos, state: this._ts });
       this.renderRoot.querySelectorAll<HTMLElement>('[data-k="pdot"]').forEach((e) => { e.style.left = `${p * +e.dataset.w! - 6}px`; });
       // the seek bar as a slider for keyboards and screen readers
       const ph = this._phaseOf(this._out());
@@ -516,36 +517,18 @@ export class HifiMusicPlayerCard extends LitElement {
     }
     if (t - this._mt > 45) { this._mt = t; this._meters(); }
   }
-  /** Reel: the tape counter (seconds played, or on air) and the tape packs moving from the left reel to the right. */
-  private _reelFrame(p: number, secs: number) {
-    const ctr = String(Math.floor(Math.max(0, secs)) % 10000).padStart(4, '0');
-    this.renderRoot.querySelectorAll<HTMLElement>('[data-k="ctr"]').forEach((e) => e.querySelectorAll('i').forEach((d, i) => { if (d.textContent !== ctr[i]) d.textContent = ctr[i]; }));
-    const [l, r] = reelPacks(p);
-    this._packs = [l, r];
-    this.renderRoot.querySelectorAll<SVGCircleElement>('[data-pack]').forEach((e) => e.setAttribute('r', (e.dataset.pack === 'L' ? l : r).toFixed(1)));
-    const tl = reelTangent(REEL.L, l, REEL.gL, -1), tr = reelTangent(REEL.R, r, REEL.gR, 1);
-    this.renderRoot.querySelectorAll<SVGLineElement>('[data-tape]').forEach((e) => { const q = e.dataset.tape === 'L' ? tl : tr; e.setAttribute('x1', q[0].toFixed(1)); e.setAttribute('y1', q[1].toFixed(1)); });
-  }
-  /** Reel: both reels turn while playing; the one with less tape on it turns faster (the tape moves at one speed). */
-  private _packs: [number, number] = [REEL.full, REEL.hub];
-  private _ang = { L: 0, R: 0, t: 0 };
-  private _spin() {
-    const now = performance.now(), dt = this._ang.t ? Math.min(0.2, (now - this._ang.t) / 1000) : 0;
-    this._ang.t = now;
+  /** The theme's tick hook (the Reel turns its reels): `moving` while playing, with no connecting/failed phase and motion allowed. */
+  private _themeTick() {
+    const tick = this._def.tick;
+    if (!tick) return;
     const c = this._config, still = c.reduced_motion === true || (c.reduced_motion !== false && this._rm?.matches);
-    const ph = this._phaseOf(this._out());
-    if (still || this._state !== 'playing' || ph || !dt) return;
-    const v = 260; // tape speed in deck units a second
-    this._ang.L += (v / this._packs[0]) * dt * 57.3; this._ang.R += (v / this._packs[1]) * dt * 57.3;
-    this.renderRoot.querySelectorAll<SVGGElement>('[data-reel]').forEach((g) => {
-      g.setAttribute('transform', `rotate(${(this._ang[g.dataset.reel as 'L' | 'R'] % 360).toFixed(1)} ${g.dataset.c})`);
-    });
+    tick({ root: this.renderRoot, moving: !still && this._state === 'playing' && !this._phaseOf(this._out()), state: this._ts });
   }
   /** Radio mode: listening time and the clock where the track times were. */
   private _radioTimes() {
     const [hh, mm, ss] = hhmmss(new Date()), air = fmt((Date.now() - this._air0) / 1000), oa = this._t('on_air').toLocaleUpperCase('el');
     const set = (k: string, v: string) => this.renderRoot.querySelectorAll<HTMLElement>(`[data-k="${k}"]`).forEach((e) => { if (e.textContent !== v) e.textContent = v; });
-    if (this._theme === 'helm' && this._layout === 'wide') { set('el', `${hh}:${mm}`); set('rm', air); }
+    if (this._def.radioClock && this._layout === 'wide') { set('el', `${hh}:${mm}`); set('rm', air); }
     else { set('el', `${oa} ${air}`); set('rm', `${hh}:${mm}:${ss}`); }
     set('cel', `${hh}:${mm}`); set('crm', `:${ss}  ${oa} ${air}`);
   }
@@ -557,9 +540,9 @@ export class HifiMusicPlayerCard extends LitElement {
   }
   private _meters() {
     const m = this._m, playing = this._state === 'playing', mode = this._motion();
-    const B = this._layout === 'wide' ? (this._theme === 'console' || this._theme === 'reel' ? 180 : this._theme === 'helm' ? 80 : this._theme === 'winamp' ? 64 : 120) : 72;
+    const B = this._layout === 'wide' ? this._def.meterBars : 72;
     const lv = this._out()?.browser ? WebPlayer.levels(B) : null;
-    if (this._theme === 'reel') this._spin();
+    this._themeTick();
     if (this._radioCheck(lv)) { this._radioMeters(); return; }
     const real = mode !== 'off' ? lv : null;
     const fake = mode === 'animated' && playing && !real;
@@ -602,7 +585,7 @@ export class HifiMusicPlayerCard extends LitElement {
         g.globalAlpha = 1; if (pk > 0.02) { g.fillStyle = '#fff'; g.fillRect(Math.min(N - 1, Math.round(pk * N)) * (sw + gap), y, sw, 10); }
       });
     });
-    if (this._theme === 'console' || this._theme === 'reel') {
+    if (this._def.needles) {
       m.nl += (m.l - m.nl) * 0.18; m.nr += (m.r - m.nr) * 0.18;
       ([['L', m.nl], ['R', m.nr]] as const).forEach(([c, lv]) => root.querySelectorAll<SVGLineElement>(`[data-ndl="${c}"]`).forEach((n) => {
         n.setAttribute('transform', `rotate(${(-48 + lv * 90).toFixed(1)} ${n.getAttribute('x1')} ${n.getAttribute('y1')})`);
@@ -668,7 +651,7 @@ export class HifiMusicPlayerCard extends LitElement {
       radio: R, fmt: q,
       placeholder: this._config.placeholder_art,
       fmtLine: formatLine(q), fmtShort: formatShort(q), fmtBadges: formatBadges(q),
-      themes: this._themes(), menuOpen: this._menu, toggleMenu: () => { this._menu = !this._menu; },
+      themes: THEMES.filter((x) => this._themes().includes(x.id)), menuOpen: this._menu, toggleMenu: () => { this._menu = !this._menu; },
       toggleLibrary: () => { (this.renderRoot.querySelector('hifi-library') as any)?.toggle(); }, hasLibrary: !!this._libCfg(),
       setVol: (f) => this._sendVol(f * this._maxVol()),
       chips, short: live ? t('live').toLocaleUpperCase('el') : o?.browser ? 'BROWSER' : (an.length > 9 ? an.split(/\s+/).map((w) => w[0]).join('') : an).toLocaleUpperCase('el'),
@@ -764,11 +747,11 @@ export class HifiMusicPlayerCard extends LitElement {
     const last = this._bh.slice(-60), low = last.length ? Math.min(...last.map((x) => x.f)) : null;
     if (full) root.querySelectorAll<HTMLCanvasElement>('[data-cv="mtr"]').forEach((mt) => {
       const g = mt.getContext('2d'); if (!g) return;
-      const W = mt.width, N = 60, gap = 2, sw = (W - gap * (N - 1)) / N, helm = this._theme === 'helm';
+      const W = mt.width, N = 60, gap = 2, sw = (W - gap * (N - 1)) / N, rc = this._def.radioColours;
       g.clearRect(0, 0, W, mt.height);
       const rows: [number, number | null, (f: number) => string][] = [
-        [kb ? Math.min(1, kb / 320) : 0, null, () => (helm ? '#99ccff' : acc)],
-        [bf.f, bf.kind === 'buf' ? low : null, (f) => (f < 0.15 ? '#ff5a5a' : f < 0.35 ? '#ffd166' : helm ? '#ffcc99' : acc)]];
+        [kb ? Math.min(1, kb / 320) : 0, null, () => (rc ? rc.kbps : acc)],
+        [bf.f, bf.kind === 'buf' ? low : null, (f) => (f < 0.15 ? '#ff5a5a' : f < 0.35 ? '#ffd166' : rc ? rc.buffer : acc)]];
       rows.forEach(([lv, pk, col], ri) => {
         const y = ri * 20;
         for (let i = 0; i < N; i++) { const f = i / N; g.globalAlpha = f < lv ? 1 : 0.1; g.fillStyle = col(f); g.fillRect(i * (sw + gap), y, sw, 10); }
@@ -806,9 +789,9 @@ export class HifiMusicPlayerCard extends LitElement {
     const now = vm.status === 'playing' || vm.status === 'paused' ? { id: na.media_content_id ? String(na.media_content_id) : undefined, title: na.media_title, artist: na.media_artist } : undefined;
     let body: TemplateResult;
     if (this._layout === 'wide') {
-      const stageH = this._theme === 'winamp' ? 600 : SH;
+      const stageH = this._def.stageH ?? SH;
       body = html`<div class="wrap" style="height:${stageH * this._scale}px"><div class="st ${this._theme}" style="height:${stageH}px;transform:scale(${this._scale})">
-        ${this._theme === 'console' ? consoleWide(vm) : this._theme === 'helm' ? helmWide(vm) : this._theme === 'reel' ? reelWide(vm) : this._theme === 'winamp' ? winampWide(vm) : this._theme === 'vinyl' ? vinylWide(vm) : this._theme === 'cassette' ? cassetteWide(vm) : this._theme === 'aura' || this._theme === 'aurora' ? auroraWide(vm) : streamerWide(vm)}</div></div>`;
+        ${this._def.wide(vm)}</div></div>`;
     } else if (this._layout === 'compact') body = compact(vm);
     else body = mini(vm, () => { this._dlg = true; this._dlgTab = lib ? 'lib' : 'player'; });
     return html`<ha-card class=${cls} style=${style}>
@@ -819,7 +802,7 @@ export class HifiMusicPlayerCard extends LitElement {
           @click=${(e: Event) => { if (e.target === e.currentTarget) this._dlg = false; }} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') this._dlg = false; }}>
         <div class="dlg-in ${this._theme}">
           <div class="ph-top">${mini(vm, () => { this._dlgTab = 'player'; }, false)}<button type="button" class="dlg-x" aria-label=${t('close')} @click=${() => { this._dlg = false; }}>✕</button></div>
-          <div class="ph-bar"><span class="lab">${t('play_on').toLocaleUpperCase('el')}</span>${outputSelect(vm, this._theme === 'console' || this._theme === 'reel' || this._theme === 'cassette' ? 'c' : 's')}
+          <div class="ph-bar"><span class="lab">${t('play_on').toLocaleUpperCase('el')}</span>${outputSelect(vm, this._def.outputStyle)}
             ${lib ? html`<div class="ph-tabs" role="tablist">
               <button type="button" role="tab" aria-selected=${this._dlgTab === 'player'} @click=${() => { this._dlgTab = 'player'; }}>${t('player').toLocaleUpperCase('el')}</button>
               <button type="button" role="tab" aria-selected=${this._dlgTab === 'lib'} @click=${() => { this._dlgTab = 'lib'; }}>${t('library').toLocaleUpperCase('el')}</button></div>` : nothing}</div>
