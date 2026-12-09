@@ -8,6 +8,7 @@ import type { Phase } from './connect';
 import { SKILL_HELP, ampTwin, dismissNotice, isEcho, knownRadioOnly, markRadioOnly, noticeDismissed, radioOnly, refused } from './alexa';
 import { forgetStation, normStation, radioCandidates, radioStreams, type HaRadio } from './radio';
 import { formatBadges, fromJellyHA, fromPath, type AudioFormat } from './quality';
+import { THEMES } from './themes/registry';
 import { needsFresh } from './signed';
 
 /** When this page last reconnected to Home Assistant (0 = not since it loaded): a restart invalidates signed addresses. */
@@ -1133,10 +1134,9 @@ export class HifiLibrary extends LitElement {
     this._cols = [...this._cols];
   }
 
-  static override styles = css`
+  static override styles = [css`
 :host{display:block;font-family:var(--hf,Inter,Roboto,system-ui,sans-serif)}
 .lib{margin-top:8px;border-radius:16px;overflow:hidden;color:#d6d6d6}
-.lib.streamer{background:linear-gradient(180deg,#141618,#0c0d0f);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 0 0 1px rgba(0,0,0,.6)}
 .lib.helm{background:#000;border-left:14px solid #9966cc;border-radius:22px 0 0 22px;font-family:Antonio,'Arial Narrow',sans-serif}
 .lib.helm .tog{background:#ff9c3a;color:#000;border-radius:14px;box-shadow:none;letter-spacing:.1em;font-size:12px}
 .lib.helm .chev{color:#000}
@@ -1221,7 +1221,6 @@ button:focus-visible,.r:focus-visible,input:focus-visible{outline:2px solid #7dd
 .toast.ok{background:rgba(8,32,28,.96);border-color:var(--acc);color:#dffdf6}
 /* light colours */
 .lib.lt{color:#22262b}
-.lib.lt.streamer{background:linear-gradient(180deg,#f7f8fa,#eceff2);box-shadow:inset 0 1px 0 #fff,0 0 0 1px rgba(0,0,0,.08)}
 .lib.lt.console{background:linear-gradient(180deg,#eceef1,#d5d9de)}
 .lib.lt.helm{background:#f3eee6}
 .lib.lt.reel{background:linear-gradient(180deg,#eceef1,#d5d9de)}
@@ -1232,7 +1231,6 @@ button:focus-visible,.r:focus-visible,input:focus-visible{outline:2px solid #7dd
 .lib.lt .rn{color:#1d2125}.lib.lt.helm .rn{color:#1f1a14}.lib.lt .rs{color:#5f6770}
 .lib.lt .r:hover{background:rgba(0,0,0,.04)}.lib.lt .r.sel .rn{color:#000}
 .lib.lt .q{background:#fff;border-color:#c9ced4;color:#7a838c}.lib.lt .q input{color:#14171a}
-.lib.lt.streamer .tog{background:rgba(0,0,0,.05);color:#2b3035;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)}
 .lib.lt .on{color:#5b646d}
 .lib.lt .acts{background:linear-gradient(90deg,transparent,#f1f3f5 16px)}.lib.lt.helm .acts{background:linear-gradient(90deg,transparent,#f3eee6 16px)}
 .lib.lt .rp,.lib.lt .rq,.lib.lt.helm .rp,.lib.lt.helm .rq{background:#fff}.lib.lt .rq{border-color:#b8bec5;color:#4a5158}
@@ -1240,7 +1238,7 @@ button:focus-visible,.r:focus-visible,input:focus-visible{outline:2px solid #7dd
 .lib.lt .rows::-webkit-scrollbar-thumb,.lib.lt .mill::-webkit-scrollbar-thumb{background:#c9ced4}
 .lib.lt .echo{background:rgba(255,176,46,.15)}
 .lib.lt .ri{background:#e3e6ea}.lib.lt .r.dir .ri{background:none}.lib.lt .ri ha-icon{color:#5b636c}
-`;
+`, ...THEMES.flatMap((x) => (x.libStyles ? [x.libStyles] : []))];
 }
 
 if (!customElements.get('hifi-library')) customElements.define('hifi-library', HifiLibrary);

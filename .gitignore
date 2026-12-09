@@ -6,3 +6,4 @@ test/out/
 test-results/
 playwright-report/
 test/e2e/pixels.spec.ts-snapshots/
+test/e2e/computed.spec.ts-snapshots/

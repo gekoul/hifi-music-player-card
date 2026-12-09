@@ -33,7 +33,8 @@ function ink(hex: unknown) {
 function hash(s: string) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
 
 export class HifiMusicPlayerCard extends LitElement {
-  static override styles = cardStyles;
+  /** the shared CSS, then each theme's own (src/themes/<id>/styles.ts) */
+  static override styles = [cardStyles, ...THEMES.flatMap((x) => (x.styles ? [x.styles] : []))];
   static override properties = {
     hass: { attribute: false },
     _config: { state: true },
