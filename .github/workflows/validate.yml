@@ -39,6 +39,16 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Browser tests
         run: npm run test:e2e
+      # a picture of every theme, dark and light, in four states and at three widths, for reviewing a pull request
+      - name: Theme gallery
+        if: github.event_name == 'pull_request'
+        run: npm run gallery
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'pull_request' && !cancelled()
+        with:
+          name: theme-gallery
+          path: gallery/
+          retention-days: 14
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
