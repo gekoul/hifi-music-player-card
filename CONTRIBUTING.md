@@ -28,6 +28,7 @@ The card picks the language of the Home Assistant user, and `language:` in the c
 npm ci
 npm run build      # dist/hifi-music-player-card.js
 npm test           # unit tests (Vitest) and browser tests (Playwright, against a mock Home Assistant in test/harness.html)
+npm run gallery    # a screenshot of every theme, state and width in gallery/; open gallery/index.html
 ```
 
-Pull requests run the same checks. Please add a test for a fix or a new feature.
+Pull requests run the same checks, and attach the gallery (`theme-gallery` under the run's Artifacts) so the look can be reviewed without building anything. Please add a test for a fix or a new feature.

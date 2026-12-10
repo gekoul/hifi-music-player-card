@@ -51,4 +51,6 @@ Keys are `hifi_mpc_<name>:<card id>`, where the card id is `key` from the config
 
 - `test/unit/*.test.ts` (Vitest, node): pure modules (discovery, features, quality, radio, radio mode, connect, ui, translations).
 - `test/e2e/*.spec.ts` (Playwright): the built `dist/` file in `test/harness.html` with a mock `hass` (states, entities, areas, devices, `callService`, `callWS` answers for media browsing, Music Assistant, JellyHA, Radio Browser). Tests that need the browser player replace methods on `window.__hifiWebPlayer`; external hosts are mocked with `page.route`.
-- CI (`.github/workflows/validate.yml`): HACS validation, typecheck, build, `dist` up to date, unit, e2e on every push and PR.
+- `test/gallery/` (`npm run gallery`, not a test): a screenshot of every theme, dark and light, playing, paused, on the radio and after a failed stream, at 1200, 720 and 400 px, in `gallery/` (not committed), with `gallery/index.html` showing them in a grid.
+- Local checks for refactors, not run in CI: `PIXELS=1 npx playwright test pixels` (screenshots) and `PIXELS=1 npx playwright test computed` (computed styles), each compared with a record taken on main with `UPDATE=1`.
+- CI (`.github/workflows/validate.yml`): HACS validation, typecheck, build, `dist` up to date, unit, e2e on every push and PR. On a pull request it also builds the gallery and attaches it as the `theme-gallery` artifact (kept 14 days).
