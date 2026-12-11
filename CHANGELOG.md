@@ -1,17 +1,18 @@
 # Changelog
 
-## Unreleased
+## 1.4.0 — 2026-12-11
 
+Themes are rebuilt as modules, one folder each, so a new theme can be added without touching the card. Nothing changes on screen except the fixes below.
+
+- **In the HACS default list:** search for HiFi Music Player in HACS. Installing it as a custom repository still works.
 - Fix: **a page error while a stream was connecting or failing.** The connecting/failed text was updated in a way that broke the card's next redraw ("Cannot set properties of null"). It has been there since 1.0.0-rc.2.
 - Fix: **`theme: aurora` showed Streamer.** The old spelling of Aura is accepted again, in `theme`, in `themes` and in a theme saved on the device.
 - Fix: **Aura's background kept moving** when the device asks for reduced motion.
 - Screen readers: the Turntable and Cassette Deck keys are named (Prev, Play, Pause, Stop, Next, Mute). Helm's Shuffle and Repeat switches say what they are and whether they're on, and so does its favourite key. Winamp's Shuffle, Repeat and Mute say whether they're on.
-- Tests: a theme contract (`test/e2e/contract.spec.ts`) checks every theme, in dark and light, for the same controls and behaviour, found by their accessible names. The controls some themes still lack are listed as known gaps.
-- Internal: the theme types, the theme list and the shared building blocks (keys, output picker, theme menu, status, connecting/failed box, cover) moved to `src/themes/`. Nothing on screen changes: a local pixel check (`PIXELS=1 npx playwright test pixels`) compares every theme in dark and light at three widths with screenshots taken before the move.
-- Internal: a theme registry (`src/themes/registry.ts`). Each theme declares its accent, stage height, meters, output-picker style and per-frame drawing in one place, and the card looks them up instead of checking theme names. Nothing on screen changes (pixel check 48/48).
-- Internal: each theme lives in its own folder, `src/themes/<id>/`, with its template, its settings and its CSS (card and library). The shared files keep only what every theme uses. Nothing on screen changes: besides the pixel check, a local style check (`PIXELS=1 npx playwright test computed`) compares the computed style of every element in every theme, mode, width and open panel with a record taken before the move. Moving the CSS changed which of two equally specific rules loads last in a few places (Helm and Winamp compact theme button, Helm library in light mode, reduced motion on the Vinyl and Cassette spinners); the style check found them and the load order now gives the same result as before. Four CSS rules for an `aurora` class the card never sets were removed, and the Winamp CSS comments were translated to English.
-- Internal: a screenshot gallery (`npm run gallery`): every theme in dark and light, playing, paused, on the radio and after a failed stream, at three widths, with an index page. Pull requests attach it as a CI artifact.
-- Internal: the visual editor builds its theme lists from the registry (names from the English translation), and a test fails if a theme has no name in any of the six languages. Adding a theme no longer means editing the editor.
+- Internal: a theme registry (`src/themes/registry.ts`). Each theme declares its accent, stage height, meters, output-picker style and per-frame drawing in one place, and the card looks them up instead of checking theme names. The visual editor builds its theme lists from it.
+- Internal: each theme lives in its own folder, `src/themes/<id>/`, with its template, its settings and its CSS (card and media browser); the shared building blocks (keys, output picker, theme menu, status, connecting/failed box, cover) are in `src/themes/parts/`. Moving the CSS changed which of two equally specific rules loads last in a few places (Helm and Winamp compact theme button, Helm media browser in light mode, reduced motion on the Turntable and Cassette spinners); the load order now gives the same result as before. Four CSS rules for an `aurora` class the card never sets were removed.
+- Tests: a theme contract (`test/e2e/contract.spec.ts`) checks every theme, in dark and light, for the same controls and behaviour, found by their accessible names; the controls some themes still lack are listed as known gaps. A unit test fails if a theme has no name in any of the six languages.
+- Tests: a screenshot gallery (`npm run gallery`): every theme in dark and light, playing, paused, on the radio and after a failed stream, at three widths, with an index page. Pull requests attach it as a CI artifact. Two local checks for refactors compare screenshots (`PIXELS=1 npx playwright test pixels`) and computed styles (`PIXELS=1 npx playwright test computed`) with a record taken on main; both matched for every step of this release.
 
 ## 1.3.2 — 2026-12-06
 

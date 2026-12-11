@@ -22,15 +22,15 @@ A Home Assistant dashboard card with eight hi-fi themes, automatic player discov
 
 ## Install
 
-### HACS (custom repository)
+### HACS
 
-**One click:** this button opens HACS in your Home Assistant with the repository filled in (it needs HACS installed and your Home Assistant address set on My Home Assistant the first time):
+The card is in the HACS default list: open HACS, search for **HiFi Music Player**, then **Download**, and reload the browser.
+
+**One click:** this button opens the card's page in HACS in your Home Assistant (it needs HACS installed and your Home Assistant address set on My Home Assistant the first time):
 
 [![Open your Home Assistant instance and open this repository inside HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=gekoul&repository=hifi-music-player-card&category=plugin)
 
-Then **Download**, and reload the browser.
-
-**By hand:**
+**If the search doesn't find it** (an older HACS, or the list not refreshed yet), add it as a custom repository:
 
 1. HACS → ⋮ → **Custom repositories** → add `https://github.com/gekoul/hifi-music-player-card`, type **Dashboard**.
 2. Install **HiFi Music Player** and reload the browser.

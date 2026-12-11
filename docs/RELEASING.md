@@ -19,36 +19,9 @@ Users update in HACS, then reload the dashboard with a full refresh.
 
 ## HACS
 
-- Installs today as a **custom repository** (type Dashboard), or through the README's one-click button:
+- In the HACS default list since 2026-12-11 ([hacs/default#15409](https://github.com/hacs/default/pull/15409)): users find it by searching **HiFi Music Player**. The README's one-click button and the custom-repository steps stay as fallbacks:
   `https://my.home-assistant.io/redirect/hacs_repository/?owner=gekoul&repository=hifi-music-player-card&category=plugin`
-- Requirements HACS checks: public GitHub repo, description, topics, README, `hacs.json` (`name`, `filename`, `render_readme`, `homeassistant`, `hide_default_branch`), the HACS validation action passing.
-
-### Default store submission (open item)
-
-Only the repository owner may submit. Steps for George:
-
-1. Open `https://github.com/hacs/default/edit/master/plugin` (GitHub forks it).
-2. Add `  "gekoul/hifi-music-player-card",` after `"geertmeersman/garmin-cards",` (the list is alphabetical, case-insensitive).
-3. Create a new branch (not master), title `Adds new plugin [gekoul/hifi-music-player-card]`, and fill the template:
-
-```
-## Checklist
-
-- [x] I've read the [publishing documentation](https://hacs.xyz/docs/publish/start).
-- [x] I've added the [HACS action](https://hacs.xyz/docs/publish/action) to my repository.
-- [ ] (For integrations only) I've added the [hassfest action](https://developers.home-assistant.io/blog/2020/04/16/hassfest/) to my repository.
-- [x] The actions are passing without any disabled checks in my repository.
-- [x] I've added a link to the action run on my repository below in the links section.
-- [x] I've created a new release of the repository after the validation actions were run successfully.
-
-## Links
-
-Link to current release: <https://github.com/gekoul/hifi-music-player-card/releases/tag/v1.0.0>
-Link to successful HACS action (without the `ignore` key): <https://github.com/gekoul/hifi-music-player-card/actions/runs/46745666198>
-Link to successful hassfest action (if integration): <>
-```
-
-Do not request reviewers (the template says such PRs are closed). If a newer release exists when submitting, link that release and its Validate run instead.
+- Requirements HACS checks on every release: public GitHub repo, description, topics, README, `hacs.json` (`name`, `filename`, `render_readme`, `homeassistant`, `hide_default_branch`), the HACS validation action passing.
 
 ### GitHub description (open item, set in the repo's About ⚙)
 
