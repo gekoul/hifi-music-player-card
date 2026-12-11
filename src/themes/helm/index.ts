@@ -82,5 +82,5 @@ export function helmWide(vm: VM): TemplateResult {
 }
 
 export const helm: ThemeDef = {
-  id: 'helm', swatch: ['#ff9c3a', '#cc99ff', '#99ccff'], accent: '#ff9c3a', meterBars: 80, outputStyle: 's', radioClock: true, radioColours: { kbps: '#99ccff', buffer: '#ffcc99' }, wide: helmWide, styles, libStyles,
+  id: 'helm', meterBars: 80, outputStyle: 's', radioClock: true, radioColours: { kbps: '#99ccff', buffer: '#ffcc99' }, wide: helmWide, styles, libStyles,
 };

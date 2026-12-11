@@ -27,5 +27,5 @@ function cassetteFrame({ root, secs }: FrameCtx) {
 }
 
 export const cassette: ThemeDef = {
-  id: 'cassette', swatch: ['#2b2d31', '#ff6b35', '#f3ead2'], accent: '#ff6b35', meterBars: 120, outputStyle: 'c', wide: cassetteWide, frame: cassetteFrame, styles,
+  id: 'cassette', meterBars: 120, outputStyle: 'c', wide: cassetteWide, frame: cassetteFrame, styles,
 };

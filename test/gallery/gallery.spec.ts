@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { load } from '../e2e/helpers';
-import { THEMES as DEFS } from '../../src/themes/registry';
+import { CATALOGUE as DEFS } from '../../src/themes/catalogue';
 
 /**
  * Screenshot gallery (`npm run gallery`): not a test, a picture of every theme, dark and light, in four states, at the

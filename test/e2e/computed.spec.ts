@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { load } from './helpers';
-import { THEMES as DEFS } from '../../src/themes/registry';
+import { CATALOGUE as DEFS } from '../../src/themes/catalogue';
 
 /**
  * Style check for refactors that move CSS: the computed style of every element in the card (and the library drawer),

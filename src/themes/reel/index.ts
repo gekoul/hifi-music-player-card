@@ -141,5 +141,5 @@ function reelTick({ root, moving, state }: TickCtx) {
 }
 
 export const reel: ThemeDef = {
-  id: 'reel', swatch: ['#c3c7cc', '#4a2e1a', '#efe6c8'], accent: '#d9b45a', meterBars: 180, needles: true, outputStyle: 'c', wide: reelWide, frame: reelFrame, tick: reelTick, styles, libStyles,
+  id: 'reel', meterBars: 180, needles: true, outputStyle: 'c', wide: reelWide, frame: reelFrame, tick: reelTick, styles, libStyles,
 };

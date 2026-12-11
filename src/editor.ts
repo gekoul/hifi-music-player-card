@@ -2,7 +2,7 @@ import { LitElement, css, html, nothing } from 'lit';
 import { buildOutputs } from './discovery';
 import { isEcho } from './alexa';
 import { LANGS } from './localize';
-import { THEMES } from './themes/registry';
+import { CATALOGUE } from './themes/catalogue';
 import type { CardConfig, HomeAssistant, OutputConfig } from './types';
 
 type Tab = 'players' | 'library' | 'look' | 'layout' | 'controls';
@@ -24,7 +24,7 @@ const LABELS: Record<string, string> = {
 };
 const sel = (options: [string, string][]) => ({ select: { mode: 'dropdown', options: options.map(([value, label]) => ({ value, label })) } });
 /** Every theme as [id, English name], in menu order (the editor is in English; the names are the translations' `en` entries). */
-const THEME_NAMES = (): [string, string][] => THEMES.map((x) => [x.id, LANGS.en[x.id] || x.id]);
+const THEME_NAMES = (): [string, string][] => CATALOGUE.map((x) => [x.id, LANGS.en[x.id] || x.id]);
 
 export class HifiMusicPlayerCardEditor extends LitElement {
   static override properties = { hass: { attribute: false }, _config: { state: true }, _tab: { state: true }, _all: { state: true } };
