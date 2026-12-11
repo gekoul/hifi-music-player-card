@@ -1,5 +1,5 @@
 import { html, nothing, type TemplateResult } from 'lit';
-import { AMBER, BRUSH, GLASS, KNOB_ALU, VFD, WELL, WOOD, knob, pos, vu } from '../../ui';
+import { BRUSH, GLASS, KNOB_ALU, VFD, WELL, WOOD, knob, pos, vu } from '../../ui';
 import { latchable, latched, marquee, outputSelect, phaseBox, spkBtn, themeToggle, txk } from '../parts';
 import type { ThemeDef, VM } from '../types';
 import { libStyles, styles } from './styles';
@@ -76,5 +76,5 @@ export function consoleWide(vm: VM): TemplateResult {
 }
 
 export const consoleTheme: ThemeDef = {
-  id: 'console', swatch: ['#6e4024', '#c6cad0', '#ffb347'], accent: AMBER, meterBars: 180, needles: true, outputStyle: 'c', wide: consoleWide, styles, libStyles,
+  id: 'console', meterBars: 180, needles: true, outputStyle: 'c', wide: consoleWide, styles, libStyles,
 };

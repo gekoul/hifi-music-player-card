@@ -6,7 +6,8 @@ import { localizer, type Localize } from './localize';
 import { cardLate, cardStyles } from './styles';
 import { drawSpectrum, specPaint, specStyle } from './spectrum';
 import { compact, outputSelect, mini, type Status, type ThemeId, type VM } from './themes';
-import { THEMES, themeIdOf, themeOf } from './themes/registry';
+import { THEMES, themeOf } from './themes/registry';
+import { CATALOGUE, metaOf, themeIdOf } from './themes/catalogue';
 import type { CardConfig, HomeAssistant, LibraryConfig, Output, PlayerView } from './types';
 import { LS, SH, SW, clamp, fmt } from './ui';
 import { WebPlayer } from './web-player';
@@ -113,7 +114,7 @@ export class HifiMusicPlayerCard extends LitElement {
   }
   /** Themes offered in the menu: `themes` from the config, else all. */
   private _themes(): ThemeId[] {
-    const all = THEMES.map((x) => x.id), want = (this._config?.themes || []).map(themeIdOf).filter((x) => all.includes(x as ThemeId)) as ThemeId[];
+    const all = CATALOGUE.map((x) => x.id), want = (this._config?.themes || []).map(themeIdOf).filter((x) => all.includes(x as ThemeId)) as ThemeId[];
     return want.length ? want : all;
   }
   /** The current theme's definition (registry.ts). */
@@ -471,7 +472,7 @@ export class HifiMusicPlayerCard extends LitElement {
 
   /** Accent colour as a concrete colour: CSS variables are resolved, anything unusable falls back to the theme colour. */
   private _accent() {
-    const def = this._def.accent;
+    const def = metaOf(this._theme).accent;
     let a = this._config.accent == null ? '' : String(this._config.accent).trim();
     const v = /^var\(\s*(--[\w-]+)/.exec(a);
     if (v) a = getComputedStyle(this).getPropertyValue(v[1]).trim();
@@ -652,7 +653,7 @@ export class HifiMusicPlayerCard extends LitElement {
       radio: R, fmt: q,
       placeholder: this._config.placeholder_art,
       fmtLine: formatLine(q), fmtShort: formatShort(q), fmtBadges: formatBadges(q),
-      themes: THEMES.filter((x) => this._themes().includes(x.id)), menuOpen: this._menu, toggleMenu: () => { this._menu = !this._menu; },
+      themes: CATALOGUE.filter((x) => this._themes().includes(x.id)), menuOpen: this._menu, toggleMenu: () => { this._menu = !this._menu; },
       toggleLibrary: () => { (this.renderRoot.querySelector('hifi-library') as any)?.toggle(); }, hasLibrary: !!this._libCfg(),
       setVol: (f) => this._sendVol(f * this._maxVol()),
       chips, short: live ? t('live').toLocaleUpperCase('el') : o?.browser ? 'BROWSER' : (an.length > 9 ? an.split(/\s+/).map((w) => w[0]).join('') : an).toLocaleUpperCase('el'),

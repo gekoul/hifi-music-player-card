@@ -35,5 +35,5 @@ export function vinylWide(vm: VM): TemplateResult {
 }
 
 export const vinyl: ThemeDef = {
-  id: 'vinyl', swatch: ['#18191c', '#f59e0b', '#d1d5db'], accent: '#f59e0b', meterBars: 120, outputStyle: 's', wide: vinylWide, styles,
+  id: 'vinyl', meterBars: 120, outputStyle: 's', wide: vinylWide, styles,
 };

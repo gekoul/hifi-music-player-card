@@ -1,5 +1,5 @@
 import { html, nothing, type TemplateResult } from 'lit';
-import { HERO, KNOB_DARK, TEAL, knob, pos } from '../../ui';
+import { HERO, KNOB_DARK, knob, pos } from '../../ui';
 import { artBox, favBtn, outputSelect, phaseBox, pressed, spkBtn, statusHTML, themeToggle, transport, txk } from '../parts';
 import type { ThemeDef, VM } from '../types';
 import { libStyles, styles } from './styles';
@@ -56,6 +56,6 @@ export function streamerWide(vm: VM): TemplateResult {
 }
 
 export const streamer: ThemeDef = {
-  id: 'streamer', swatch: ['#0c0d0f', '#3ee6c4', '#f4f6f8'], accent: TEAL, meterBars: 120, outputStyle: 's',
+  id: 'streamer', meterBars: 120, outputStyle: 's',
   wide: streamerWide, styles, libStyles,
 };

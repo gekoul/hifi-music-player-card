@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { calls, clearCalls, load } from './helpers';
-import { THEMES as DEFS } from '../../src/themes/registry';
+import { CATALOGUE as DEFS } from '../../src/themes/catalogue';
 import type { ThemeId } from '../../src/themes/types';
 
 /**

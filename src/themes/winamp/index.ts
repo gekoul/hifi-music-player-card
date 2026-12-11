@@ -57,5 +57,5 @@ export function winampWide(vm: VM): TemplateResult {
 }
 
 export const winamp: ThemeDef = {
-  id: 'winamp', swatch: ['#232333', '#00e200', '#18305a'], accent: '#00e200', stageH: 600, meterBars: 64, outputStyle: 's', wide: winampWide, styles,
+  id: 'winamp', stageH: 600, meterBars: 64, outputStyle: 's', wide: winampWide, styles,
 };

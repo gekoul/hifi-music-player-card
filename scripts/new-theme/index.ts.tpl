@@ -46,10 +46,9 @@ export function __VAR__Wide(vm: VM): TemplateResult {
 `;
 }
 
+// the menu's colours, the accent and the tags are in meta.ts
 export const __VAR__: ThemeDef = {
   id: '__ID__',
-  // the three colours the theme menu shows, and the default accent (the `accent` option overrides it)
-  swatch: ['#16181c', '__ACCENT__', '#f2f4f6'], accent: '__ACCENT__',
   // level bands the browser player measures for this theme's meters; 'c' or 's': the output picker's style on phones
   meterBars: 72, outputStyle: 's',
   wide: __VAR__Wide, styles,

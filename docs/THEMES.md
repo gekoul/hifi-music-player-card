@@ -8,7 +8,7 @@ nothing to a pull request.
 
 ```bash
 npm ci
-npm run new-theme -- tubeamp "Tube Amp" --accent "#ff7a45"
+npm run new-theme -- tubeamp "Tube Amp" --accent "#ff7a45" --tags retro,skeuomorphic
 npm run build
 node test/serve.mjs     # then open http://localhost:8790/test/harness.html?cfg={"theme":"tubeamp"}
 ```
@@ -16,8 +16,11 @@ node test/serve.mjs     # then open http://localhost:8790/test/harness.html?cfg=
 - The **id** (`tubeamp`) is what people write in their configuration (`theme: tubeamp`): 2–24 lower-case letters and
   digits, starting with a letter. The **name** ("Tube Amp") is what the theme menu and the editor show.
 - Pick a name that isn't a product or brand name.
-- `new-theme` creates `src/themes/tubeamp/index.ts` (layout and settings) and `styles.ts` (CSS), adds the theme to the
-  registry (`src/themes/registry.ts`, at the end of the menu) and to the `ThemeId` type, and puts its name in the six
+- `--tags` picks the theme's styles for the gallery's filters from a fixed list (`THEME_TAGS` in `src/themes/types.ts`:
+  retro, minimal, light, colourful, skeuomorphic). Default: minimal.
+- `new-theme` creates three files in `src/themes/tubeamp/`: `meta.ts` (menu colours, accent, tags), `index.ts` (layout
+  and settings) and `styles.ts` (CSS). It adds the theme to the catalogue (`src/themes/catalogue.ts`) and the registry
+  (`src/themes/registry.ts`), both at the end of the menu, and to the `ThemeId` type, and puts its name in the six
   translations (`src/translations/*.json`). Translate the name there if it needs it.
 - The new theme is plain on purpose, but it is complete: every control the theme contract checks is there and named
   for screen readers, in dark and light. Change how it looks; keep what it does.
@@ -25,12 +28,18 @@ node test/serve.mjs     # then open http://localhost:8790/test/harness.html?cfg=
 `test/harness.html` is the card with a mock Home Assistant (players, a playing track, the media browser). Add `&w=720`
 or `&w=400` to see the tablet and phone widths, and `"mode":"light"` to the configuration for light mode.
 
-## 2. The layout (`index.ts`)
+## 2. The layout (`index.ts`) and the catalogue entry (`meta.ts`)
 
 ```ts
+// meta.ts: what the menu, the editor and the gallery show, without the theme's code
+export const meta: ThemeMeta = { id: 'tubeamp', swatch: […], accent: '#ff7a45', tags: ['retro', 'skeuomorphic'] };
+// index.ts: the theme's code
 export function tubeampWide(vm: VM): TemplateResult { … }   // the wide layout
-export const tubeampTheme: ThemeDef = { id: 'tubeamp', swatch: […], accent: '#ff7a45', meterBars: 72, outputStyle: 's', wide: tubeampWide, styles };
+export const tubeampTheme: ThemeDef = { id: 'tubeamp', meterBars: 72, outputStyle: 's', wide: tubeampWide, styles };
 ```
+
+`meta.ts` must stay small and must not import the theme's code: the menu and the gallery load it for every theme, and
+only the theme you pick loads its code.
 
 **The stage.** The wide layout draws on a 1200 × 460 stage that the card scales to its width. `pos(x, y, w, h)` (from
 `src/ui.ts`) gives the CSS to place an element on it. A taller stage: `stageH` in the settings.
@@ -58,12 +67,19 @@ re-drawing the layout: `data-k="el"` (time played), `"rm"` (time left), `"vv"` (
 position bar, with `data-w` its width), `"rcap"` (radio mode line); canvases `data-cv="spc"` (spectrum) and
 `data-cv="mtr"` (level meters). Copy them from the template or from another theme.
 
-**Settings** (`ThemeDef` in `src/themes/types.ts`):
+**Catalogue entry** (`ThemeMeta` in `src/themes/types.ts`, in `meta.ts`):
 
 | Setting | Meaning |
 | --- | --- |
 | `swatch` | The three colours the theme menu shows. |
 | `accent` | The default accent colour; the `accent` option overrides it. In CSS: `var(--acc)`, and `var(--acc-ink)` for text on it. |
+| `tags` | Styles for the gallery's filters, from `THEME_TAGS`. |
+| `aliases` | Old ids still accepted in configurations, if the theme was ever renamed. |
+
+**Settings** (`ThemeDef` in `src/themes/types.ts`, in `index.ts`):
+
+| Setting | Meaning |
+| --- | --- |
 | `meterBars` | Level bands the browser player measures for the wide layout's meters. |
 | `outputStyle` | `'s'` or `'c'`: the output picker's look in the phone dialog. |
 | `stageH` | Height of the wide stage (default 460). |
@@ -71,7 +87,6 @@ position bar, with `data-w` its width), `"rcap"` (radio mode line); canvases `da
 | `radioClock`, `radioColours` | Radio mode: a clock instead of the elapsed time; colours of the stream-rate and buffer bars. |
 | `frame(ctx)`, `tick(ctx)` | Per-frame drawing: things that follow the position (tape counters) or move on their own (reels). See the Reel Deck. |
 | `libStyles` | CSS for the media browser drawer in this theme, if it needs its own. |
-| `aliases` | Old ids still accepted in configurations, if the theme was ever renamed. |
 
 ## 3. The CSS (`styles.ts`)
 
@@ -96,7 +111,7 @@ npx playwright test contract -g tubeamp    # just your theme's contract
 npm run gallery                            # pictures of every theme, state and width: open gallery/index.html
 ```
 
-**The theme contract** (`test/e2e/contract.spec.ts`) runs on every theme in the registry, yours included, in dark and
+**The theme contract** (`test/e2e/contract.spec.ts`) runs on every theme in the catalogue, yours included, in dark and
 light: named controls, transport, Stop, Shuffle/Repeat, position, volume, Mute, output picker, theme menu, ♥, now
 playing, the failed box with Try again, radio, contrast, reduced motion, and hidden parts. Your theme must pass all of
 it; a check it can't pass yet goes in `GAPS` at the top of that file, with the reason.

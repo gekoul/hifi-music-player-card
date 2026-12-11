@@ -29,5 +29,5 @@ export function auraWide(vm: VM): TemplateResult {
 }
 
 export const aura: ThemeDef = {
-  id: 'aura', aliases: ['aurora'], swatch: ['#0a0f19', '#00d4ff', '#ec4899'], accent: '#00d4ff', meterBars: 120, outputStyle: 's', wide: auraWide, styles,
+  id: 'aura', meterBars: 120, outputStyle: 's', wide: auraWide, styles,
 };

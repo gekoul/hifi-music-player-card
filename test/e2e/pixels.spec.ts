@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { load } from './helpers';
-import { THEMES as DEFS } from '../../src/themes/registry';
+import { CATALOGUE as DEFS } from '../../src/themes/catalogue';
 
 /**
  * Pixel check for refactors: every theme, dark and light, at the wide, compact and phone widths, compared with

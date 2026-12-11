@@ -6,8 +6,8 @@ import type { Output } from '../types';
 import type { AudioFormat } from '../quality';
 
 export type Status = 'playing' | 'paused' | 'idle' | 'unavailable';
-/** Theme ids. A configuration may also use an old spelling (see `ThemeDef.aliases`, e.g. `aurora` for `aura`); the card resolves it first.
- * `THEMES` (registry.ts) is the list of IDs accepted by the theme configuration and shown in the menu.
+/** Theme ids. A configuration may also use an old spelling (see `ThemeMeta.aliases`, e.g. `aurora` for `aura`); the card resolves it first.
+ * `CATALOGUE` (catalogue.ts) is the list of ids accepted by the theme configuration and shown in the menu.
  */
 export type ThemeId = 'streamer' | 'console' | 'helm' | 'reel' | 'winamp' | 'vinyl' | 'cassette' | 'aura';
 
@@ -96,15 +96,26 @@ export interface TickCtx {
   state: Record<string, any>;
 }
 
-/** Everything the card needs to know about a theme. */
-export interface ThemeDef {
+/** The fixed list of style tags the gallery filters by (docs/plans/1.5.0-many-themes.md, decision 2). Add to it here. */
+export const THEME_TAGS = ['retro', 'minimal', 'light', 'colourful', 'skeuomorphic'] as const;
+export type ThemeTag = typeof THEME_TAGS[number];
+
+/** What the theme menu, the editor and the catalogue know about a theme, without its code (`src/themes/<id>/meta.ts`). */
+export interface ThemeMeta {
   id: ThemeId;
-  /** the three colours the theme menu shows */
   /** old spellings still accepted in the configuration and in saved settings */
   aliases?: string[];
+  /** the three colours the theme menu shows */
   swatch: string[];
   /** default accent colour (the `accent` option overrides it) */
   accent: string;
+  /** style tags from THEME_TAGS, for the gallery's filters */
+  tags: ThemeTag[];
+}
+
+/** The theme's code: its layouts, CSS and drawing settings (`src/themes/<id>/index.ts`). */
+export interface ThemeDef {
+  id: ThemeId;
   /** height of the wide stage in stage units (width is always 1200); default 460 */
   stageH?: number;
   /** level bands asked of the browser player in the wide layout (the compact and phone layouts use 72) */
