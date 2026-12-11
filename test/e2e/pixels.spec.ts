@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { load } from './helpers';
+import { THEMES as DEFS } from '../../src/themes/registry';
 
 /**
  * Pixel check for refactors: every theme, dark and light, at the wide, compact and phone widths, compared with
@@ -9,7 +10,7 @@ import { load } from './helpers';
  */
 test.skip(!(globalThis as any).process?.env?.PIXELS, 'pixel check runs only with PIXELS=1');
 
-const THEMES = ['streamer', 'console', 'helm', 'reel', 'winamp', 'vinyl', 'cassette', 'aura'];
+const THEMES = DEFS.map((d) => d.id);
 for (const theme of THEMES) for (const mode of ['dark', 'light'] as const) for (const w of [1200, 720, 400]) {
   test(`${theme} ${mode} ${w}`, async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-12-09T12:00:00Z'));

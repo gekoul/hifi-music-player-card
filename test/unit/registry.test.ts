@@ -3,9 +3,9 @@ import { THEMES, themeIdOf, themeOf } from '../../src/themes/registry';
 import { LANGS } from '../../src/localize';
 
 describe('theme registry', () => {
-  it('lists each theme once, in menu order', () => {
+  it('lists each theme once, the built-in ones first, in menu order', () => {
     const ids = THEMES.map((x) => x.id);
-    expect(ids).toEqual(['streamer', 'console', 'helm', 'reel', 'winamp', 'vinyl', 'cassette', 'aura']);
+    expect(ids.slice(0, 8)).toEqual(['streamer', 'console', 'helm', 'reel', 'winamp', 'vinyl', 'cassette', 'aura']);
     expect(new Set(ids).size).toBe(ids.length);
   });
   it('gives every theme what the card needs: a template, its CSS, three swatch colours, an accent', () => {

@@ -2,7 +2,8 @@
 // a row per mode and state, the three widths side by side. Run by `npm run gallery` after the screenshots.
 import fs from 'node:fs';
 
-const THEMES = ['streamer', 'console', 'helm', 'reel', 'winamp', 'vinyl', 'cassette', 'aura'];
+// written by gallery.spec.ts from the registry
+const THEMES = JSON.parse(fs.readFileSync('gallery/themes.json', 'utf8'));
 const NAMES = JSON.parse(fs.readFileSync('src/translations/en.json', 'utf8'));
 const STATES = ['playing', 'paused', 'radio', 'failed'], MODES = ['dark', 'light'], WIDTHS = [1200, 720, 400];
 const have = new Set(fs.existsSync('gallery') ? fs.readdirSync('gallery') : []);
