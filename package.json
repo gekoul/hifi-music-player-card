@@ -17,7 +17,8 @@
     "test": "npm run test:unit && npm run test:e2e",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
-    "gallery": "playwright test -c playwright.gallery.config.ts && node test/gallery/index.mjs"
+    "gallery": "playwright test -c playwright.gallery.config.ts && node test/gallery/index.mjs",
+    "new-theme": "node scripts/new-theme.mjs"
   },
   "dependencies": {
     "lit": "^3.3.0"

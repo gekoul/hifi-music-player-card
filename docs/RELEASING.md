@@ -19,8 +19,8 @@ Users update in HACS, then reload the dashboard with a full refresh.
 
 ## HACS
 
-- In the HACS default list since 2026-12-11 ([hacs/default#15409](https://github.com/hacs/default/pull/15409)): users find it by searching **HiFi Music Player**. The README's one-click button and the custom-repository steps stay as fallbacks:
-  `https://my.home-assistant.io/redirect/hacs_repository/?owner=gekoul&repository=hifi-music-player-card&category=plugin`
+- In the HACS default list since 2026-12-11 ([hacs/default#15409](https://github.com/hacs/default/pull/15409)): users find it by searching **HiFi Music Player**. The README's Install button opens its page in the Marketplace (HACS):
+  `https://my.home-assistant.io/redirect/marketplace_repository/?owner=gekoul&repository=hifi-music-player-card&category=plugin`
 - Requirements HACS checks on every release: public GitHub repo, description, topics, README, `hacs.json` (`name`, `filename`, `render_readme`, `homeassistant`, `hide_default_branch`), the HACS validation action passing.
 
 ### GitHub description (open item, set in the repo's About ⚙)

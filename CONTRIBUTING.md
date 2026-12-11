@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for helping. Three kinds of help are especially welcome.
+Thank you for helping. Four kinds of help are especially welcome.
 
 ## Report how the card works with your players
 
@@ -21,6 +21,10 @@ To add a language:
 To fix a translation, edit the value in that language's file and open a pull request. Short labels (`prev`, `next`, `fav_short`, the switch names) appear on small keys: keep them short.
 
 The card picks the language of the Home Assistant user, and `language:` in the card's settings overrides it. Missing keys fall back to English.
+
+## Make a theme
+
+`npm run new-theme -- <id> "Name"` starts a complete theme in `src/themes/<id>/`. [docs/THEMES.md](docs/THEMES.md) explains the rest, from the layout to the pull request.
 
 ## Code
 

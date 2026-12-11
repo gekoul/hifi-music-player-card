@@ -1,12 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
 import { load } from '../e2e/helpers';
+import { THEMES as DEFS } from '../../src/themes/registry';
 
 /**
  * Screenshot gallery (`npm run gallery`): not a test, a picture of every theme, dark and light, in four states, at the
  * wide, tablet and phone widths. Writes gallery/<theme>-<mode>-<state>-<width>.png; test/gallery/index.mjs then writes
  * gallery/index.html. CI uploads the folder on pull requests, so a reviewer can see every theme without running anything.
  */
-const THEMES = ['streamer', 'console', 'helm', 'reel', 'winamp', 'vinyl', 'cassette', 'aura'];
+const THEMES = DEFS.map((d) => d.id);
+// the theme list, in menu order, for index.mjs (which can't read the TypeScript registry); no Node types in this project, hence getBuiltinModule
+const fs = (globalThis as any).process.getBuiltinModule('fs');
+fs.mkdirSync('gallery', { recursive: true });
+fs.writeFileSync('gallery/themes.json', JSON.stringify(THEMES));
 const STATES = ['playing', 'paused', 'radio', 'failed'] as const;
 const MA = 'media_player.wiim_pro_6a20';
 

@@ -1,5 +1,7 @@
 // Minimal Home Assistant frontend types used by the card.
 
+import type { ThemeId } from './themes/types';
+
 export interface HassEntity {
   entity_id: string;
   state: string;
@@ -94,9 +96,10 @@ export interface CardConfig {
   unavailable?: 'dim' | 'hide';
   browser_player?: boolean;
 
-  theme?: 'streamer' | 'console' | 'helm' | 'reel' | 'winamp' | 'vinyl' | 'cassette' | 'aura' | 'aurora';
+  /** a theme id (see src/themes/registry.ts), or an old spelling such as `aurora` */
+  theme?: ThemeId | 'aurora';
   /** themes offered in the theme menu (default: all) */
-  themes?: ('streamer' | 'console' | 'helm' | 'reel' | 'winamp' | 'vinyl' | 'cassette' | 'aura' | 'aurora')[];
+  themes?: (ThemeId | 'aurora')[];
   theme_switch?: boolean;
   remember_theme?: boolean;
   mode?: 'auto' | 'dark' | 'light';

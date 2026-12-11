@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Install button** in the README: it opens the card in your Home Assistant's Marketplace (HACS), where you press Download. The old buttons and the custom-repository steps are gone.
+- **Make your own theme:** `npm run new-theme -- <id> "Name"` starts a complete theme (every control the theme contract checks, dark and light), and [docs/THEMES.md](docs/THEMES.md) explains the rest.
+- Internal: the tablet and phone layouts carry the theme id (`data-theme`), so a theme can style them. The tests and the gallery take the theme list from the registry, so a new theme is tested and pictured without editing them.
+
 ## 1.4.0 — 2026-12-11
 
 Themes are rebuilt as modules, one folder each, so a new theme can be added without touching the card. Nothing changes on screen except the fixes below.

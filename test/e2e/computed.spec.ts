@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { load } from './helpers';
+import { THEMES as DEFS } from '../../src/themes/registry';
 
 /**
  * Style check for refactors that move CSS: the computed style of every element in the card (and the library drawer),
@@ -15,7 +16,7 @@ test.skip(!env.PIXELS, 'style check runs only with PIXELS=1');
 const fs = (globalThis as any).process?.getBuiltinModule?.('fs');
 
 const DIR = 'test/e2e/computed.spec.ts-snapshots';
-const THEMES = ['streamer', 'console', 'helm', 'reel', 'winamp', 'vinyl', 'cassette', 'aura'];
+const THEMES = DEFS.map((d) => d.id);
 const STATES = ['base', 'menu', 'speakers', 'library'] as const;
 
 /** FNV-1a over the style text with lengths rounded to 0.1 px (sub-pixel text widths vary between runs); the same function runs in the page and here. */

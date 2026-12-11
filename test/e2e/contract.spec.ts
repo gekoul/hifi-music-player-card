@@ -1,13 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
 import { calls, clearCalls, load } from './helpers';
+import { THEMES as DEFS } from '../../src/themes/registry';
+import type { ThemeId } from '../../src/themes/types';
 
 /**
  * The theme contract: what every theme must offer in its wide layout, checked the same way for every theme
  * in dark and light. Controls are found by their accessible name (what a screen reader says), never by a
  * theme's class names, so a theme passes only if its controls are named and behave like everyone else's.
  */
-const THEMES = ['streamer', 'console', 'helm', 'reel', 'winamp', 'vinyl', 'cassette', 'aura'] as const;
-type Theme = typeof THEMES[number];
+/** every theme in the registry, a new one included */
+const THEMES = DEFS.map((d) => d.id);
+type Theme = ThemeId;
 type Check = 'names' | 'transport' | 'stop' | 'switches' | 'no-switches' | 'seek' | 'volume' | 'mute' | 'output' | 'menu'
   | 'favourite' | 'now-playing' | 'failed' | 'radio' | 'contrast' | 'motion' | 'hidden';
 

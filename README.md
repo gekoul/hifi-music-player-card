@@ -1,6 +1,6 @@
 # HiFi Music Player card
 
-[![Open your Home Assistant instance and open this repository inside HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=gekoul&repository=hifi-music-player-card&category=plugin)
+[![Install in Home Assistant](https://img.shields.io/badge/Install%20in-Home%20Assistant-41BDF5?style=for-the-badge&logo=homeassistant&logoColor=white)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gekoul&repository=hifi-music-player-card&category=plugin)
 
 A Home Assistant dashboard card with eight hi-fi themes, automatic player discovery and a built-in media browser. Pick a theme from the menu on the card.
 
@@ -22,18 +22,13 @@ A Home Assistant dashboard card with eight hi-fi themes, automatic player discov
 
 ## Install
 
-### HACS
+### Marketplace (HACS)
 
-The card is in the HACS default list: open HACS, search for **HiFi Music Player**, then **Download**, and reload the browser.
+[![Install in Home Assistant](https://img.shields.io/badge/Install%20in-Home%20Assistant-41BDF5?style=for-the-badge&logo=homeassistant&logoColor=white)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gekoul&repository=hifi-music-player-card&category=plugin)
 
-**One click:** this button opens the card's page in HACS in your Home Assistant (it needs HACS installed and your Home Assistant address set on My Home Assistant the first time):
+The button opens the card in your Home Assistant's Marketplace (HACS): press **Download**, then reload the browser. The first time, My Home Assistant asks for your Home Assistant address.
 
-[![Open your Home Assistant instance and open this repository inside HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=gekoul&repository=hifi-music-player-card&category=plugin)
-
-**If the search doesn't find it** (an older HACS, or the list not refreshed yet), add it as a custom repository:
-
-1. HACS → ⋮ → **Custom repositories** → add `https://github.com/gekoul/hifi-music-player-card`, type **Dashboard**.
-2. Install **HiFi Music Player** and reload the browser.
+Or open the Marketplace (HACS) yourself, search for **HiFi Music Player**, and **Download** it.
 
 ### Manual
 
@@ -108,6 +103,16 @@ Every theme has dark and light colours: `mode: light`, or `mode: auto` to follow
 - **Spectrum styles**: `spectrum_style: led` draws rows of LED dots, `mirror` a line mirrored around the centre; `bars` is the default.
 
 The **theme menu** (top right of the card) switches between them; each browser remembers its choice. Limit the menu with `themes`, hide it with `theme_switch: false`. Each theme has its own layout for wide cards, tablets (compact) and phones (mini).
+
+### Make your own theme
+
+A theme is one folder of code: its layout for wide cards, its CSS and a few settings. The card does the rest (players, media browser, meters, errors, translations, the theme menu). One command starts a complete theme to build on:
+
+```bash
+npm run new-theme -- tubeamp "Tube Amp" --accent "#ff7a45"
+```
+
+[docs/THEMES.md](docs/THEMES.md) explains the layout, the CSS, the checks every theme must pass, and how to send it as a pull request.
 
 ## Options
 
@@ -352,6 +357,7 @@ npm ci
 npm run build      # dist/hifi-music-player-card.js
 npm run watch
 npm test           # unit tests (Vitest) and browser tests (Playwright, test/harness.html with a mock Home Assistant)
+npm run new-theme  # start a new theme: see docs/THEMES.md
 ```
 
 How the code is organised, the requirements behind it and the release process: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md), [docs/RELEASING.md](docs/RELEASING.md). [CLAUDE.md](CLAUDE.md) has the working rules for AI coding agents (Claude Code).
