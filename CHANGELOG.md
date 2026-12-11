@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.4.0 — 2026-12-10
+## 1.4.0 — 2026-12-11
 
 Themes are rebuilt as modules, one folder each, so a new theme can be added without touching the card. Nothing changes on screen except the fixes below.
 
