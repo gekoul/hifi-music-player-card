@@ -28,4 +28,6 @@ export const styles = css`
 .light .__ID__ .__ID__-album,.light .__ID__ .__ID__-status,.light .__ID__ .__ID__-label,.light .__ID__ .__ID__-time{color:#5d656d}
 .light .__ID__ .__ID__-key{background:#e3e6ea;color:#15171a}
 .light .__ID__ .__ID__-key.big{background:var(--acc);color:var(--acc-ink)}
+.light .__ID__ .tbtn{color:#33393f;background:rgba(0,0,0,.06);box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)}
+.light .__ID__ .osel.s{background:#fff;color:#15171a;border-color:rgba(0,0,0,.15)}
 `;

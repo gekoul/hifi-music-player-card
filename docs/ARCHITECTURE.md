@@ -7,7 +7,7 @@ One ES module, `dist/hifi-music-player-card.js`, built by Rollup from `src/` (Ty
 | File | Role |
 | --- | --- |
 | `hifi-music-player-card.ts` | The card (LitElement). Config, output selection, layout choice, view model (`_vm()`), actions (play, volume, seek), the frame loop that draws times, meters and spectrum, radio mode, connecting/error states. |
-| `themes.ts` | The layouts every theme shares: `compact` (tablet) and `mini` (phone row). |
+| `themes.ts` | The layouts every theme shares: `compact` (tablet) and `mini` (phone row). Their root carries `data-theme=<id>` for a theme's own rules. |
 | `themes/types.ts` | `VM` (everything a theme draws from: player state and the actions its controls call), `Status`, `ThemeId`, and `ThemeDef` / `FrameCtx` / `TickCtx` (what a theme declares). |
 | `themes/registry.ts` | `THEMES`: one `ThemeDef` per theme, in menu order (the first is the fallback): menu swatch, default accent, wide stage height, meter bands, VU needles, phone output-picker style, radio clock and colours, the wide template, and optional `frame` / `tick` hooks the card's loops call (the Reel's counter, tape packs and turning reels, the Cassette counter). `themeOf(id)` looks one up; `themeIdOf(name)` turns a configured or saved name into an id (aliases such as `aurora` → `aura`). The card reads everything theme-specific from here; it has no `_theme === '…'` checks. |
 | `themes/<id>/` | One folder per theme (`streamer`, `console`, `helm`, `reel`, `winamp`, `vinyl`, `cassette`, `aura`): `index.ts` holds the wide template and the theme's `ThemeDef` (Reel: also the reel geometry and its frame/tick hooks; Cassette: its counter hook); `styles.ts` holds the theme's CSS for the card (`styles`, all layouts, dark and light) and, where it has any, for the library drawer (`libStyles`). |
@@ -46,6 +46,10 @@ One ES module, `dist/hifi-music-player-card.js`, built by Rollup from `src/` (Ty
 ## Storage (localStorage, per browser)
 
 Keys are `hifi_mpc_<name>:<card id>`, where the card id is `key` from the config, or `output_helper`/`entity`, or a hash of the player settings: `out` (selected output), `theme`, `light` (meter light), `lib` with suffixes `:path`, `:open`, `:fold`, `:recent`. The browser player keeps its volume in `hifi_mpc_browser_vol`. Station lookups are cached for 30 days.
+
+## Making a theme
+
+`npm run new-theme -- <id> "Name"` (`scripts/new-theme.mjs`, templates in `scripts/new-theme/`) creates `src/themes/<id>/` and adds the theme to the registry, the `ThemeId` type and the translations. [THEMES.md](THEMES.md) is the guide.
 
 ## Tests
 

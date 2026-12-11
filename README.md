@@ -104,6 +104,16 @@ Every theme has dark and light colours: `mode: light`, or `mode: auto` to follow
 
 The **theme menu** (top right of the card) switches between them; each browser remembers its choice. Limit the menu with `themes`, hide it with `theme_switch: false`. Each theme has its own layout for wide cards, tablets (compact) and phones (mini).
 
+### Make your own theme
+
+A theme is one folder of code: its layout for wide cards, its CSS and a few settings. The card does the rest (players, media browser, meters, errors, translations, the theme menu). One command starts a complete theme to build on:
+
+```bash
+npm run new-theme -- tubeamp "Tube Amp" --accent "#ff7a45"
+```
+
+[docs/THEMES.md](docs/THEMES.md) explains the layout, the CSS, the checks every theme must pass, and how to send it as a pull request.
+
 ## Options
 
 YAML reference. All of it is also in the editor.
@@ -347,6 +357,7 @@ npm ci
 npm run build      # dist/hifi-music-player-card.js
 npm run watch
 npm test           # unit tests (Vitest) and browser tests (Playwright, test/harness.html with a mock Home Assistant)
+npm run new-theme  # start a new theme: see docs/THEMES.md
 ```
 
 How the code is organised, the requirements behind it and the release process: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md), [docs/RELEASING.md](docs/RELEASING.md). [CLAUDE.md](CLAUDE.md) has the working rules for AI coding agents (Claude Code).
