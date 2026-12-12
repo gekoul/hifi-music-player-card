@@ -2,7 +2,11 @@ import { LitElement, css, html, nothing } from 'lit';
 import { buildOutputs } from './discovery';
 import { isEcho } from './alexa';
 import { LANGS } from './localize';
-import { CATALOGUE } from './themes/catalogue';
+import { CATALOGUE, themeIdOf } from './themes/catalogue';
+import { THEMES } from './themes/registry';
+import { THEME_TAGS, type ThemeTag } from './themes/types';
+import { galleryMatches } from './gallery';
+import type { Localize } from './localize';
 import type { CardConfig, HomeAssistant, OutputConfig } from './types';
 
 type Tab = 'players' | 'library' | 'look' | 'layout' | 'controls';
@@ -25,12 +29,27 @@ const LABELS: Record<string, string> = {
 const sel = (options: [string, string][]) => ({ select: { mode: 'dropdown', options: options.map(([value, label]) => ({ value, label })) } });
 /** Every theme as [id, English name], in menu order (the editor is in English; the names are the translations' `en` entries). */
 const THEME_NAMES = (): [string, string][] => CATALOGUE.map((x) => [x.id, LANGS.en[x.id] || x.id]);
+/** The editor's texts for the theme gallery: the English translations the card's gallery uses. */
+const EN = ((k: string, p?: Record<string, string>) => Object.entries(p || {}).reduce((s, [a, b]) => s.replace(`{${a}}`, b), (LANGS.en as Record<string, string>)[k] || k)) as unknown as Localize;
+const PIN = html`<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M15 3l6 6-2.5.8-4 4 .7 4.7-2 2-4-4-5.2 5.2-1-1L8.2 15.5l-4-4 2-2 4.7.7 4-4z"/></svg>`;
+/** Arrow keys between the gallery's tiles (up and down by a row of the grid). */
+const tileKeys = (e: KeyboardEvent) => {
+  const bs = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('.em')], i = bs.indexOf(e.target as HTMLElement);
+  if (i < 0) return;
+  const cols = Math.max(1, bs.filter((x) => x.offsetTop === bs[0].offsetTop).length);
+  const to = ({ ArrowRight: i + 1, ArrowLeft: i - 1, ArrowDown: i + cols, ArrowUp: i - cols } as Record<string, number>)[e.key];
+  if (to === undefined) return;
+  e.preventDefault(); bs[Math.min(Math.max(to, 0), bs.length - 1)].focus();
+};
 
 export class HifiMusicPlayerCardEditor extends LitElement {
-  static override properties = { hass: { attribute: false }, _config: { state: true }, _tab: { state: true }, _all: { state: true } };
+  static override properties = { hass: { attribute: false }, _config: { state: true }, _tab: { state: true }, _all: { state: true }, _tq: { state: true }, _ttag: { state: true } };
   hass?: HomeAssistant;
   private _config!: CardConfig;
   private _tab: Tab = 'players';
+  /** the theme gallery's search and style filter */
+  private _tq = '';
+  private _ttag = '';
   /** basic page or every setting (remembered per browser) */
   private _all = (() => { try { return localStorage.getItem('hifi_mpc_editor') === 'all'; } catch { return false; } })();
   private _setAll(v: boolean) { this._all = v; try { localStorage.setItem('hifi_mpc_editor', v ? 'all' : 'basic'); } catch { /* not kept */ } }
@@ -211,10 +230,41 @@ export class HifiMusicPlayerCardEditor extends LitElement {
       ${this._form({ enabled: on }, [{ name: 'enabled', selector: { boolean: {} } }], (v) => this._set(['library'], v.enabled ? (typeof l === 'object' ? l : undefined) : false))}
       ${on ? this._folders() : nothing}`;
   }
+  /**
+   * The card's themes without YAML: a strip of the pinned ones (`themes`, in menu order: arrows reorder, ✕ unpins) and a
+   * gallery of every theme, as on the card: a tap makes a theme the default (`theme`), the pin key pins it.
+   */
+  private _themePicker() {
+    const c = this._config, all = CATALOGUE.map((x) => x.id) as string[];
+    const pinned = [...new Set((c.themes || []).map(themeIdOf))].filter((x) => all.includes(x));
+    const pins = pinned.length ? pinned : THEMES.map((x) => x.id as string);
+    const offered = c.theme_gallery === false ? pins : all, want = themeIdOf(c.theme);
+    const def = offered.includes(want) ? want : pins[0];
+    const setPins = (p: string[]) => this._set(['themes'], p);
+    const move = (i: number, d: number) => { const p = [...pinned]; [p[i], p[i + d]] = [p[i + d], p[i]]; setPins(p); };
+    const sw = (id: string) => html`<span class="sw">${(CATALOGUE.find((x) => x.id === id)?.swatch || []).map((k) => html`<i style="background:${k}"></i>`)}</span>`;
+    const badge = html`<span class="dflt">default</span>`;
+    const list = galleryMatches({ t: EN, themes: CATALOGUE, query: this._tq, tag: this._ttag });
+    return html`<div class="sub">Pinned themes <span class="hint">at the top of the theme menu, in this order</span></div>
+      <div class="pins">${pinned.length ? pinned.map((id, i) => html`<span class="pc">${sw(id)}${EN(id as any)}${id === def ? badge : nothing}
+        <button type="button" aria-label="Move ${EN(id as any)} earlier" ?disabled=${i === 0} @click=${() => move(i, -1)}>‹</button>
+        <button type="button" aria-label="Move ${EN(id as any)} later" ?disabled=${i === pinned.length - 1} @click=${() => move(i, 1)}>›</button>
+        <button type="button" aria-label="Unpin ${EN(id as any)}" @click=${() => setPins(pinned.filter((x) => x !== id))}>✕</button></span>`)
+        : html`<p class="hint">None pinned: the theme menu lists the eight built-in themes.</p>`}</div>
+      ${want && c.theme && !offered.includes(want) ? html`<p class="hint warn">With "Offer every theme" off, the card uses ${EN(def as any)} (the first pinned theme) instead of ${EN(want as any)}.</p>` : nothing}
+      <div class="sub">All themes <span class="hint">tap a tile to make it the default; the pin key pins it</span></div>
+      <input class="tq" type="search" .value=${this._tq} placeholder=${EN('gallery_search')} aria-label=${EN('gallery_search')} @input=${(e: Event) => { this._tq = (e.target as HTMLInputElement).value; }}>
+      <div class="tags" role="group" aria-label=${EN('gallery_styles')}>${(['', ...THEME_TAGS] as ('' | ThemeTag)[]).map((g) => html`<button type="button" class=${this._ttag === g ? 'on' : ''}
+        aria-pressed=${this._ttag === g} @click=${() => { this._ttag = g; }}>${g ? EN(`tag_${g}`) : EN('gallery_any')}</button>`)}</div>
+      ${this._tq || this._ttag ? html`<p class="hint" role="status">${list.length ? EN('gallery_found', { n: String(list.length) }) : EN('gallery_none')}</p>` : nothing}
+      <div class="eg" role="list" aria-label="All themes" @keydown=${tileKeys}>${list.map((x) => { const on = pinned.includes(x.id); return html`<div role="listitem" class="et ${x.id === def ? 'd' : ''}">
+        <button type="button" class="em" aria-pressed=${x.id === def} aria-label="${EN(x.id)}: make it the default" @click=${() => this._set(['theme'], x.id)}>${sw(x.id)}
+          <span class="nm2">${EN(x.id)}${x.id === def ? badge : nothing}</span></button>
+        <button type="button" class="pk ${on ? 'on' : ''}" aria-pressed=${on} aria-label="Pin ${EN(x.id)}" @click=${() => setPins(on ? pinned.filter((p) => p !== x.id) : [...pinned, x.id])}>${PIN}</button>
+      </div>`; })}</div>`;
+  }
   private _look() {
-    return html`${this._form({ ...this._config, theme_switch: this._config.theme_switch !== false, theme_gallery: this._config.theme_gallery !== false, remember_theme: this._config.remember_theme !== false }, [
-      { name: 'theme', selector: sel(THEME_NAMES()) },
-      { name: 'themes', selector: { select: { multiple: true, mode: 'list', options: THEME_NAMES().map(([value, label]) => ({ value, label })) } } },
+    return html`${this._themePicker()}${this._form({ ...this._config, theme_switch: this._config.theme_switch !== false, theme_gallery: this._config.theme_gallery !== false, remember_theme: this._config.remember_theme !== false }, [
       { name: 'theme_switch', selector: { boolean: {} } },
       { name: 'theme_gallery', selector: { boolean: {} } },
       { name: 'remember_theme', selector: { boolean: {} } },
@@ -298,6 +348,27 @@ input[type=text]{flex:1;min-width:0;padding:8px;border-radius:6px;border:1px sol
 input[type=color]{width:40px;height:34px;padding:2px;border:1px solid var(--divider-color);border-radius:6px;background:none;cursor:pointer}
 code{font-size:11px}
 ha-form{display:block;margin-bottom:12px}
+.sub .hint{display:inline;font-weight:400;margin-left:4px}
+.hint.warn{color:var(--warning-color,#b26a00);margin:4px 0 8px}
+.pins{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+.pc{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--divider-color);border-radius:16px;padding:2px 4px 2px 8px;font-size:13px}
+.pc button{border:none;background:none;color:var(--secondary-text-color);cursor:pointer;min-width:28px;min-height:28px;border-radius:14px;font-size:15px}
+.pc button:disabled{opacity:.3;cursor:default}
+.sw{display:inline-flex;width:24px;height:12px;border-radius:3px;overflow:hidden;flex:none}.sw i{flex:1}
+.dflt{font-size:11px;padding:1px 6px;border-radius:8px;background:var(--primary-color);color:var(--text-primary-color,#fff)}
+input[type=search].tq{width:100%;box-sizing:border-box;padding:8px;border-radius:6px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color);font:inherit}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.tags button{border:1px solid var(--divider-color);background:none;border-radius:14px;padding:4px 10px;min-height:28px;cursor:pointer;color:var(--primary-text-color);font:inherit;font-size:12px}
+.tags button.on{background:var(--primary-color);border-color:var(--primary-color);color:var(--text-primary-color,#fff)}
+.eg{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:4px 0 16px}
+.et{position:relative;border:1px solid var(--divider-color);border-radius:10px;overflow:hidden;content-visibility:auto;contain-intrinsic-size:auto 84px}
+.et.d{border:2px solid var(--primary-color)}
+.em{display:flex;flex-direction:column;width:100%;border:none;background:none;padding:0;cursor:pointer;color:var(--primary-text-color);font:inherit;text-align:left}
+.em .sw{width:100%;height:44px;border-radius:0}
+.em .nm2{display:flex;justify-content:space-between;align-items:center;gap:4px;padding:6px 8px;font-size:13px}
+.pk{position:absolute;top:6px;right:6px;width:28px;height:28px;border-radius:14px;border:none;background:rgba(0,0,0,.55);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.pk.on{background:#fff;color:#111;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+.em:focus-visible,.pk:focus-visible,.pc button:focus-visible,.tags button:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px}
 `;
 }
 

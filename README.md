@@ -81,7 +81,7 @@ Everything can be set in the visual editor (edit the dashboard, click the card, 
 - the Echo radio switch, when one of your players is an Echo;
 - the media browser on or off, and its pinned folders (add, rename, reorder, remove).
 
-**All settings** shows every option in five tabs: Players, Library, Look, Layout and Controls. The editor remembers which view you used last.
+**All settings** shows every option in five tabs: Players, Library, Look, Layout and Controls. The editor remembers which view you used last. On **Look**, the card's themes are chosen in a gallery like the card's own: tap a tile to make it the default theme, use its pin key to pin it to the top of the theme menu, and reorder or unpin the pinned themes in the strip above.
 
 ## Themes
 
