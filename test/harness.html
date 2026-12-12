@@ -5,7 +5,13 @@
 customElements.define('ha-card', class extends HTMLElement {});
 customElements.define('ha-icon', class extends HTMLElement { static get observedAttributes(){return ['icon']} attributeChangedCallback(){ this.textContent='♪'; this.style.cssText='font-size:12px;color:#888'; } });
 </script>
-<script type="module" src="../dist/hifi-music-player-card.js"></script>
+<script>
+// ?build=test loads the browser tests' build (test/build/: the card plus the test-only themes, each in its own file)
+// the way Home Assistant loads a card resource, with a ?v=… query; otherwise the card in dist/
+document.write(new URLSearchParams(location.search).get('build') === 'test'
+  ? '<script type="module" src="../test/build/hifi-music-player-card.js?v=1.0-test"><\/script>'
+  : '<script type="module" src="../dist/hifi-music-player-card.js"><\/script>');
+</script>
 </head><body><div id="w"></div>
 <script type="module">
 const q = new URLSearchParams(location.search);

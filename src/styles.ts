@@ -13,6 +13,8 @@ ha-card.bg-card{background:var(--ha-card-background,var(--card-background-color)
 button{font-family:var(--hf);border:none;padding:0;cursor:pointer;outline:none;color:inherit}
 button:focus-visible,select:focus-visible,[role=slider]:focus-visible{box-shadow:0 0 0 2px #7dd3fc!important;outline:none}
 .empty{padding:24px;text-align:center;color:var(--secondary-text-color)}
+/* a theme whose file could not be loaded (loader.ts) */
+.tnote{margin:8px 12px;padding:8px 12px;border-radius:8px;font-size:13px;line-height:1.4;background:rgba(219,68,55,.14);color:var(--primary-text-color);border:1px solid rgba(219,68,55,.45)}
 
 /* theme menu */
 .tmenu{position:relative;display:inline-block}

@@ -42,8 +42,9 @@ describe('theme catalogue', () => {
 });
 
 describe('theme code (registry)', () => {
-  it('has the code of every theme in the catalogue, in the same order', () => {
-    expect(THEMES.map((d) => d.id)).toEqual(CATALOGUE.map((m) => m.id));
+  it('has the code of the eight built-in themes, in the catalogue\'s order; every other theme is a file of its own (loader.ts)', () => {
+    expect(THEMES.map((d) => d.id)).toEqual(BUILT_IN);
+    expect(CATALOGUE.slice(0, THEMES.length).map((m) => m.id)).toEqual(BUILT_IN);
   });
   it('gives every theme what the card needs: a template, its CSS, meter bands', () => {
     for (const d of THEMES) {

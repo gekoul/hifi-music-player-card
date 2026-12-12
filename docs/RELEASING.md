@@ -12,7 +12,7 @@
 2. Add the `CHANGELOG.md` entry `## X.Y.Z — YYYY-MM-DD`; update README for any new option or behaviour.
 3. `npm run build` (the version is baked into `dist/`), `npm test`, commit `dist/` with the rest.
 4. Open a PR; wait for Validate; merge (squash).
-5. The **Release** workflow (on `package.json` changes on `main`) sees an untagged version, runs the tests again, tags `vX.Y.Z` and publishes a GitHub release with `dist/hifi-music-player-card.js` and generated notes.
+5. The **Release** workflow (on `package.json` changes on `main`) sees an untagged version, runs the tests again, tags `vX.Y.Z` and publishes a GitHub release with every `dist/*.js` (the card and each theme file, `hifi-theme-<id>.<hash>.js`; HACS installs all of a release's files, flat, next to each other) and generated notes.
 6. Check: the release exists, is (or is not) a pre-release as intended, and its asset reports the right version (`console.info` banner, `MUSIC-PLAYER-CARD`, in the browser console).
 
 Users update in HACS, then reload the dashboard with a full refresh.

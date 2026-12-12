@@ -25,6 +25,7 @@
   "back": "Retour",
   "forward": "Avance",
   "theme": "Thème",
+  "theme_missing": "Le thème « {theme} » n’a pas pu être chargé : son fichier {file} est absent ou ne s’est pas chargé. Réinstallez la carte ou choisissez un autre thème.",
   "streamer": "Streamer",
   "console": "VU Console",
   "left": "Gauche",

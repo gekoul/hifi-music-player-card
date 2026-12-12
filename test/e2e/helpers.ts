@@ -5,6 +5,8 @@ export async function load(page: Page, cfg: Record<string, unknown> = {}, width 
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto(`/test/harness.html?w=${width}&cfg=${encodeURIComponent(JSON.stringify(cfg))}${extra}`);
   await page.waitForFunction(() => (window as any).el?.shadowRoot?.querySelector('ha-card'));
+  // a theme outside the card file shows once its file has loaded (or failed)
+  await page.waitForFunction(() => { const e = (window as any).el; return e._theme === e._want || !!e._themeNote; });
   return errors;
 }
 export const calls = (page: Page) => page.evaluate(() => (window as any).calls.filter((c: any[]) => c[0] !== 'ws').map((c: any[]) => [c[0], c[1], c[2]]));

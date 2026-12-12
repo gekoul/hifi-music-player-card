@@ -32,8 +32,10 @@ Or open the Marketplace (HACS) yourself, search for **HiFi Music Player**, and *
 
 ### Manual
 
-Copy `dist/hifi-music-player-card.js` to `/config/www/` and add it as a dashboard resource:
-`/local/hifi-music-player-card.js` (JavaScript module).
+Copy every `.js` file of the release (`hifi-music-player-card.js`, and the theme files `hifi-theme-*.js` if it has any) to
+the same folder, for example `/config/www/`, and add the card as a dashboard resource:
+`/local/hifi-music-player-card.js` (JavaScript module). The card loads a theme file from next to itself when the theme is
+picked.
 
 Requires Home Assistant **2026.10** or newer.
 
