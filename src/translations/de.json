@@ -25,6 +25,7 @@
   "back": "Zurück",
   "forward": "Vor",
   "theme": "Design",
+  "theme_missing": "Das Design „{theme}“ konnte nicht geladen werden: Die Datei {file} fehlt oder wurde nicht geladen. Installiere die Karte neu oder wähle ein anderes Design.",
   "streamer": "Streamer",
   "console": "VU Console",
   "left": "Links",

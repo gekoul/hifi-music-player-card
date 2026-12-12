@@ -19,9 +19,13 @@ node test/serve.mjs     # then open http://localhost:8790/test/harness.html?cfg=
 - `--tags` picks the theme's styles for the gallery's filters from a fixed list (`THEME_TAGS` in `src/themes/types.ts`:
   retro, minimal, light, colourful, skeuomorphic). Default: minimal.
 - `new-theme` creates three files in `src/themes/tubeamp/`: `meta.ts` (menu colours, accent, tags), `index.ts` (layout
-  and settings) and `styles.ts` (CSS). It adds the theme to the catalogue (`src/themes/catalogue.ts`) and the registry
-  (`src/themes/registry.ts`), both at the end of the menu, and to the `ThemeId` type, and puts its name in the six
-  translations (`src/translations/*.json`). Translate the name there if it needs it.
+  and settings) and `styles.ts` (CSS). It adds the theme to the catalogue (`src/themes/catalogue.ts`, at the end of the
+  menu) and to the `ThemeId` type, and puts its name in the six translations (`src/translations/*.json`). Translate the
+  name there if it needs it.
+- Your theme is **not** in the card file: `npm run build` makes it a file of its own next to the card,
+  `dist/hifi-theme-tubeamp.<hash>.js`, which the card loads the first time someone picks the theme. So a card with
+  hundreds of themes stays as small as one with eight. Only the eight built-in themes are in the card file
+  (`src/themes/registry.ts`); don't add yours there.
 - The new theme is plain on purpose, but it is complete: every control the theme contract checks is there and named
   for screen readers, in dark and light. Change how it looks; keep what it does.
 
@@ -40,6 +44,10 @@ export const tubeampTheme: ThemeDef = { id: 'tubeamp', meterBars: 72, outputStyl
 
 `meta.ts` must stay small and must not import the theme's code: the menu and the gallery load it for every theme, and
 only the theme you pick loads its code.
+
+**What a theme may import:** `lit`, `src/ui.ts` (`'../../ui'`), the parts (`'../parts'`), types (`'../types'`), and
+files in its own folder. Nothing else: a theme file gets Lit, ui.ts and the parts from the card when it is loaded, so
+it carries no copy of them, and the build stops with an error if a theme imports anything else.
 
 **The stage.** The wide layout draws on a 1200 × 460 stage that the card scales to its width. `pos(x, y, w, h)` (from
 `src/ui.ts`) gives the CSS to place an element on it. A taller stage: `stageH` in the settings.

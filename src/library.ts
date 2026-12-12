@@ -9,6 +9,7 @@ import { SKILL_HELP, ampTwin, dismissNotice, isEcho, knownRadioOnly, markRadioOn
 import { forgetStation, normStation, radioCandidates, radioStreams, type HaRadio } from './radio';
 import { formatBadges, fromJellyHA, fromPath, type AudioFormat } from './quality';
 import { THEMES } from './themes/registry';
+import { adoptCss, codeOf } from './themes/loader';
 import { needsFresh } from './signed';
 
 /** When this page last reconnected to Home Assistant (0 = not since it loaded): a restart invalidates signed addresses. */
@@ -159,6 +160,8 @@ export class HifiLibrary extends LitElement {
     void this.updateComplete.then(() => this.renderRoot.querySelector(`.r[data-c="${ci}"][data-r="${ri}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
   }
   protected override updated(ch: PropertyValues) {
+    // a theme loaded from its own file brings its library CSS with it
+    if (ch.has('theme')) { const d = codeOf(this.theme); if (d?.libStyles && !THEMES.includes(d)) adoptCss(this.renderRoot, [d.libStyles.styleSheet], true); }
     if (ch.has('_cols') && this._inited) { NAV.set(this.storeKey, this._cols); if (this._pathReady) this._savePath(); }
     // follow when the track changes, and once the columns have loaded (after opening, or coming back to the page)
     if (ch.has('now') || ch.has('_cols') || ch.has('_open')) this._followNow();

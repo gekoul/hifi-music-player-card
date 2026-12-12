@@ -36,7 +36,7 @@ jobs:
         run: npm run typecheck && npm run build && npm run test:unit
       - name: dist matches the source
         if: steps.v.outputs.exists == 'false'
-        run: git diff --exit-code -- dist/
+        run: git diff --exit-code -- dist/ && test -z "$(git status --porcelain -- dist/)"
       - if: steps.v.outputs.exists == 'false'
         run: npx playwright install --with-deps chromium && npm run test:e2e
       - uses: softprops/action-gh-release@v3
@@ -45,6 +45,7 @@ jobs:
           tag_name: ${{ steps.v.outputs.tag }}
           target_commitish: ${{ github.sha }}
           name: ${{ steps.v.outputs.tag }}
-          files: dist/hifi-music-player-card.js
+          # the card and every theme file next to it (hifi-theme-*.js): HACS installs all of a release's files
+          files: dist/*.js
           generate_release_notes: true
           prerelease: ${{ contains(steps.v.outputs.tag, '-') }}

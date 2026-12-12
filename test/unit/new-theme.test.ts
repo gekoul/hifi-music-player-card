@@ -7,11 +7,11 @@ const run = (...args: string[]) => spawnSync('node', ['scripts/new-theme.mjs', .
 // `npm run new-theme` edits the registry, the ThemeId type and the translations by finding them in the source:
 // if one of them is rewritten in a way it no longer recognises, this fails before a contributor finds out.
 describe('npm run new-theme', () => {
-  it('would make a theme: its three files, the catalogue, the registry, the type and the six translations', () => {
+  it('would make a theme: its three files, the catalogue, the type and the six translations (not the registry: it is a theme file of its own)', () => {
     const r = run('--check', 'zzcheck', 'Check');
     expect(r.stderr).toBe('');
     expect(r.status).toBe(0);
-    expect(r.stdout).toContain('12 files would change');
+    expect(r.stdout).toContain('11 files would change');
   });
   it('refuses an id that exists, and one that is not lower-case letters and digits', () => {
     expect(run('--check', 'helm').stderr).toContain('exists already');

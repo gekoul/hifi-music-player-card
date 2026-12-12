@@ -25,6 +25,7 @@
   "back": "Indietro",
   "forward": "Avanti",
   "theme": "Tema",
+  "theme_missing": "Impossibile caricare il tema «{theme}»: il suo file {file} manca o non è stato caricato. Reinstalla la card o scegli un altro tema.",
   "streamer": "Streamer",
   "console": "VU Console",
   "left": "Sinistro",

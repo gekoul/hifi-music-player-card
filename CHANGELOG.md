@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Themes load when they are picked.** Every theme added after the eight built-in ones is a file of its own next to the card (`hifi-theme-<id>.<hash>.js`), loaded the first time someone picks it, so the card stays small however many themes there are. The release carries all the files and HACS installs them together. If a theme's file can't be loaded (a manual install with only the card file), the card says which file is missing and keeps its theme. `npm run new-theme` makes themes this way. There are no such themes yet: the eight are still in the card file.
 - **Install button** in the README: it opens the card in your Home Assistant's Marketplace (HACS), where you press Download. The old buttons and the custom-repository steps are gone.
 - **Make your own theme:** `npm run new-theme -- <id> "Name"` starts a complete theme (every control the theme contract checks, dark and light), and [docs/THEMES.md](docs/THEMES.md) explains the rest.
 - Internal: each theme's menu colours, accent, aliases and style tags moved to a small catalogue entry (`src/themes/<id>/meta.ts`, listed in `src/themes/catalogue.ts`), apart from its code. The menu, the editor and the configuration read the catalogue. This is step 1 of loading themes only when they are picked (docs/plans/1.5.0-many-themes.md); nothing changes on screen.

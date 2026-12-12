@@ -25,6 +25,7 @@
   "back": "Back",
   "forward": "Forward",
   "theme": "Theme",
+  "theme_missing": "The theme “{theme}” could not be loaded: its file {file} is missing or did not load. Reinstall the card, or pick another theme.",
   "streamer": "Streamer",
   "console": "VU Console",
   "left": "Left",

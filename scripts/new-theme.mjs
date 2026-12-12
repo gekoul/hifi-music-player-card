@@ -1,7 +1,7 @@
 // npm run new-theme -- <id> ["Name"] [--accent #rrggbb] [--tags retro,minimal] [--check]
 //
 // Starts a new theme: creates src/themes/<id>/ from the templates in scripts/new-theme/ (a plain layout with every
-// control the theme contract checks), adds it to the registry and the ThemeId type, and gives it a name in the six
+// control the theme contract checks), adds it to the catalogue and the ThemeId type, and gives it a name in the six
 // translations. Then: npm run build, open test/harness.html, and see docs/THEMES.md.
 // --check only checks that all of this would work (used by the unit tests), and writes nothing.
 import fs from 'node:fs';
@@ -55,19 +55,6 @@ if (!catList) fail(`${catFile}: no "export const CATALOGUE: ThemeMeta[] = [ … 
 cat = cat.replace(catList[0], `export const CATALOGUE: ThemeMeta[] = [${catList[1].replace(/\s*$/, '')}${cn}  ${MVAR},${cn}];`);
 files.set(catFile, cat);
 
-// the registry: an import, and the theme at the end of the menu
-const regFile = 'src/themes/registry.ts';
-let reg = read(regFile);
-const n = eol(reg);
-const imports = [...reg.matchAll(/^import \{ [^}]+ \} from '\.\/[a-z0-9]+';$/gm)];
-if (!imports.length) fail(`${regFile}: no theme imports found`);
-const last = imports[imports.length - 1];
-reg = reg.slice(0, last.index + last[0].length) + `${n}import { ${VAR} } from './${id}';` + reg.slice(last.index + last[0].length);
-const list = reg.match(/export const THEMES: ThemeDef\[\] = \[([\s\S]*?)\];/);
-if (!list) fail(`${regFile}: no "export const THEMES: ThemeDef[] = [ … ];"`);
-reg = reg.replace(list[0], `export const THEMES: ThemeDef[] = [${list[1].replace(/\s*$/, '')}${n}  ${VAR},${n}];`);
-files.set(regFile, reg);
-
 // its name in every translation, after the last theme name
 for (const f of fs.readdirSync('src/translations').filter((x) => x.endsWith('.json'))) {
   const p = `src/translations/${f}`, s = read(p), j = JSON.parse(s), out = {};
@@ -89,6 +76,6 @@ console.log(`New theme "${name}" (${id}):
   src/themes/${id}/meta.ts     its menu colours, accent and tags
   src/themes/${id}/index.ts    its layout and settings
   src/themes/${id}/styles.ts   its CSS
-  + the catalogue, the registry, the ThemeId type, and its name in the six translations (translate it there if it needs it)
+  + the catalogue, the ThemeId type, and its name in the six translations (translate it there if it needs it)
 Next: npm run build, then node test/serve.mjs and open http://localhost:8790/test/harness.html?cfg={"theme":"${id}"}
 Before a pull request: npm test and npm run gallery; see docs/THEMES.md.`);

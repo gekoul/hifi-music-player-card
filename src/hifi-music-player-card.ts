@@ -6,7 +6,8 @@ import { localizer, type Localize } from './localize';
 import { cardLate, cardStyles } from './styles';
 import { drawSpectrum, specPaint, specStyle } from './spectrum';
 import { compact, outputSelect, mini, type Status, type ThemeId, type VM } from './themes';
-import { THEMES, themeOf } from './themes/registry';
+import { THEMES } from './themes/registry';
+import { adoptCss, codeOf, fileOf, loadTheme } from './themes/loader';
 import { CATALOGUE, metaOf, themeIdOf } from './themes/catalogue';
 import type { CardConfig, HomeAssistant, LibraryConfig, Output, PlayerView } from './types';
 import { LS, SH, SW, clamp, fmt } from './ui';
@@ -40,6 +41,7 @@ export class HifiMusicPlayerCard extends LitElement {
     hass: { attribute: false },
     _config: { state: true },
     _theme: { state: true },
+    _themeNote: { state: true },
     _layout: { state: true },
     _selId: { state: true },
     _dlg: { state: true }, _dlgTab: { state: true }, _spk: { state: true },
@@ -51,6 +53,10 @@ export class HifiMusicPlayerCard extends LitElement {
   hass?: HomeAssistant;
   private _config!: CardConfig;
   private _theme: ThemeId = 'streamer';
+  /** the theme asked for (configured, saved or picked); _theme is the one shown, which differs while its file loads */
+  private _want: ThemeId = 'streamer';
+  /** shown once when a theme's file could not be loaded */
+  private _themeNote = '';
   private _layout: 'wide' | 'compact' | 'mini' = 'wide';
   private _selId?: string;
   private _dlg = false;
@@ -108,7 +114,7 @@ export class HifiMusicPlayerCard extends LitElement {
     // a theme picked on the card wins until the configured theme itself changes
     const cfgTheme = this._cfgTheme();
     const [savedFor, saved] = String((c.remember_theme !== false && LS.get(this._key('theme'))) || '').split('|');
-    this._theme = saved && savedFor === cfgTheme && this._themes().includes(themeIdOf(saved) as ThemeId) ? themeIdOf(saved) as ThemeId : cfgTheme;
+    this._useTheme(saved && savedFor === cfgTheme && this._themes().includes(themeIdOf(saved) as ThemeId) ? themeIdOf(saved) as ThemeId : cfgTheme);
     this._light = LS.get(this._key('light'), '1') === '1';
     if (c.fonts !== 'system') this._loadFonts();
   }
@@ -117,8 +123,8 @@ export class HifiMusicPlayerCard extends LitElement {
     const all = CATALOGUE.map((x) => x.id), want = (this._config?.themes || []).map(themeIdOf).filter((x) => all.includes(x as ThemeId)) as ThemeId[];
     return want.length ? want : all;
   }
-  /** The current theme's definition (registry.ts). */
-  private get _def() { return themeOf(this._theme); }
+  /** The shown theme's code: built in (registry.ts) or loaded (loader.ts). */
+  private get _def() { return codeOf(this._theme) || THEMES[0]; }
   /** Per-card scratch space for the theme's frame and tick hooks (the Reel keeps its reel angles here). */
   private _ts: Record<string, any> = {};
   private _cfgTheme(): ThemeId {
@@ -232,8 +238,23 @@ export class HifiMusicPlayerCard extends LitElement {
     }
   }
   private _setTheme(t: ThemeId) {
-    this._theme = t;
     if (this._config.remember_theme !== false) LS.set(this._key('theme'), `${this._cfgTheme()}|${t}`);
+    this._useTheme(t);
+  }
+  /** Shows a theme: at once if the card has its code, else after its file has loaded (until then the current theme
+   * stays; on a new card, Streamer). If the file can't be loaded, the card says so and keeps the current theme. */
+  private _useTheme(t: ThemeId) {
+    this._want = t;
+    this._themeNote = '';
+    if (codeOf(t)) { this._theme = t; return; }
+    if (!codeOf(this._theme)) this._theme = THEMES[0].id;
+    loadTheme(t).then(
+      () => { if (this._want === t) this._theme = t; },
+      (e) => {
+        if (this._want !== t) return;
+        console.warn(`hifi-music-player-card: theme "${t}"`, e);
+        this._themeNote = this._t('theme_missing', { theme: this._t(t), file: fileOf(t) || t });
+      });
   }
   private _pos() {
     let p = this._pos0 || 0;
@@ -797,6 +818,7 @@ export class HifiMusicPlayerCard extends LitElement {
     } else if (this._layout === 'compact') body = compact(vm);
     else body = mini(vm, () => { this._dlg = true; this._dlgTab = lib ? 'lib' : 'player'; });
     return html`<ha-card class=${cls} style=${style}>
+      ${this._themeNote ? html`<div class="tnote" role="status">${this._themeNote}</div>` : nothing}
       ${body}
       ${lib && this._layout !== 'mini' ? html`<hifi-library .hass=${this.hass} .cfg=${lib} .output=${vm.out} .caps=${this._caps(vm.out)} .t=${this._t}
         .theme=${this._theme} .outName=${vm.out ? (vm.out.browser ? vm.outName(vm.out) : vm.out.name) : '—'} .storeKey=${this._key('lib')} .now=${now} .quality=${this._show('quality')} .light=${this._mode() === 'light'} @hifi-phase=${this._onPhase} .alexa=${this._config.alexa_fallback !== false} @hifi-refresh=${() => { this._tick++; }}></hifi-library>` : nothing}
@@ -849,6 +871,8 @@ export class HifiMusicPlayerCard extends LitElement {
     return s;
   }
   protected override updated(ch: PropertyValues) {
+    // a theme loaded from its own file brings its CSS with it
+    if (ch.has('_theme') && !THEMES.includes(this._def)) adoptCss(this.renderRoot, [this._def.styles.styleSheet]);
     if (ch.has('_dlg') && this._dlg) this.renderRoot.querySelector<HTMLElement>('.dlg-x')?.focus();
     if (ch.has('_spk') && this._spk) this.renderRoot.querySelector<HTMLElement>('.spk .dlg-x')?.focus();
     this._idle = false;   // canvases may be new: draw them once

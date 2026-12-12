@@ -32,7 +32,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - name: dist is up to date
-        run: git diff --exit-code -- dist/
+        # status, not only diff: a theme file that is new or gone is untracked or deleted
+        run: git diff --exit-code -- dist/ && test -z "$(git status --porcelain -- dist/)"
       - name: Unit tests
         run: npm run test:unit
       - name: Install Chromium

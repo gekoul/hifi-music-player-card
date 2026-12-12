@@ -23,6 +23,10 @@ export const CATALOGUE: ThemeMeta[] = [
   aura,
 ];
 
+/** Test-only themes (test/fixtures/themes/), added by the browser tests' build (HIFI_TEST=1 in rollup.config.js); none in a release. */
+declare const __EXTRA_CATALOGUE__: ThemeMeta[] | undefined;
+if (typeof __EXTRA_CATALOGUE__ !== 'undefined') CATALOGUE.push(...__EXTRA_CATALOGUE__);
+
 /** The catalogue entry for this id, or the first (Streamer). */
 export const metaOf = (id: string | undefined): ThemeMeta => CATALOGUE.find((x) => x.id === id) || CATALOGUE[0];
 

@@ -25,6 +25,7 @@
   "back": "Atrás",
   "forward": "Adelante",
   "theme": "Tema",
+  "theme_missing": "No se pudo cargar el tema «{theme}»: su archivo {file} falta o no se cargó. Vuelve a instalar la tarjeta o elige otro tema.",
   "streamer": "Streamer",
   "console": "VU Console",
   "left": "Izquierdo",
