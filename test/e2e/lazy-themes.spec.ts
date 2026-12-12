@@ -47,9 +47,9 @@ test('a theme outside the card file loads only when it is picked', async ({ page
   expect(await shown(page)).toBe('streamer');
   expect(seen.filter((u) => FILE.test(u))).toHaveLength(0);
   await card(page).getByRole('button', { name: /^theme:/i }).click();
-  // not pinned (the default pins are the eight built-in themes): it is under All themes…
+  // not pinned (the default pins are the eight built-in themes): it is in the gallery (All themes…)
   await card(page).getByRole('menuitem', { name: /all themes/i }).click();
-  await card(page).getByRole('menuitemradio', { name: /lazytest/i }).click();
+  await page.getByRole('option', { name: /lazytest/i }).click();
   await expect.poll(() => shown(page)).toBe('lazytest');
   expect(seen.filter((u) => FILE.test(u))).toHaveLength(1);
   // back to a built-in theme and again: no second download

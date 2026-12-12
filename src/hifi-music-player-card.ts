@@ -18,6 +18,7 @@ import { bufferState, drawDial, drawHealth, hhmmss, kbpsFrac, linkState, presetI
 import { streamFormat } from './radio';
 import { FAIL_KEY, secsSince, type Phase } from './connect';
 import './library';
+import { themeGallery } from './gallery';
 import './editor';
 
 declare const __VERSION__: string;
@@ -46,7 +47,7 @@ export class HifiMusicPlayerCard extends LitElement {
     _selId: { state: true },
     _dlg: { state: true }, _dlgTab: { state: true }, _spk: { state: true },
     _menu: { state: true },
-    _menuAll: { state: true },
+    _gal: { state: true }, _galQ: { state: true }, _galTag: { state: true },
     _light: { state: true },
     _tick: { state: true },
   };
@@ -66,8 +67,10 @@ export class HifiMusicPlayerCard extends LitElement {
   /** phone view: the player or the media browser */
   private _dlgTab: 'player' | 'lib' = 'lib';
   private _menu = false;
-  /** the theme menu shows every theme ("All themes…") instead of the pinned and recent ones */
-  private _menuAll = false;
+  /** the theme gallery ("All themes…"): open, its search and its style filter */
+  private _gal = false;
+  private _galQ = '';
+  private _galTag = '';
   private _closeMenu = (e: Event) => { if (this._menu && !e.composedPath().some((n) => (n as HTMLElement).classList?.contains('tmenu'))) this._menu = false; };
   private _light = true;
   private _tick = 0;
@@ -391,6 +394,11 @@ export class HifiMusicPlayerCard extends LitElement {
     } catch (e: any) { this._spkMsg = String(e?.message || e); this._tick++; }
   }
   private _spkMsg = '';
+  /** Closes the gallery and gives the focus back to the theme button. */
+  private _closeGallery() {
+    this._gal = false;
+    void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>('.tbtn')?.focus());
+  }
   private _speakers(vm: VM) {
     const o = vm.out, t = this._t;
     if (!o) return nothing;
@@ -692,8 +700,8 @@ export class HifiMusicPlayerCard extends LitElement {
       placeholder: this._config.placeholder_art,
       fmtLine: formatLine(q), fmtShort: formatShort(q), fmtBadges: formatBadges(q),
       themes: this._themes().map(metaOf), recent: this._recent().map(metaOf),
-      allThemes: this._config.theme_gallery === false ? [] : CATALOGUE, menuAll: this._menuAll, showAllThemes: (on: boolean) => { this._menuAll = on; },
-      menuOpen: this._menu, toggleMenu: () => { this._menu = !this._menu; this._menuAll = false; },
+      allThemes: this._config.theme_gallery === false ? [] : CATALOGUE, openGallery: () => { this._menu = false; this._galQ = ''; this._galTag = ''; this._gal = true; },
+      menuOpen: this._menu, toggleMenu: () => { this._menu = !this._menu; },
       toggleLibrary: () => { (this.renderRoot.querySelector('hifi-library') as any)?.toggle(); }, hasLibrary: !!this._libCfg(),
       setVol: (f) => this._sendVol(f * this._maxVol()),
       chips, short: live ? t('live').toLocaleUpperCase('el') : o?.browser ? 'BROWSER' : (an.length > 9 ? an.split(/\s+/).map((w) => w[0]).join('') : an).toLocaleUpperCase('el'),
@@ -854,6 +862,9 @@ export class HifiMusicPlayerCard extends LitElement {
               .outName=${vm.out ? (vm.out.browser ? vm.outName(vm.out) : vm.out.name) : '—'} .storeKey=${this._key('lib')} .now=${now} .quality=${this._show('quality')} .light=${this._mode() === 'light'} @hifi-phase=${this._onPhase} .alexa=${this._config.alexa_fallback !== false} @hifi-refresh=${() => { this._tick++; }}></hifi-library>`}</div>
         </div></div>` : nothing}
       ${this._spk ? this._speakers(vm) : nothing}
+      ${this._gal && this._config.theme_gallery !== false ? themeGallery({ t, themes: CATALOGUE, current: this._theme, theme: this._theme, query: this._galQ, tag: this._galTag,
+        setQuery: (q) => { this._galQ = q; }, setTag: (g) => { this._galTag = g; },
+        pick: (id) => { this._setTheme(id); this._closeGallery(); }, close: () => this._closeGallery() }) : nothing}
     </ha-card>`;
   }
 
@@ -894,6 +905,7 @@ export class HifiMusicPlayerCard extends LitElement {
     if (ch.has('_theme') && !THEMES.includes(this._def)) adoptCss(this.renderRoot, [this._def.styles.styleSheet]);
     if (ch.has('_dlg') && this._dlg) this.renderRoot.querySelector<HTMLElement>('.dlg-x')?.focus();
     if (ch.has('_spk') && this._spk) this.renderRoot.querySelector<HTMLElement>('.spk .dlg-x')?.focus();
+    if (ch.has('_gal') && this._gal) this.renderRoot.querySelector<HTMLElement>('.gal .gal-q')?.focus();
     this._idle = false;   // canvases may be new: draw them once
     this.toggleAttribute('fonts', false);
     if (this._config?.fonts === 'system') this.setAttribute('fonts', 'system');

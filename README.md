@@ -104,7 +104,7 @@ Every theme has dark and light colours: `mode: light`, or `mode: auto` to follow
 - **Track changes** are animated in each theme's way: Streamer crossfades the cover and slides the new title in; VU Console wipes the display across with a scan line; Helm sweeps colour blocks over the title and pulls them back on the new one; Reel Deck peels the old tape label off and sticks a new one on. `transitions: false` or reduced motion turns them off.
 - **Spectrum styles**: `spectrum_style: led` draws rows of LED dots, `mirror` a line mirrored around the centre; `bars` is the default.
 
-The **theme menu** (top right of the card) switches between them; each browser remembers its choice. The menu lists the card's **pinned** themes (`themes`; by default the eight built-in ones), the last three picked on this browser that aren't pinned (**Recent**), and **All themes…**, which lists every theme. `theme_gallery: false` keeps the card to its pinned themes; `theme_switch: false` hides the menu. Each theme has its own layout for wide cards, tablets (compact) and phones (mini).
+The **theme menu** (top right of the card) switches between them; each browser remembers its choice. The menu lists the card's **pinned** themes (`themes`; by default the eight built-in ones), the last three picked on this browser that aren't pinned (**Recent**), and **All themes…**, which opens the theme gallery: every theme as a tile, with a search and style filters (full screen on a phone). `theme_gallery: false` keeps the card to its pinned themes; `theme_switch: false` hides the menu. Each theme has its own layout for wide cards, tablets (compact) and phones (mini).
 
 ### Make your own theme
 
