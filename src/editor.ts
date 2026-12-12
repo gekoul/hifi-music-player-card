@@ -15,7 +15,7 @@ const LABELS: Record<string, string> = {
   enabled: 'Show the media browser', sources: 'Sources (empty = all found)', start: 'Start folder (media-source path)', open: 'Drawer on load', height: 'Drawer height (px)',
   alexa_fallback: 'Echo speakers without Music Assistant\'s Alexa skill: play radio through Alexa Media Player',
   view: 'View', audio_only: 'Hide video and image files', cache_hours: 'Cache the folder tree for (hours)',
-  theme: 'Theme', themes: 'Themes offered in the theme menu (none ticked = all)', theme_switch: 'Show the theme menu', remember_theme: 'Remember the theme per browser', mode: 'Colours (all themes)', accent: 'Accent colour (hex)',
+  theme: 'Theme', themes: 'Pinned themes, at the top of the theme menu (none ticked = the eight built-in)', theme_switch: 'Show the theme menu', theme_gallery: 'Offer every theme (All themes… in the menu)', remember_theme: 'Remember the theme per browser', mode: 'Colours (all themes)', accent: 'Accent colour (hex)',
   brand: 'Brand text (Console, top left)', model: 'Model text (Console, top right)', background: 'Background', fonts: 'Fonts', placeholder_art: 'Placeholder artwork URL',
   layout: 'Layout', max_height: 'Maximum height (px)', idle_text: 'Text when nothing plays',
   art: 'Artwork', spectrum: 'Spectrum', meters: 'Level meters / VU', seek: 'Seek bar', outputs: 'Output selector', switches: 'Switches (Console)', chips: 'Badges', volume: 'Volume knob', quality: 'Audio format (codec, resolution, bitrate)',
@@ -212,10 +212,11 @@ export class HifiMusicPlayerCardEditor extends LitElement {
       ${on ? this._folders() : nothing}`;
   }
   private _look() {
-    return html`${this._form(this._config, [
+    return html`${this._form({ ...this._config, theme_switch: this._config.theme_switch !== false, theme_gallery: this._config.theme_gallery !== false, remember_theme: this._config.remember_theme !== false }, [
       { name: 'theme', selector: sel(THEME_NAMES()) },
       { name: 'themes', selector: { select: { multiple: true, mode: 'list', options: THEME_NAMES().map(([value, label]) => ({ value, label })) } } },
       { name: 'theme_switch', selector: { boolean: {} } },
+      { name: 'theme_gallery', selector: { boolean: {} } },
       { name: 'remember_theme', selector: { boolean: {} } },
       { name: 'mode', selector: sel([['dark', 'Dark'], ['light', 'Light'], ['auto', 'Follow Home Assistant']]) },
       { name: 'brand', selector: { text: {} } },

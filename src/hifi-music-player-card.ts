@@ -46,6 +46,7 @@ export class HifiMusicPlayerCard extends LitElement {
     _selId: { state: true },
     _dlg: { state: true }, _dlgTab: { state: true }, _spk: { state: true },
     _menu: { state: true },
+    _menuAll: { state: true },
     _light: { state: true },
     _tick: { state: true },
   };
@@ -65,6 +66,8 @@ export class HifiMusicPlayerCard extends LitElement {
   /** phone view: the player or the media browser */
   private _dlgTab: 'player' | 'lib' = 'lib';
   private _menu = false;
+  /** the theme menu shows every theme ("All themes…") instead of the pinned and recent ones */
+  private _menuAll = false;
   private _closeMenu = (e: Event) => { if (this._menu && !e.composedPath().some((n) => (n as HTMLElement).classList?.contains('tmenu'))) this._menu = false; };
   private _light = true;
   private _tick = 0;
@@ -114,22 +117,33 @@ export class HifiMusicPlayerCard extends LitElement {
     // a theme picked on the card wins until the configured theme itself changes
     const cfgTheme = this._cfgTheme();
     const [savedFor, saved] = String((c.remember_theme !== false && LS.get(this._key('theme'))) || '').split('|');
-    this._useTheme(saved && savedFor === cfgTheme && this._themes().includes(themeIdOf(saved) as ThemeId) ? themeIdOf(saved) as ThemeId : cfgTheme);
+    this._useTheme(saved && savedFor === cfgTheme && this._offered().includes(themeIdOf(saved) as ThemeId) ? themeIdOf(saved) as ThemeId : cfgTheme);
     this._light = LS.get(this._key('light'), '1') === '1';
     if (c.fonts !== 'system') this._loadFonts();
   }
-  /** Themes offered in the menu: `themes` from the config, else all. */
+  /** Pinned themes, at the top of the menu: `themes` from the config, in its order, else the eight built-in themes. */
   private _themes(): ThemeId[] {
-    const all = CATALOGUE.map((x) => x.id), want = (this._config?.themes || []).map(themeIdOf).filter((x) => all.includes(x as ThemeId)) as ThemeId[];
-    return want.length ? want : all;
+    const all = CATALOGUE.map((x) => x.id) as string[];
+    const want = [...new Set((this._config?.themes || []).map(themeIdOf))].filter((x) => all.includes(x)) as ThemeId[];
+    return want.length ? want : THEMES.map((x) => x.id);
+  }
+  /** Every theme the card may show: all of them, or only the pinned ones with `theme_gallery: false` (a fixed set). */
+  private _offered(): ThemeId[] {
+    return this._config?.theme_gallery === false ? this._themes() : CATALOGUE.map((x) => x.id);
+  }
+  /** Up to three themes picked on this browser lately that aren't pinned, the latest first. */
+  private _recent(): ThemeId[] {
+    const pinned = this._themes(), offered = this._offered();
+    return String(LS.get(this._key('recent')) || '').split(',').map(themeIdOf)
+      .filter((x) => offered.includes(x as ThemeId) && !pinned.includes(x as ThemeId)).slice(0, 3) as ThemeId[];
   }
   /** The shown theme's code: built in (registry.ts) or loaded (loader.ts). */
   private get _def() { return codeOf(this._theme) || THEMES[0]; }
   /** Per-card scratch space for the theme's frame and tick hooks (the Reel keeps its reel angles here). */
   private _ts: Record<string, any> = {};
   private _cfgTheme(): ThemeId {
-    const t = themeIdOf(this._config?.theme) as ThemeId, list = this._themes();
-    return list.includes(t) ? t : list[0];
+    const t = themeIdOf(this._config?.theme) as ThemeId;
+    return this._offered().includes(t) ? t : this._themes()[0];
   }
   getCardSize() { return this._layout === 'mini' ? 1 : this._layout === 'compact' ? 6 : 9; }
   getGridOptions() { return { columns: 'full', rows: 'auto', min_columns: 6 }; }
@@ -239,6 +253,9 @@ export class HifiMusicPlayerCard extends LitElement {
   }
   private _setTheme(t: ThemeId) {
     if (this._config.remember_theme !== false) LS.set(this._key('theme'), `${this._cfgTheme()}|${t}`);
+    // the menu's "Recent": kept per browser (pinned themes belong to the card's configuration)
+    const was = String(LS.get(this._key('recent')) || '').split(',').filter((x) => x && x !== t);
+    LS.set(this._key('recent'), [t, ...was].slice(0, 8).join(','));
     this._useTheme(t);
   }
   /** Shows a theme: at once if the card has its code, else after its file has loaded (until then the current theme
@@ -674,7 +691,9 @@ export class HifiMusicPlayerCard extends LitElement {
       radio: R, fmt: q,
       placeholder: this._config.placeholder_art,
       fmtLine: formatLine(q), fmtShort: formatShort(q), fmtBadges: formatBadges(q),
-      themes: CATALOGUE.filter((x) => this._themes().includes(x.id)), menuOpen: this._menu, toggleMenu: () => { this._menu = !this._menu; },
+      themes: this._themes().map(metaOf), recent: this._recent().map(metaOf),
+      allThemes: this._config.theme_gallery === false ? [] : CATALOGUE, menuAll: this._menuAll, showAllThemes: (on: boolean) => { this._menuAll = on; },
+      menuOpen: this._menu, toggleMenu: () => { this._menu = !this._menu; this._menuAll = false; },
       toggleLibrary: () => { (this.renderRoot.querySelector('hifi-library') as any)?.toggle(); }, hasLibrary: !!this._libCfg(),
       setVol: (f) => this._sendVol(f * this._maxVol()),
       chips, short: live ? t('live').toLocaleUpperCase('el') : o?.browser ? 'BROWSER' : (an.length > 9 ? an.split(/\s+/).map((w) => w[0]).join('') : an).toLocaleUpperCase('el'),

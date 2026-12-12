@@ -1,6 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { pos } from '../../ui';
-import { phaseBox, spkBtn, statusHTML, themeToggle, txk } from '../parts';
+import { hasThemeMenu, phaseBox, spkBtn, statusHTML, themeToggle, txk } from '../parts';
 import type { ThemeDef, VM } from '../types';
 import { libStyles, styles } from './styles';
 
@@ -37,7 +37,7 @@ export function helmWide(vm: VM): TemplateResult {
   <div style="${pill(12, 12, 90, 36, HC.or, 'left')}"></div><div style="${pos(108, 12, 260, 36)}background:${HC.pe}"></div><div style="${pos(374, 12, 60, 36)}background:${HC.la}"></div>
   <div class="hm-title" style="${pos(446, 12, 400, 36)}">${(vm.brand || t('audio_console')).toLocaleUpperCase('el')}</div>
   <div style="${pos(860, 12, 90, 36)}background:${HC.bl}"></div><div style="${pos(956, 12, 90, 36)}background:${HC.la}"></div>
-  <div style="${pos(1052, 12, 136, 36)}z-index:4">${vm.themeSwitch && vm.themes.length > 1 ? themeToggle(vm) : html`<div style="${pill(0, 0, 136, 36, HC.or, 'right')}"></div>`}</div>
+  <div style="${pos(1052, 12, 136, 36)}z-index:4">${hasThemeMenu(vm) ? themeToggle(vm) : html`<div style="${pill(0, 0, 136, 36, HC.or, 'right')}"></div>`}</div>
   <!-- numbered side blocks -->
   ${blocks.map(([col, lab, val], i) => {
     const known = i <= 1 || (val && val !== '—');   // output and volume are always known; format blocks only while it is

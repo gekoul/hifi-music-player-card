@@ -104,7 +104,7 @@ Every theme has dark and light colours: `mode: light`, or `mode: auto` to follow
 - **Track changes** are animated in each theme's way: Streamer crossfades the cover and slides the new title in; VU Console wipes the display across with a scan line; Helm sweeps colour blocks over the title and pulls them back on the new one; Reel Deck peels the old tape label off and sticks a new one on. `transitions: false` or reduced motion turns them off.
 - **Spectrum styles**: `spectrum_style: led` draws rows of LED dots, `mirror` a line mirrored around the centre; `bars` is the default.
 
-The **theme menu** (top right of the card) switches between them; each browser remembers its choice. Limit the menu with `themes`, hide it with `theme_switch: false`. Each theme has its own layout for wide cards, tablets (compact) and phones (mini).
+The **theme menu** (top right of the card) switches between them; each browser remembers its choice. The menu lists the card's **pinned** themes (`themes`; by default the eight built-in ones), the last three picked on this browser that aren't pinned (**Recent**), and **All themes…**, which lists every theme. `theme_gallery: false` keeps the card to its pinned themes; `theme_switch: false` hides the menu. Each theme has its own layout for wide cards, tablets (compact) and phones (mini).
 
 ### Make your own theme
 
@@ -147,7 +147,8 @@ YAML reference. All of it is also in the editor.
 | Option | Default | What it does |
 | --- | --- | --- |
 | `theme` | `streamer` | `streamer`, `console`, `helm`, `reel`, `winamp`, `vinyl`, `cassette` or `aura` |
-| `themes` | all | Themes offered in the theme menu, e.g. `[streamer, helm]` |
+| `themes` | the eight built-in | Pinned themes, at the top of the theme menu, in this order, e.g. `[streamer, helm]` |
+| `theme_gallery` | `true` | `false`: only the pinned themes, no **All themes…** (a fixed set, e.g. a wall tablet) |
 | `theme_switch` | `true` | Show the theme menu on the card |
 | `remember_theme` | `true` | Remember the theme per browser |
 | `mode` | `dark` | Colours of every theme and the media browser: `dark`, `light`, `auto` (follows Home Assistant) |
