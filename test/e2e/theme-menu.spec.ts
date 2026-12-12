@@ -22,22 +22,19 @@ test('with no pinned themes the menu is the plain list of the eight built-in the
   await expect(all(page)).toHaveCount(0);
 });
 
-test('pinned themes in the configured order, then "All themes…", which lists every theme', async ({ page }) => {
+test('pinned themes in the configured order, then "All themes…", which opens the gallery', async ({ page }) => {
   const errors = await load(page, { themes: ['helm', 'streamer'], theme: 'helm', remember_theme: false });
   await open(page);
   await expect(menu(page).getByRole('group', { name: 'Pinned' }).getByRole('menuitemradio')).toHaveText(['Helm', 'Streamer']);
   await expect(all(page)).toHaveAccessibleName('All themes (8)');
   await all(page).click();
-  await expect(menu(page).getByRole('group', { name: 'All themes' }).getByRole('menuitemradio')).toHaveText(BUILT_IN);
-  // the focus goes to the first item ("Back"), and Back returns to the short menu
-  await expect(menu(page).getByRole('menuitem', { name: /back/i })).toBeFocused();
-  await menu(page).getByRole('menuitem', { name: /back/i }).click();
-  await expect(all(page)).toBeVisible();
-  // a theme that isn't pinned can be picked from there
-  await all(page).click();
-  await menu(page).getByRole('menuitemradio', { name: 'Aura' }).click();
-  await expect.poll(() => shown(page)).toBe('aura');
+  // the menu closes and the gallery opens (tested in full in theme-gallery.spec.ts)
   await expect(menu(page)).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'All themes' })).toBeVisible();
+  // a theme that isn't pinned can be picked from there
+  await page.getByRole('option', { name: 'Aura' }).click();
+  await expect.poll(() => shown(page)).toBe('aura');
+  await expect(page.getByRole('dialog', { name: 'All themes' })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

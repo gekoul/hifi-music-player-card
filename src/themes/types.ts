@@ -46,9 +46,8 @@ export interface VM {
   recent: { id: ThemeId; swatch: string[] }[];
   /** every theme the card may show ("All themes…"); empty with `theme_gallery: false` */
   allThemes: { id: ThemeId; swatch: string[] }[];
-  /** the menu shows allThemes instead of the pinned and recent ones */
-  menuAll: boolean;
-  showAllThemes: (on: boolean) => void;
+  /** opens the gallery of every theme ("All themes…") */
+  openGallery: () => void;
   menuOpen: boolean;
   toggleMenu: () => void;
   toggleLibrary: () => void;
@@ -118,6 +117,8 @@ export interface ThemeMeta {
   accent: string;
   /** style tags from THEME_TAGS, for the gallery's filters */
   tags: ThemeTag[];
+  /** who made it (themes sent by pull request); the gallery's search finds it */
+  author?: string;
 }
 
 /** The theme's code: its layouts, CSS and drawing settings (`src/themes/<id>/index.ts`). */
