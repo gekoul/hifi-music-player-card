@@ -33,13 +33,13 @@ button:focus-visible,select:focus-visible,[role=slider]:focus-visible{box-shadow
 .tlist .tback{color:#8b939b}
 .tlist.all{max-height:360px;overflow-y:auto}
 .cp .tlist button{min-height:44px}
-/* light mode: a light menu (themes with a menu of their own, Helm and Aura, keep theirs) */
-.light .tlist{background:#fff;box-shadow:0 12px 30px rgba(0,0,0,.18),0 0 0 1px rgba(0,0,0,.12)}
-.light .tlist button{color:#15171a}.light .tlist button.on{color:#000}
-.light .tlist button:hover,.light .tlist button:focus-visible{background:rgba(0,0,0,.05)}
-.light .tlist .sw3{box-shadow:0 0 0 1px rgba(0,0,0,.15)}
-.light .tmh,.light .tlist .tn,.light .tlist .tback{color:#5f6770}.light .tdv{background:rgba(0,0,0,.1)}
-.light .tlist .tall{color:color-mix(in srgb,var(--acc) 55%,#000)}
+/* light mode: a light menu (themes that style their own menu keep it: Aura, Helm, Turntable, Winamp) */
+.light .tmenu:not(.aura,.helm,.vinyl,.winamp) .tlist{background:#fff;box-shadow:0 12px 30px rgba(0,0,0,.18),0 0 0 1px rgba(0,0,0,.12)}
+.light .tmenu:not(.aura,.helm,.vinyl,.winamp) .tlist button{color:#15171a}.light .tmenu:not(.aura,.helm,.vinyl,.winamp) .tlist button.on{color:#000}
+.light .tmenu:not(.aura,.helm,.vinyl,.winamp) .tlist button:hover,.light .tmenu:not(.aura,.helm,.vinyl,.winamp) .tlist button:focus-visible{background:rgba(0,0,0,.05)}
+.light .tmenu:not(.aura,.helm,.vinyl,.winamp) .tlist .sw3{box-shadow:0 0 0 1px rgba(0,0,0,.15)}
+.light .tmenu:not(.aura,.helm,.vinyl,.winamp) .tmh,.light .tmenu:not(.aura,.helm,.vinyl,.winamp) .tlist .tn,.light .tmenu:not(.aura,.helm,.vinyl,.winamp) .tlist .tback{color:#5f6770}.light .tmenu:not(.aura,.helm,.vinyl,.winamp) .tdv{background:rgba(0,0,0,.1)}
+.light .tmenu:not(.aura,.helm,.vinyl,.winamp) .tlist .tall{color:color-mix(in srgb,var(--acc) 55%,#000)}
 .cp-hvseg{position:relative;width:160px;height:44px}.cp-hvseg i{height:30px;top:7px}
 .sw3{display:flex;border-radius:4px;overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.15)}.sw3 i{width:12px;height:18px}
 .cp-hblocks{display:flex;flex-direction:column;gap:6px;width:90px;flex:none}

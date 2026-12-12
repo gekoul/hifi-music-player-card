@@ -90,7 +90,7 @@ test('the arrow keys move through every part of the menu', async ({ page }) => {
   await expect(menu(page)).toHaveCount(0);
 });
 
-test('in light mode the menu is light; Helm and Aura keep their own', async ({ page }) => {
+test('in light mode the menu is light; themes with a menu of their own keep it', async ({ page }) => {
   const bg = () => page.evaluate(() => getComputedStyle((window as any).el.shadowRoot.querySelector('.tlist')).backgroundColor);
   await load(page, { mode: 'light', theme: 'streamer', themes: ['streamer', 'helm'], remember_theme: false });
   await open(page);
@@ -102,4 +102,10 @@ test('in light mode the menu is light; Helm and Aura keep their own', async ({ p
   await page.evaluate(() => (window as any).el._setTheme('helm'));
   await open(page);
   expect(await bg()).toBe('rgb(243, 238, 230)');
+  // Aura's menu stays dark, with its light text
+  await open(page);
+  await page.evaluate(() => (window as any).el._setTheme('aura'));
+  await open(page);
+  expect(await bg()).toBe('rgba(10, 15, 25, 0.95)');
+  expect(await page.evaluate(() => getComputedStyle((window as any).el.shadowRoot.querySelector('.tlist [role=menuitemradio]:not(.on)')).color)).toBe('rgb(228, 230, 232)');
 });
