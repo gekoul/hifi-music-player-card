@@ -4,6 +4,6 @@
  */
 export { artBox, placeholderArt, txk } from './art';
 export { favBtn, keyLabel, latchable, latched, pressed, transport, type Btn } from './keys';
-export { themeToggle } from './menu';
+export { hasThemeMenu, themeToggle } from './menu';
 export { groups, outputSelect, spkBtn } from './output';
 export { marquee, phaseBox, statusHTML } from './status';

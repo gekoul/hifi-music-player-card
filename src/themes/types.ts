@@ -40,8 +40,15 @@ export interface VM {
   show: (k: string) => boolean;
   themeSwitch: boolean;
   theme: ThemeId;
-  /** the themes the menu offers, in menu order, with their swatch colours */
+  /** the pinned themes, at the top of the menu, with their swatch colours */
   themes: { id: ThemeId; swatch: string[] }[];
+  /** up to three themes picked lately on this browser that aren't pinned */
+  recent: { id: ThemeId; swatch: string[] }[];
+  /** every theme the card may show ("All themes…"); empty with `theme_gallery: false` */
+  allThemes: { id: ThemeId; swatch: string[] }[];
+  /** the menu shows allThemes instead of the pinned and recent ones */
+  menuAll: boolean;
+  showAllThemes: (on: boolean) => void;
   menuOpen: boolean;
   toggleMenu: () => void;
   toggleLibrary: () => void;

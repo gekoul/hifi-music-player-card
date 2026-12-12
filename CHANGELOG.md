@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **A shorter theme menu.** It lists the card's pinned themes (`themes`, now in the order you give; by default the eight built-in ones), the last three picked on this browser that aren't pinned (**Recent**), and **All themes…**, which lists every theme. With nothing but the pinned themes it is the same list as before. New option `theme_gallery: false` keeps a card to its pinned themes (before, `themes` did that; now other themes stay reachable through **All themes…**). The menu is light in light mode (Aura, Helm, Turntable and Winamp keep their own).
 - **Themes load when they are picked.** Every theme added after the eight built-in ones is a file of its own next to the card (`hifi-theme-<id>.<hash>.js`), loaded the first time someone picks it, so the card stays small however many themes there are. The release carries all the files and HACS installs them together. If a theme's file can't be loaded (a manual install with only the card file), the card says which file is missing and keeps its theme. `npm run new-theme` makes themes this way. There are no such themes yet: the eight are still in the card file.
 - **Install button** in the README: it opens the card in your Home Assistant's Marketplace (HACS), where you press Download. The old buttons and the custom-repository steps are gone.
 - **Make your own theme:** `npm run new-theme -- <id> "Name"` starts a complete theme (every control the theme contract checks, dark and light), and [docs/THEMES.md](docs/THEMES.md) explains the rest.

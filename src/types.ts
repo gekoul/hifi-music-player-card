@@ -101,6 +101,8 @@ export interface CardConfig {
   /** themes offered in the theme menu (default: all) */
   themes?: (ThemeId | 'aurora')[];
   theme_switch?: boolean;
+  /** false: the card shows only the pinned themes (`themes`), with no "All themes…" in the menu. Default true. */
+  theme_gallery?: boolean;
   remember_theme?: boolean;
   mode?: 'auto' | 'dark' | 'light';
   accent?: string | number;
