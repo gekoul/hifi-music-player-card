@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.5.0 — 2026-12-13
+
+Many themes: a short theme menu, a gallery of every theme on the card and in the editor, themes that load only when picked, and checks that keep up as themes are added. The eight built-in themes look and work as before.
 
 - **Checks for many themes.** CI holds a size budget: the card file may grow by at most 10 KB per release and a theme file may be at most 40 KB (`size-budget.json`, `npm run size`). On a pull request, the themes it adds or changes get the full theme contract and gallery pictures, with the eight built-in ones; every other theme gets a quick check (loads with no error, named buttons, readable title). A release checks every theme in full. A new test builds the card with 200 made-up themes and checks the menu, the gallery, its search, filters and keys, and the editor's picker.
 - Fix: the gallery's tiles kept their size only while they all fitted; with many themes they shrank to a thin strip. They keep their height now and the gallery scrolls. On a phone, tiles no longer stretch to fill the screen.
