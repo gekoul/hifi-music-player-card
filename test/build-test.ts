@@ -6,4 +6,6 @@ export default function buildTest() {
   if (proc.env.HIFI_SKIP_TEST_BUILD) return;
   const { execSync } = proc.getBuiltinModule('child_process');
   execSync('npx rollup -c --silent', { stdio: 'inherit', env: { ...proc.env, HIFI_TEST: '1' } });
+  // and test/build-scale/, the card with 200 made-up themes, for scale.spec.ts
+  execSync('npx rollup -c --silent', { stdio: 'inherit', env: { ...proc.env, HIFI_TEST: 'scale' } });
 }

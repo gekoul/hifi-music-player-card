@@ -196,7 +196,7 @@ button:focus-visible,select:focus-visible,[role=slider]:focus-visible{box-shadow
 .gal-tag{flex:none;min-height:32px;padding:0 12px;border-radius:16px;background:rgba(128,128,128,.15);color:inherit;font:500 12px var(--hf)}
 .gal-tag.on{background:var(--acc);color:var(--acc-ink,#000)}
 .gal-found{font-size:12px;opacity:.7;margin-bottom:8px}
-.gal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;overflow-y:auto;padding:2px;min-height:0}
+.gal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));grid-auto-rows:max-content;gap:10px;overflow-y:auto;padding:2px;min-height:0}
 .gal-t{display:flex;flex-direction:column;border-radius:10px;overflow:hidden;background:rgba(128,128,128,.12);cursor:pointer;content-visibility:auto;contain-intrinsic-size:auto 104px}
 .gal-t:hover{background:rgba(128,128,128,.2)}.gal-t.on{box-shadow:0 0 0 2px var(--acc)}
 .gal-t:focus-visible{outline:2px solid var(--acc);outline-offset:2px}

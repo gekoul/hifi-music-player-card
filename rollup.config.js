@@ -9,8 +9,11 @@ import path from 'path';
 const pkg = JSON.parse(readFileSync('./package.json', 'utf8'));
 const dev = process.env.ROLLUP_WATCH;
 // HIFI_TEST=1: the browser tests' build, in test/build/, with the test-only themes in test/fixtures/themes/ (never shipped)
-const test = !!process.env.HIFI_TEST;
-const out = test ? 'test/build' : 'dist';
+// HIFI_TEST=scale: the many-themes check's build, in test/build-scale/: the card with 200 made-up catalogue entries
+// (test/fixtures/scale-themes.json; they have no theme file), for scale.spec.ts
+const scale = process.env.HIFI_TEST === 'scale';
+const test = !!process.env.HIFI_TEST && !scale;
+const out = scale ? 'test/build-scale' : test ? 'test/build' : 'dist';
 const SRC = path.resolve('src');
 // must match KIT_KEY in src/themes/loader.ts
 const KIT_KEY = '__hifiMusicPlayerKit';
@@ -24,7 +27,7 @@ const lazy = [
   ...(test ? folders('test/fixtures/themes') : []),
 ];
 // test-only themes' catalogue entries (their meta.json); the shipped catalogue has none
-const extraCatalogue = test ? folders('test/fixtures/themes').map((t) => JSON.parse(readFileSync(`${t.dir}/meta.json`, 'utf8'))) : [];
+const extraCatalogue = scale ? JSON.parse(readFileSync('test/fixtures/scale-themes.json', 'utf8')) : test ? folders('test/fixtures/themes').map((t) => JSON.parse(readFileSync(`${t.dir}/meta.json`, 'utf8'))) : [];
 
 // old theme files would stay next to the card after a theme changes (their names carry a hash): remove them first
 if (existsSync(out)) for (const f of readdirSync(out)) if (/^hifi-theme-.*\.js$/.test(f)) unlinkSync(`${out}/${f}`);
