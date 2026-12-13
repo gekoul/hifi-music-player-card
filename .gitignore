@@ -9,3 +9,4 @@ test/e2e/pixels.spec.ts-snapshots/
 test/e2e/computed.spec.ts-snapshots/
 /gallery/
 test/build/
+test/build-scale/

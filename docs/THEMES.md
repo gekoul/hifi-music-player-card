@@ -119,10 +119,16 @@ npx playwright test contract -g tubeamp    # just your theme's contract
 npm run gallery                            # pictures of every theme, state and width: open gallery/index.html
 ```
 
-**The theme contract** (`test/e2e/contract.spec.ts`) runs on every theme in the catalogue, yours included, in dark and
+**The theme contract** (`test/e2e/contract.spec.ts`) runs on every theme in the catalogue when you run it, yours included, in dark and
 light: named controls, transport, Stop, Shuffle/Repeat, position, volume, Mute, output picker, theme menu, ♥, now
 playing, the failed box with Try again, radio, contrast, reduced motion, and hidden parts. Your theme must pass all of
-it; a check it can't pass yet goes in `GAPS` at the top of that file, with the reason.
+it; a check it can't pass yet goes in `GAPS` at the top of that file, with the reason. On a pull request CI runs it in
+full on the themes the pull request adds or changes and on the built-in ones; every other theme gets the quick check
+(loads with no error, named buttons, readable title), so the run stays short however many themes there are.
+
+**The size budget** (`npm run size`, after `npm run build`): your theme's file (`dist/hifi-theme-<id>.<hash>.js`) may be
+at most 40 KB, and the card file may grow by at most 10 KB per release (`size-budget.json`). A theme over the limit
+usually carries pictures or fonts it should draw with CSS, or code the parts (`src/themes/parts/`) already have.
 
 **The gallery** shows your theme playing, paused, on the radio and after a failed stream, at 1200, 720 and 400 px,
 dark and light. Look at every picture: it is what a reviewer will look at. Pull requests attach it automatically
@@ -134,3 +140,7 @@ dark and light. Look at every picture: it is what a reviewer will look at. Pull 
 - `dist/hifi-music-player-card.js` rebuilt (`npm run build`) and committed: CI checks it matches the source.
 - A line in `CHANGELOG.md` under Unreleased, and a row in the README's Themes table.
 - The contract and the gallery pass; the name is translated, or left the same in every language on purpose.
+
+Before merging, CI must pass (type check, build, `dist` matching the source, size budget, unit tests, the full contract
+on your theme with no new gaps, the quick check on every other theme), and a maintainer reviews the gallery pictures
+of your theme, dark and light, at every width. Themes are released only with a version of the card, after those checks.

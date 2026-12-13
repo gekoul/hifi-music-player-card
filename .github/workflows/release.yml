@@ -37,6 +37,9 @@ jobs:
       - name: dist matches the source
         if: steps.v.outputs.exists == 'false'
         run: git diff --exit-code -- dist/ && test -z "$(git status --porcelain -- dist/)"
+      - name: Size budget
+        if: steps.v.outputs.exists == 'false'
+        run: npm run size
       - if: steps.v.outputs.exists == 'false'
         run: npx playwright install --with-deps chromium && npm run test:e2e
       - uses: softprops/action-gh-release@v3

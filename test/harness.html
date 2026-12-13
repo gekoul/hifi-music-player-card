@@ -7,9 +7,11 @@ customElements.define('ha-icon', class extends HTMLElement { static get observed
 </script>
 <script>
 // ?build=test loads the browser tests' build (test/build/: the card plus the test-only themes, each in its own file)
-// the way Home Assistant loads a card resource, with a ?v=… query; otherwise the card in dist/
-document.write(new URLSearchParams(location.search).get('build') === 'test'
-  ? '<script type="module" src="../test/build/hifi-music-player-card.js?v=1.0-test"><\/script>'
+// the way Home Assistant loads a card resource, with a ?v=… query; ?build=scale the card with 200 made-up themes
+// (test/build-scale/); otherwise the card in dist/
+const build = new URLSearchParams(location.search).get('build');
+document.write(build === 'test' || build === 'scale'
+  ? '<script type="module" src="../test/' + (build === 'scale' ? 'build-scale' : 'build') + '/hifi-music-player-card.js?v=1.0-test"><\/script>'
   : '<script type="module" src="../dist/hifi-music-player-card.js"><\/script>');
 </script>
 </head><body><div id="w"></div>

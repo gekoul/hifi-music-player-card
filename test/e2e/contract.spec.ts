@@ -2,11 +2,14 @@ import { expect, test, type Page } from '@playwright/test';
 import { calls, clearCalls, load } from './helpers';
 import { CATALOGUE as DEFS } from '../../src/themes/catalogue';
 import type { ThemeId } from '../../src/themes/types';
+import { BUILT_IN, QUICK } from '../themes-under-test';
 
 /**
  * The theme contract: what every theme must offer in its wide layout, checked the same way for every theme
  * in dark and light. Controls are found by their accessible name (what a screen reader says), never by a
  * theme's class names, so a theme passes only if its controls are named and behave like everyone else's.
+ * On a pull request only the themes it adds or changes, and the built-in ones, get every check; the rest get the quick
+ * check (QUICK_CHECKS, and no page error), so the run stays short however many themes there are (test/themes-under-test.ts).
  */
 /** every theme in the registry, a new one included */
 const THEMES = DEFS.map((d) => d.id);
@@ -27,6 +30,9 @@ const GAPS: Partial<Record<Theme, Check[]>> = {
   cassette: ['switches', 'favourite', 'failed'],    // no Shuffle/Repeat, no ♥, no error box
   aura: ['switches', 'favourite'],                  // no Shuffle/Repeat, no ♥
 };
+
+/** the quick check, for themes a pull request doesn't touch: loads with no page error, names on every button, contrast */
+const QUICK_CHECKS: Check[] = ['names', 'contrast'];
 
 // a missing control fails in 3 s, not after the 30 s test timeout
 test.use({ actionTimeout: 3000 });
@@ -138,7 +144,8 @@ const checks: Record<Check, (page: Page, theme: Theme) => Promise<void>> = {
   },
   async menu(page) {
     await button(page, /^theme:/i).click();
-    await expect(card(page).getByRole('menuitemradio')).toHaveCount(THEMES.length);
+    // with no `themes` set, the menu lists the built-in themes; the others are in "All themes…"
+    await expect(card(page).getByRole('menuitemradio')).toHaveCount(BUILT_IN.length);
   },
   /** Music Assistant players have a favourite button; its state is told to screen readers */
   async favourite(page) {
@@ -192,8 +199,10 @@ const setup: Partial<Record<Check, { cfg?: Record<string, unknown>; motion?: boo
 
 for (const theme of THEMES) {
   for (const mode of ['dark', 'light'] as const) {
-    test.describe(`${theme}, ${mode}`, () => {
+    const quick = QUICK.includes(theme);
+    test.describe(`${theme}, ${mode}${quick ? ' (quick)' : ''}`, () => {
       for (const check of Object.keys(checks) as Check[]) {
+        if (quick && !QUICK_CHECKS.includes(check)) continue;
         // the checks that don't depend on colours run once, in dark
         if (mode === 'light' && !['names', 'contrast', 'now-playing'].includes(check)) continue;
         test(check, async ({ page }) => {

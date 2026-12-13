@@ -24,6 +24,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          # the base branch too, to see which themes a pull request changes
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -34,13 +37,27 @@ jobs:
       - name: dist is up to date
         # status, not only diff: a theme file that is new or gone is untracked or deleted
         run: git diff --exit-code -- dist/ && test -z "$(git status --porcelain -- dist/)"
+      # the card may grow by a set amount per release, a theme file only up to a set size (size-budget.json)
+      - name: Size budget
+        run: npm run size
       - name: Unit tests
         run: npm run test:unit
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
+      # a pull request: the themes it adds or changes get the full contract and gallery pictures, with the built-in
+      # ones; every other theme a quick check (test/themes-under-test.ts). A version change (a release): every theme.
+      - name: Themes this pull request changes
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          t="$(node scripts/changed-themes.mjs "origin/$BASE")"
+          echo "Themes checked in full besides the built-in ones: ${t:-none}"
+          echo "HIFI_THEMES_FULL=$t" >> "$GITHUB_ENV"
       - name: Browser tests
         run: npm run test:e2e
-      # a picture of every theme, dark and light, in four states and at three widths, for reviewing a pull request
+      # a picture of each theme (the built-in ones and those the pull request changes), dark and light, in four states
+      # and at three widths, for reviewing a pull request
       - name: Theme gallery
         if: github.event_name == 'pull_request'
         run: npm run gallery

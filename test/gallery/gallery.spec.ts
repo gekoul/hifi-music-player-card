@@ -1,13 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
 import { load } from '../e2e/helpers';
-import { CATALOGUE as DEFS } from '../../src/themes/catalogue';
+import { FULL } from '../themes-under-test';
 
 /**
  * Screenshot gallery (`npm run gallery`): not a test, a picture of every theme, dark and light, in four states, at the
  * wide, tablet and phone widths. Writes gallery/<theme>-<mode>-<state>-<width>.png; test/gallery/index.mjs then writes
  * gallery/index.html. CI uploads the folder on pull requests, so a reviewer can see every theme without running anything.
+ * On a pull request: the themes it adds or changes and the built-in ones; every theme otherwise, and on a release
+ * (HIFI_THEMES_FULL, test/themes-under-test.ts).
  */
-const THEMES = DEFS.map((d) => d.id);
+const THEMES = FULL;
 // the theme list, in menu order, for index.mjs (which can't read the TypeScript registry); no Node types in this project, hence getBuiltinModule
 const fs = (globalThis as any).process.getBuiltinModule('fs');
 fs.mkdirSync('gallery', { recursive: true });
