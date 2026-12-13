@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.1 — 2026-12-13
+
+- **Shuffle on This browser.** The browser player has a shuffle mode, and the player shows its Shuffle key on This browser too (in the themes and layouts that draw one). On, the tracks still to come play in random order; off, they go back to their own order and the music carries on after the track that is playing. Shuffle above a list in the media browser turns it on and Play all turns it off, so after a shuffled start the key stays lit instead of the shuffle showing only in a message. Up next shows the tracks in the order they will play.
+
 ## 1.5.0 — 2026-12-13
 
 Many themes: a short theme menu, a gallery of every theme on the card and in the editor, themes that load only when picked, and checks that keep up as themes are added. The eight built-in themes look and work as before.

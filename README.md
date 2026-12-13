@@ -13,7 +13,7 @@ A Home Assistant dashboard card with eight hi-fi themes, automatic player discov
 - Shows only the controls each player supports: no dead buttons.
 - **Media browser drawer**: local folders, Samba/NFS shares, Music Assistant, Jellyfin, Plex, DLNA servers and radio, in Finder-style columns. Play, play next, add to queue, Play all and Shuffle. The playing track is highlighted and followed.
 - **Audio format** on screen when it is known: `FLAC · 24-bit / 96 kHz · 4.6 Mbps`, with HI-RES and LOSSLESS badges.
-- **This browser** output: plays on the device showing the dashboard, with real level meters and spectrum. Radio stations included.
+- **This browser** output: plays on the device showing the dashboard, with real level meters and spectrum, a queue and Shuffle. Radio stations included.
 - **Radio mode**: when a live stream gives no real audio levels, the meters show real stream information instead of staying dark: buffer health, bitrate, station, clock and time on air.
 - **Echo speakers**: radio through Alexa when Music Assistant's Alexa skill isn't set up, with a clear notice about it.
 - **Speakers**: play on several speakers together, or move the music to another speaker. **Up next** shows the queue. **♡** adds the playing track to Music Assistant favourites.
@@ -210,14 +210,14 @@ YAML reference. All of it is also in the editor.
 - Fold away groups of Sources you don't use by clicking their heading; the card remembers it.
 - Click a folder, album or playlist to open it in the next column; click a track to play it.
 - Hover a row for **▶** (play), **⤵** (play next) and **+** (add to queue). Play next and the queue appear when the player supports them. On touch screens ▶ is always shown, also on album and folder rows, so they play without opening them.
-- **Play all** and **Shuffle** above a list play the whole folder, album or playlist, in order or shuffled. On players that shuffle by themselves, the card switches their shuffle on or off to match.
+- **Play all** and **Shuffle** above a list play the whole folder, album or playlist, in order or shuffled. On players that shuffle by themselves, and on This browser, Shuffle turns the player's shuffle on and Play all turns it off, so the player's Shuffle key shows which one is playing.
 - The track that is playing is highlighted with a small equaliser, and the browser follows it when the next track starts.
 - **Search** looks in Music Assistant, Jellyfin, Radio Browser stations and the folders already opened.
 - On speakers the card first says **Sent to …**, then **Playing on …** once the speaker reports the new track. If nothing starts within 20 seconds, it says so.
 - Keyboard: arrow keys move between rows and columns, Enter plays. On the player, Tab goes theme menu → seek bar (← → to skip, Home / End) → transport → volume (arrow keys) → outputs → media browser.
 - On phones, tapping the mini player opens a full-screen view: the media browser, the output selector, and a **Player** tab with all the controls. A small now-playing bar stays at the top.
 - Track rows show a small codec tag (`FLAC`, `MP3`, `HR` for hi-res) when it is known.
-- **Up next** at the top of Sources shows the queue. For This browser: the whole queue, with ▶ (play now), ↑ ↓ (move) and ✕ (remove). For Music Assistant players: what plays now and next and how many more are queued (Home Assistant reports no more than that), with **Clear the queue**.
+- **Up next** at the top of Sources shows the queue. For This browser: the whole queue, with ▶ (play now), ↑ ↓ (move) and ✕ (remove); with Shuffle on it shows the tracks to come in the order they will play. For Music Assistant players: what plays now and next and how many more are queued (Home Assistant reports no more than that), with **Clear the queue**.
 
 ## Speakers
 
