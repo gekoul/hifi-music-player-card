@@ -24,7 +24,12 @@ export interface Track {
   refresh?: () => Promise<string | undefined>;
   /** `refresh` was tried for this track since it was last started by hand */
   refreshed?: boolean;
+  /** place in the list as it was loaded: turning shuffle off puts the queue back in this order */
+  ord?: number;
 }
+
+/** A copy of `a` in random order (Fisher–Yates). */
+export const shuffled = <T,>(a: T[]): T[] => { const r = [...a]; for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
 
 /** Tracks that fail one after another before the player stops and says why, instead of running through the list. */
 export const MAX_FAILS = 3;
@@ -60,6 +65,9 @@ class WebPlayerImpl {
   queue: Track[] = [];
   idx = -1;
   gen = 0;
+  /** shuffle mode: what is still to come plays in random order (also for lists loaded later) */
+  shuffle = false;
+  private seq = 0;
   readonly subs = new Set<() => void>();
 
   constructor() {
@@ -132,18 +140,46 @@ class WebPlayerImpl {
     } catch { this.ctx = null; this.an = null; }
   }
 
+  /** Plays `list` from `start`. In shuffle mode the track at `start` plays first and the rest follow in random order. */
   load(list: Track[], start = 0) {
-    this.queue = list.filter((t) => t && t.url).map((t) => ({ ...t, alt: t.alt && [...t.alt], urls: t.urls || [t.url, ...(t.alt || [])], cross: t.cross ?? isCross(t.url) }));
-    this.idx = Math.max(0, start) - 1;
+    const first = list[start];
+    let q = list.filter((t) => t && t.url).map((t, i) => ({ ...t, alt: t.alt && [...t.alt], urls: t.urls || [t.url, ...(t.alt || [])], cross: t.cross ?? isCross(t.url), ord: t.ord ?? i }));
+    let at = Math.max(0, list.filter((t, i) => i < start && t && t.url).length);
+    if (this.shuffle && q.length > 1 && first?.url) { const f = q.splice(at, 1)[0]; q = [f, ...shuffled(q)]; at = 0; }
+    this.queue = q;
+    this.idx = at - 1;
     this.gen++;
     this.fails = 0;
     this.next();
     return this.gen;
   }
-  append(gen: number, t: Track) {
+  /**
+   * Adds a track to the end. `fill`: the rest of a list being loaded track by track, which in
+   * shuffle mode goes to a random place among the tracks still to come.
+   */
+  append(gen: number, t: Track, fill = false) {
     if (gen !== this.gen || !t?.url) return;
-    this.queue.push({ ...t, cross: t.cross ?? isCross(t.url) });
+    // tracks added by hand stay after the list when shuffle is turned off
+    const tr = { ...t, cross: t.cross ?? isCross(t.url), ord: t.ord ?? 1e6 + this.seq++ };
+    if (fill && this.shuffle) { const lo = this.idx + 1, at = lo + Math.floor(Math.random() * (this.queue.length - lo + 1)); this.queue.splice(at, 0, tr); }
+    else this.queue.push(tr);
     if (this.idx >= this.queue.length - 1 && this.media().ended) this.next();
+    this.emit();
+  }
+  /**
+   * Shuffle on: the tracks still to come are put in random order. Off: the queue goes back to the
+   * order it was loaded in, and carries on after the track that is playing.
+   */
+  setShuffle(on: boolean) {
+    if (on === this.shuffle) return;
+    this.shuffle = on;
+    const cur = this.cur();
+    if (on) this.queue = [...this.queue.slice(0, this.idx + 1), ...shuffled(this.queue.slice(this.idx + 1))];
+    else {
+      this.queue = this.queue.map((t, i) => ({ t, i })).sort((a, b) => (a.t.ord ?? 1e9) - (b.t.ord ?? 1e9) || a.i - b.i).map((x) => x.t);
+      if (cur) this.idx = this.queue.indexOf(cur);
+    }
+    this.emit();
   }
   /** `sameTrack`: another address of the same track (the connecting time keeps counting). */
   next(auto = false, sameTrack = false) {
@@ -274,7 +310,7 @@ class WebPlayerImpl {
     const a = this.active, t = this.cur();
     const sv = lsGet(VOL_KEY);
     const vol = a ? a.volume : sv === null ? 1 : +sv;
-    if (!a || !t) return { state: 'idle', attributes: { volume_level: vol } };
+    if (!a || !t) return { state: 'idle', attributes: { volume_level: vol, shuffle: this.shuffle } };
     const live = !Number.isFinite(a.duration);
     return {
       state: this.failed || this.stopped || a.ended ? 'idle' : a.paused ? 'paused' : 'playing',
@@ -282,7 +318,7 @@ class WebPlayerImpl {
         media_title: t.title, media_artist: t.artist, media_content_id: t.id || t.url, hifi_format: t.fmt, media_album_name: t.album, entity_picture: t.art,
         media_duration: live ? (t.cross || t.live ? 0 : t.dur) : a.duration,
         media_position: a.currentTime, media_position_updated_at: new Date().toISOString(),
-        volume_level: vol, is_volume_muted: a.muted,
+        volume_level: vol, is_volume_muted: a.muted, shuffle: this.shuffle,
       },
     };
   }

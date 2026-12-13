@@ -3,7 +3,7 @@ import type { Caps } from './features';
 import type { Localize } from './localize';
 import type { HomeAssistant, LibraryConfig, Output } from './types';
 import { LS, fixText, fmt } from './ui';
-import { WebPlayer, type Track } from './web-player';
+import { WebPlayer, shuffled, type Track } from './web-player';
 import type { Phase } from './connect';
 import { SKILL_HELP, ampTwin, dismissNotice, isEcho, knownRadioOnly, markRadioOnly, noticeDismissed, radioOnly, refused } from './alexa';
 import { forgetStation, normStation, radioCandidates, radioStreams, type HaRadio } from './radio';
@@ -105,7 +105,6 @@ const MEM: Map<string, { t: number; n: any }> = (window as any).__hifiLibCache |
 const NAV: Map<string, Col[]> = (window as any).__hifiLibNav || ((window as any).__hifiLibNav = new Map());
 /** Title for matching: no file extension, no leading track number, lower case. */
 const normTitle = (s?: string) => String(s || '').toLowerCase().replace(/\.(mp3|flac|m4a|aac|ogg|opus|wav|wma|alac|aiff?)$/, '').replace(/^\s*(\d{1,3}[\s.\-_)]+)+/, '').replace(/\s+/g, ' ').trim();
-const shuffled = <T,>(a: T[]): T[] => { const r = [...a]; for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
 const START_NAMES = /^(multimedia|music|μουσική|musik|musique|música)$/i;
 
 export class HifiLibrary extends LitElement {
@@ -842,20 +841,26 @@ export class HifiLibrary extends LitElement {
       if (out.browser && it.src === 'ma' && it.ctype === 'radio') { await this._playRadio(it); return; }
       if (out.browser) {
         if (it.src !== 'ms') throw new Error(t('browser_cant'));
+        // Shuffle play turns shuffle on, Play all turns it off; a single row leaves it as it is
+        if (order && !enqueue) WebPlayer.setShuffle(mix);
         let list: Item[];
         let start = 0;
         if (it.nav) list = await this._files(it);
         else { const sib = (col?.items || []).filter((x) => x.src === 'ms' && x.play && !x.nav); start = Math.max(0, sib.indexOf(it)); list = sib.length ? sib : [it]; }
         if (enqueue) list = [it];
-        if (mix) { list = shuffled(list); start = 0; }
+        // the list keeps its own order (for Shuffle off); in shuffle mode the player picks the order, from a random first track
+        if (mix) start = Math.floor(Math.random() * list.length);
         if (!list.length) throw new Error(t('nothing_here'));
         const first = await this._resolve(list[start]);
+        if (first) first.ord = start;
         if (!first) throw new Error(t('browser_cant'));
         if (enqueue) { WebPlayer.append(WebPlayer.gen, first); this._say(t('queued_on', { output: name, title: it.t }), true); return; }
         if (/^media-source:\/\/radio_browser\//.test(list[start].id || '')) first.live = true;
         const gen = WebPlayer.load([first]);
         this._watch(gen, it.t);
-        void (async () => { for (let i = start + 1; i < list.length; i++) { if (gen !== WebPlayer.gen) return; const tr = await this._resolve(list[i]); if (tr) WebPlayer.append(gen, tr); } })();
+        // the rest of the list (all of it in shuffle mode, else what follows the first track), each to its place
+        const rest = list.map((x, i) => ({ x, i })).filter(({ i }) => i !== start && (WebPlayer.shuffle || i > start));
+        void (async () => { for (const { x, i } of rest) { if (gen !== WebPlayer.gen) return; const tr = await this._resolve(x); if (tr) WebPlayer.append(gen, { ...tr, ord: i }, true); } })();
         this._say(t(mix ? 'shuffling_on' : 'playing_on', { output: name, title: it.t }), true);
         return;
       }
@@ -932,7 +937,8 @@ export class HifiLibrary extends LitElement {
       let list = tracks.filter((x) => x.url);
       if (!list.length) throw new Error(t('browser_cant'));
       if (enqueue) { WebPlayer.append(WebPlayer.gen, q(it.jk === 'track' ? it : list[0])); this._say(t('queued_on', { output: name, title: it.t }), true); return; }
-      if (mix) { list = shuffled(list); start = 0; }
+      if (order) WebPlayer.setShuffle(mix);
+      if (mix) start = Math.floor(Math.random() * list.length);
       WebPlayer.load(list.map(q), Math.min(start, list.length - 1));
     } else {
       if (order && this.caps?.shuffle) await this.hass!.callService('media_player', 'shuffle_set', { entity_id: out.entity, shuffle: mix }).catch(() => {});

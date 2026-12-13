@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { calls, clearCalls, load } from './helpers';
+import { calls, clearCalls, clickRow, lib, load, openLibrary } from './helpers';
+import { BUILT_IN } from '../themes-under-test';
 
 const MA = 'media_player.wiim_pro_6a20';
 /** Sets attributes on a player in the mock and hands the new hass to the card, as HA does after a state change. */
@@ -60,3 +61,57 @@ for (const [theme, w] of [['streamer', 1200], ['streamer', 720], ['console', 720
     });
   }
 }
+
+// ── This browser: the card's own player has a shuffle mode ──
+const toBrowser = (page: Page) => page.evaluate(() => { const el = (window as any).el; el._pick(el._outputs.findIndex((o: any) => o.browser)); });
+const key = (page: Page) => page.evaluate(() => {
+  const b = (window as any).el.shadowRoot.querySelector('[aria-label="Shuffle"]') as HTMLElement | null;
+  return b && { pressed: b.getAttribute('aria-pressed') };
+});
+const wpShuffle = (page: Page) => page.evaluate(() => (window as any).__hifiWebPlayer.shuffle as boolean);
+
+/** Every Shuffle switch the player draws, whatever its shape (round key, pill, labelled switch). */
+const switches = (page: Page) => page.evaluate(() => [...(window as any).el.shadowRoot.querySelectorAll('button')]
+  .filter((b: any) => /shuffle/i.test(`${b.getAttribute('aria-label') || ''} ${b.textContent}`)).map((b: any) => `${b.className.split(' ')[0]}:${b.getAttribute('aria-pressed')}`));
+// themes that draw a Shuffle switch at this width (Vinyl, Cassette, Aura and the phone layouts have none, for any output)
+const HAS = ['streamer', 'console', 'helm', 'reel', 'winamp'];
+
+for (const theme of BUILT_IN) {
+  for (const w of [1200, 400]) {
+    test(`${theme} at ${w}px: This browser shows the same Shuffle switch as a speaker`, async ({ page }) => {
+      await load(page, { theme, remember_theme: false }, w);
+      const speaker = await switches(page);
+      await toBrowser(page);
+      await expect.poll(() => switches(page)).toEqual(speaker);
+      if (w === 1200 && HAS.includes(theme)) expect(speaker.length).toBeGreaterThan(0);
+    });
+  }
+}
+
+test('This browser: Shuffle turns the browser player\'s shuffle on and off, with no call to Home Assistant', async ({ page }) => {
+  await load(page, { theme: 'streamer', remember_theme: false });
+  await toBrowser(page);
+  await clearCalls(page);
+  await page.evaluate(() => ((window as any).el.shadowRoot.querySelector('[aria-label="Shuffle"]') as HTMLElement).click());
+  await expect.poll(() => key(page)).toEqual({ pressed: 'true' });
+  expect(await wpShuffle(page)).toBe(true);
+  await expect(page.locator('hifi-music-player-card')).toContainText('SHUFFLE');
+  await page.evaluate(() => ((window as any).el.shadowRoot.querySelector('[aria-label="Shuffle"]') as HTMLElement).click());
+  await expect.poll(() => key(page)).toEqual({ pressed: 'false' });
+  expect(await wpShuffle(page)).toBe(false);
+  expect((await calls(page)).filter((c: unknown[]) => c[1] === 'shuffle_set')).toEqual([]);
+});
+
+test('This browser: Shuffle play in the media browser turns shuffle on and the key stays lit; Play all turns it off', async ({ page }) => {
+  await load(page, { theme: 'streamer', remember_theme: false });
+  await toBrowser(page);
+  await openLibrary(page);
+  await clickRow(page, 1, 'Dire Straits');
+  await lib(page, `(L) => [...L.querySelectorAll('.col')][2].querySelectorAll('.pa')[1].click()`);
+  await expect.poll(() => key(page)).toEqual({ pressed: 'true' });
+  expect(await wpShuffle(page)).toBe(true);
+  await expect.poll(() => lib<string>(page, `(L) => L.querySelector('.toast')?.textContent || ''`)).toContain('This browser');
+  await lib(page, `(L) => [...L.querySelectorAll('.col')][2].querySelectorAll('.pa')[0].click()`);
+  await expect.poll(() => key(page)).toEqual({ pressed: 'false' });
+  expect(await wpShuffle(page)).toBe(false);
+});
