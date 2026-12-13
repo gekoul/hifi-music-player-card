@@ -99,7 +99,7 @@ test('This browser: Shuffle turns the browser player\'s shuffle on and off, with
   await page.evaluate(() => ((window as any).el.shadowRoot.querySelector('[aria-label="Shuffle"]') as HTMLElement).click());
   await expect.poll(() => key(page)).toEqual({ pressed: 'false' });
   expect(await wpShuffle(page)).toBe(false);
-  expect((await calls(page)).filter((c) => c[1] === 'shuffle_set')).toEqual([]);
+  expect((await calls(page)).filter((c: unknown[]) => c[1] === 'shuffle_set')).toEqual([]);
 });
 
 test('This browser: Shuffle play in the media browser turns shuffle on and the key stays lit; Play all turns it off', async ({ page }) => {
