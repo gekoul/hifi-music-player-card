@@ -21,6 +21,16 @@ A Home Assistant dashboard card for playing music that looks and works like prem
 | 2026-11-29 | Radio mode: when a live stream has no real levels, meters show real stream information, never simulated levels (see below). |
 | 2026-11-29 | HACS must show version numbers: releases only (`hide_default_branch`), stable releases without a hyphen. |
 | 2026-12-01 | 1.0.0 released as the first stable version; next step is the HACS default store. |
+| 2026-12-05 | Themes from contributors are welcome: Winamp, Turntable, Cassette Deck and Aura (by @arkas80) ship in 1.3.0, reworked to the card's rules (named controls, dark and light, original designs). |
+| 2026-12-09 | A **theme contract** (`test/e2e/contract.spec.ts`): every theme is checked the same way, in dark and light, for the same controls found by their accessible names. A check a theme can't pass yet is listed in `GAPS` with the reason, never skipped silently. |
+| 2026-12-10 | Themes are modules: a theme declares what is particular to it (`ThemeDef` in `registry.ts`) and lives in its own folder; the card has no per-theme branches. `aurora` stays an alias of Aura. `npm run new-theme` starts a complete theme. (1.4.0, plan `docs/plans/1.4.0-theme-registry.md`.) |
+| 2026-12-11 | In the HACS default list (now "Marketplace"); the README's Install button opens the card there. |
+| 2026-12-11 | Many themes (plan `docs/plans/1.5.0-many-themes.md`): **the card file keeps the eight built-in themes**, which are the default themes; every theme added after them is a file of its own, loaded the first time it is picked. **Style tags are a fixed list** (Retro, Minimal, Light, Colourful, Skeuomorphic). **Pinned themes belong to the card** (`themes`); Recent is per browser. **All themes live in this repository**: anyone may add one by pull request; it is released only from here, after its checks. No theme code from other repositories. |
+| 2026-12-12 | Theme menu: Pinned (`themes`, in the order given), Recent (the last three picked on this browser that aren't pinned), then **All themes…** with the count. A plain list when there is nothing but the pinned themes. `theme_gallery: false` keeps a card to its pinned themes. In light mode the menu is light, except on themes whose own panels are dark (Aura, Helm, Turntable, Winamp). |
+| 2026-12-12 | Theme gallery on the card: tiles show colour swatches first (pictures later), with a search (name, id, author, style) and style chips; a tap uses the theme. **No pin key on the card**: pinning belongs to the card's configuration, so it is done in the editor. Full screen on a phone, opened from the Player tab's theme menu (no extra button on the mini row). |
+| 2026-12-13 | Editor theme picker (Look tab): a strip of the pinned themes in menu order (‹ › reorder, ✕ unpins) and a gallery like the card's, where a tap sets the default theme and a pin key pins. The Basic page keeps its simple theme dropdown. The YAML stays `theme` / `themes`; unpinning the last removes `themes`. With `theme_gallery: false`, a default that isn't pinned is flagged (the card uses the first pinned theme). |
+| 2026-12-13 | Checks at scale: on a pull request, the themes it adds or changes get the full contract and gallery pictures with the built-in ones; every other theme a quick check (loads with no page error, named buttons, contrast). A release (a version change) checks every theme in full. **Size budget**: the card file may grow by at most 10 KB per release, a theme file may be at most 40 KB; CI fails past either (`size-budget.json`, reset at each release). A 200-theme test build keeps the menu, gallery and editor right at scale. |
+| 2026-12-13 | 1.5.0 released (many themes). |
 
 ## Functional requirements
 
@@ -33,7 +43,8 @@ A Home Assistant dashboard card for playing music that looks and works like prem
 - Speakers panel: group speakers, move the music to another Music Assistant player.
 
 ### Display
-- Four themes (Streamer, VU Console, Helm, Reel Deck), each in wide, compact (tablet) and mini (phone) layouts, dark and light.
+- Eight built-in themes (Streamer, VU Console, Helm, Reel Deck, Winamp, Turntable, Cassette Deck, Aura), each in wide, compact (tablet) and mini (phone) layouts, dark and light. Themes added later are files of their own next to the card, loaded when picked; if one can't be loaded the card says which file is missing and keeps its theme.
+- Theme choice: the theme menu (Pinned, Recent, All themes…) and the theme gallery (search, style filters, keyboard, full screen on phones), fast with hundreds of themes. Each browser remembers its choice unless `remember_theme: false`.
 - Audio format when known, only the known parts (`FLAC · 24-bit / 96 kHz · 4.6 Mbps`), HI-RES / LOSSLESS badges.
 - Status that tells the truth: Connecting, Buffering, Reconnecting, "Sent to …" then "Playing on …", clear errors with what to do next.
 - Radio mode (live stream, no levels for 2 s, or any speaker):
@@ -49,14 +60,18 @@ A Home Assistant dashboard card for playing music that looks and works like prem
 
 ### Editor
 - Visual editor with a Basic page and All settings (Players, Library, Look, Layout, Controls); every YAML option is reachable.
+- Themes are chosen without YAML on the Look tab: pinned strip (order, unpin) and a gallery of every theme (default, pin).
 
 ### Quality
 - Accessible: real buttons and sliders, keyboard order, screen-reader values, 4.5:1 contrast, tap targets ≥ 44 px on tablets/phones.
 - Languages: English, Greek, German, French, Spanish, Italian; HA user language by default, `language:` overrides.
 - Performance: re-render only when a shown entity changes; stop drawing off screen (`pause_offscreen`) and when nothing moves; honour reduced motion.
+- Size: the card file grows by at most 10 KB per release; a theme file is at most 40 KB (checked in CI).
+- Every theme passes the theme contract (or lists its gaps) and is reviewed in the gallery pictures, dark and light, at every width, before it is merged.
 
 ## Non-goals
 - Video, photo or TV-remote features.
 - Simulated meters or guessed metadata.
 - Imitating a specific brand's or franchise's product design or interface.
 - Connecting to network shares or services directly (the card always goes through Home Assistant).
+- Loading theme code from anywhere but the card's own release (no theme packs from other repositories).

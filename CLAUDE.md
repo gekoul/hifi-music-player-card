@@ -17,7 +17,12 @@ npm run build            # rollup → dist/hifi-music-player-card.js (minified, 
 npm run test:unit        # Vitest, test/unit/**/*.test.ts (node)
 npm run test:e2e         # Playwright, test/e2e/*.spec.ts against test/harness.html (mock HA) on :8790
 npm test                 # both
+npm run size             # size budget (after build): card growth since the last release ≤ 10 KB, theme files ≤ 40 KB
+npm run gallery          # pictures of every theme, state and width → gallery/index.html
+npm run new-theme -- <id> "Name"   # a new theme folder (a file of its own), catalogue, type and translations
 ```
+
+Local refactor checks (not in CI): record on main with `PIXELS=1 npx playwright test pixels --update-snapshots` and `PIXELS=1 UPDATE=1 npx playwright test computed`, then compare on the branch with `PIXELS=1 npx playwright test pixels computed`. Never run two Playwright runs at once (they share port 8790). `HIFI_SKIP_TEST_BUILD=1` skips rebuilding `test/build` and `test/build-scale`.
 
 The harness: `http://localhost:8790/test/harness.html?w=1200&cfg=<url-encoded JSON card config>` (`&lang=el`, `&echo`, `&group` add scenarios). `window.el` is the card, `window.hass` the mock, `window.calls` the service calls, `window.__hifiWebPlayer` the shared browser player. Helpers in `test/e2e/helpers.ts`.
 
@@ -33,7 +38,9 @@ The harness: `http://localhost:8790/test/harness.html?w=1200&cfg=<url-encoded JS
 8. **No new runtime dependencies** beyond `lit`. Fonts load from Google Fonts unless `fonts: system`.
 9. **Themes are original designs.** Helm is a retro-futuristic panel of its own; do not turn it into a copy of a franchise's UI or add its names, marks or typefaces. Same for any new theme.
 10. **Tests with every fix or feature**: a unit test for pure logic, a Playwright test for anything on screen. Mock new HA data in `test/harness.html`, never call real services.
-11. **Docs move with the code**: README (option tables, sections), CHANGELOG entry under the next version, COMPATIBILITY.md when player behaviour is learned.
+11. **Docs move with the code**: README (option tables, sections), CHANGELOG entry under the next version, COMPATIBILITY.md when player behaviour is learned; design decisions with a date in `docs/REQUIREMENTS.md`.
+12. **Themes**: the eight built-in themes stay in the card file; every new theme is a folder of its own that the build makes into its own file (`npm run new-theme`), with a catalogue entry (`meta.ts`) using the fixed style tags (`THEME_TAGS`). It passes the theme contract (a gap goes in `GAPS` with the reason) and its gallery pictures are reviewed before merging. Theme code comes only from this repository.
+13. **Size budget**: CI fails if the card file grows more than 10 KB since the last release or a theme file passes 40 KB. Make it smaller, or move theme code out of the card file; don't raise the limits without George.
 
 ## Git and release workflow
 
@@ -47,11 +54,14 @@ The harness: `http://localhost:8790/test/harness.html?w=1200&cfg=<url-encoded JS
 
 - Playwright in sandboxed environments may lack the browser build the installed `@playwright/test` expects (and be unable to download it). Run the suite against an installed Chromium with a temporary config that sets `use.launchOptions.executablePath`; do not commit it. CI installs its own browser.
 - GitHub GraphQL may be unavailable from automated sessions: use the REST API (`gh api repos/gekoul/hifi-music-player-card/...`) for PRs, merges, runs and releases. Repository settings (description, topics) may have to be changed by George in the GitHub UI.
+- On Windows the checkout has CRLF line ends (edit with newline-aware scripts); the size budget counts LF, as git stores files.
+- Known local-only flakes (2026-12-13, Windows): `radio.spec.ts` "a working station plays and shows as live" (the tone stream still buffering after 1.5 s; passes in CI) and `computed` "aura light 1200 speakers/library" (a 0.06 px text width that comes and goes, on main too).
 
 ## Where things stand (update this section when it changes)
 
-- Current release: **v1.2.0** (2026-12-04): mechanical keys, track-change animations, spectrum styles. v1.1.0 (2026-12-03) added the Reel Deck theme. v1.0.0 (2026-12-01) was the first stable. Pre-releases before it: 1.0.0-beta.1…12, rc.1, rc.2.
-- HACS default store: submission PR to `hacs/default` (add `gekoul/hifi-music-player-card` to `plugin`, alphabetical, after `geertmeersman/garmin-cards`) is to be opened by George from his account; text in `docs/RELEASING.md`.
-- GitHub description still to update (text in `docs/RELEASING.md`).
-- Publicity plan (after store listing): Home Assistant forum thread in "Share your Projects!", Music Assistant community, r/homeassistant; README GIFs of the four themes.
+- Current release: **v1.5.0** (2026-12-13): many themes (short menu, theme gallery, editor theme picker, themes outside the card file loaded when picked, checks at scale and size budget). v1.4.0 (2026-12-11): themes as modules, theme contract. v1.3.0 (2026-12-05): Winamp, Turntable, Cassette Deck, Aura. v1.0.0 (2026-12-01) was the first stable.
+- In the HACS default list (now called "Marketplace") since 2026-12-11.
+- No theme ships as a file of its own yet; when the first does, check that HACS serves it from `/hacsfiles/` to `import()` (docs/plans/1.5.0-many-themes.md §8).
+- Open: tile pictures in the gallery; GitHub description (text in `docs/RELEASING.md`).
+- Publicity plan: Home Assistant forum thread in "Share your Projects!", Music Assistant community, r/homeassistant; README GIFs of the themes.
 - Untested players: Sonos, Cast, DLNA, HEOS, MusicCast, Bluesound, Spotify, Apple TV, Kodi, Plex (see COMPATIBILITY.md).
