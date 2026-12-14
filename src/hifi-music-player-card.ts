@@ -315,6 +315,7 @@ export class HifiMusicPlayerCard extends LitElement {
       if (k === 'rew') WebPlayer.cmd('seek', this._pos() - sk.back);
       else if (k === 'ff') WebPlayer.cmd('seek', this._pos() + sk.forward);
       else if (k === 'shuffle') WebPlayer.setShuffle(!WebPlayer.shuffle);
+      else if (k === 'repeat') WebPlayer.setRepeat(({ off: 'all', all: 'one', one: 'off' } as const)[WebPlayer.repeat]);
       else if (k === 'volup' || k === 'voldown') this._sendVol(clamp((this._vol ?? 0) + (k === 'volup' ? 1 : -1) * this._step(), 0, 1));
       else WebPlayer.cmd(k);
       return;

@@ -1,31 +1,16 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-// The browser player needs a page: a window, a location and an audio element that does nothing.
-class FakeAudio {
-  src = ''; volume = 1; muted = false; paused = true; ended = false; currentTime = 0; duration = 60; preload = '';
-  readyState = 4; error = null; buffered = { length: 0 };
-  addEventListener() { /* no events */ }
-  getAttribute(k: string) { return k === 'src' ? this.src : null; }
-  removeAttribute() { this.src = ''; }
-  canPlayType() { return ''; }
-  load() { /* nothing */ }
-  play() { this.paused = false; return Promise.resolve(); }
-  pause() { this.paused = true; }
-}
-let WP: any;
-beforeAll(async () => {
-  const g = globalThis as any;
-  g.window = g; g.location = { href: 'http://ha.local/', origin: 'http://ha.local', protocol: 'http:' };
-  g.Audio = FakeAudio; g.localStorage = { getItem: () => null, setItem: () => {} };
-  WP = (await import('../../src/web-player')).WebPlayer;
-});
+import { FakeAudio, installPage } from './fake-audio';
+
+let WebPlayerImpl: any, MAX_FAILS = 0, WP: any;
+beforeAll(async () => { installPage(); ({ WebPlayerImpl, MAX_FAILS } = await import('../../src/web-player')); });
 
 const list = (n: number) => Array.from({ length: n }, (_, i) => ({ url: `http://ha.local/t${i}.flac`, title: `T${i}` }));
 const titles = () => WP.queue.map((t: any) => t.title);
 const upcoming = () => titles().slice(WP.idx + 1);
 
 describe('shuffle on This browser', () => {
-  beforeEach(() => { WP.setShuffle(false); WP.load(list(12), 0); });
+  beforeEach(() => { WP = new WebPlayerImpl(); WP.load(list(12), 0); });
 
   it('reports shuffle in its state, off by default', () => {
     expect(WP.state().attributes.shuffle).toBe(false);
@@ -79,5 +64,72 @@ describe('shuffle on This browser', () => {
     WP.load(list(5), 2);
     expect(WP.cur().title).toBe('T2');
     expect(titles()).toEqual(['T0', 'T1', 'T2', 'T3', 'T4']);
+  });
+});
+
+const fail = (a: FakeAudio) => { a.error = { code: 4 }; a.fire('error'); };
+
+describe('repeat on This browser', () => {
+  beforeEach(() => { WP = new WebPlayerImpl(); WP.load(list(3), 0); });
+
+  it('reports repeat, off by default', () => {
+    expect(WP.state().attributes.repeat).toBe('off');
+    WP.setRepeat('all');
+    expect(WP.state().attributes.repeat).toBe('all');
+  });
+
+  it('repeat all: the end of the queue goes back to the first track', () => {
+    WP.setRepeat('all'); WP.jump(2);
+    WP.next(true);
+    expect(WP.cur().title).toBe('T0');
+  });
+
+  it('repeat all: Next on the last track goes to the first', () => {
+    WP.setRepeat('all'); WP.jump(2);
+    WP.cmd('next');
+    expect(WP.idx).toBe(0);
+  });
+
+  it('repeat all: Previous on the first track goes to the last', () => {
+    WP.setRepeat('all');
+    WP.cmd('prev');
+    expect(WP.idx).toBe(2);
+  });
+
+  it('repeat one: the track ends and starts again', () => {
+    WP.setRepeat('one'); WP.jump(1);
+    const a = WP.media(); a.currentTime = 59;
+    a.fire('ended');
+    expect(WP.cur().title).toBe('T1');
+    expect(WP.media().currentTime).toBe(0);
+    expect(WP.media().paused).toBe(false);
+  });
+
+  it('repeat one: Next by hand still moves on', () => {
+    WP.setRepeat('one');
+    WP.cmd('next');
+    expect(WP.idx).toBe(1);
+  });
+
+  it('repeat off: the end of the queue stops', () => {
+    WP.jump(2);
+    WP.next(true);
+    expect(WP.idx).toBe(3);
+    expect(WP.phase).toBeNull();
+  });
+
+  it('repeat one on a failing track stops after MAX_FAILS', () => {
+    WP = new WebPlayerImpl(); WP.setRepeat('one'); WP.load(list(1), 0);
+    for (let i = 0; i < MAX_FAILS + 2 && WP.phase?.kind !== 'failed'; i++) fail(WP.media());
+    expect(WP.phase?.kind).toBe('failed');
+    const sets = FakeAudio.all.reduce((n, x) => n + x.srcSets, 0);
+    fail(WP.media());
+    expect(FakeAudio.all.reduce((n, x) => n + x.srcSets, 0)).toBe(sets);
+  });
+
+  it('repeat all on a queue where every track fails stops after MAX_FAILS', () => {
+    WP.setRepeat('all');
+    for (let i = 0; i < 20 && WP.phase?.kind !== 'failed'; i++) fail(WP.media());
+    expect(WP.phase?.kind).toBe('failed');
   });
 });

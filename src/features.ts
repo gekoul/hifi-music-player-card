@@ -40,7 +40,7 @@ export interface Caps {
 
 export const BROWSER_CAPS: Caps = {
   play: true, pause: true, stop: true, prev: true, next: true, seek: true,
-  volSet: true, volStep: true, mute: true, shuffle: true, repeat: false, playMedia: true, enqueue: true,
+  volSet: true, volStep: true, mute: true, shuffle: true, repeat: true, playMedia: true, enqueue: true,
 };
 
 export function caps(sf: number | undefined): Caps {

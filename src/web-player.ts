@@ -68,6 +68,8 @@ export class WebPlayerImpl {
   gen = 0;
   /** shuffle mode: what is still to come plays in random order (also for lists loaded later) */
   shuffle = false;
+  /** repeat mode: 'all' goes from the last track back to the first, 'one' plays the track again when it ends */
+  repeat: 'off' | 'all' | 'one' = 'off';
   private seq = 0;
   readonly subs = new Set<() => void>();
 
@@ -171,6 +173,7 @@ export class WebPlayerImpl {
    * Shuffle on: the tracks still to come are put in random order. Off: the queue goes back to the
    * order it was loaded in, and carries on after the track that is playing.
    */
+  setRepeat(r: 'off' | 'all' | 'one') { if (r !== this.repeat) { this.repeat = r; this.emit(); } }
   setShuffle(on: boolean) {
     if (on === this.shuffle) return;
     this.shuffle = on;
@@ -184,6 +187,11 @@ export class WebPlayerImpl {
   }
   /** `sameTrack`: another address of the same track (the connecting time keeps counting). */
   next(auto = false, sameTrack = false) {
+    const c = this.cur();
+    // repeat one: the track that ended starts again, from the beginning (not for a live stream)
+    if (auto && this.repeat === 'one' && c && !c.live) { const a = this.media(); try { a.currentTime = 0; } catch { /* not seekable */ } a.play().catch(() => this.emit()); this.emit(); return; }
+    // repeat all: after the last track comes the first
+    if (this.idx + 1 >= this.queue.length && this.repeat === 'all' && this.queue.length && !sameTrack && !c?.live) this.idx = -1;
     if (this.idx + 1 >= this.queue.length) { if (auto) this.idx = this.queue.length; if (auto) this.phase = null; this.emit(); return; }
     this.idx++;
     const t = this.queue[this.idx];
@@ -261,6 +269,7 @@ export class WebPlayerImpl {
   dismiss() { if (this.phase?.kind === 'failed') { this.phase = null; this.emit(); } }
   prev() {
     const a = this.media();
+    if (this.idx <= 0 && a.currentTime <= 3 && this.repeat === 'all' && this.queue.length > 1) { this.idx = this.queue.length - 2; this.next(); return; }
     if (a.currentTime > 3 || this.idx <= 0) { try { a.currentTime = 0; } catch { /* live */ } return; }
     this.idx -= 2; this.next();
   }
@@ -311,7 +320,7 @@ export class WebPlayerImpl {
     const a = this.active, t = this.cur();
     const sv = lsGet(VOL_KEY);
     const vol = a ? a.volume : sv === null ? 1 : +sv;
-    if (!a || !t) return { state: 'idle', attributes: { volume_level: vol, shuffle: this.shuffle } };
+    if (!a || !t) return { state: 'idle', attributes: { volume_level: vol, shuffle: this.shuffle, repeat: this.repeat } };
     const live = !Number.isFinite(a.duration);
     return {
       state: this.failed || this.stopped || a.ended ? 'idle' : a.paused ? 'paused' : 'playing',
@@ -319,7 +328,7 @@ export class WebPlayerImpl {
         media_title: t.title, media_artist: t.artist, media_content_id: t.id || t.url, hifi_format: t.fmt, media_album_name: t.album, entity_picture: t.art,
         media_duration: live ? (t.cross || t.live ? 0 : t.dur) : a.duration,
         media_position: a.currentTime, media_position_updated_at: new Date().toISOString(),
-        volume_level: vol, is_volume_muted: a.muted, shuffle: this.shuffle,
+        volume_level: vol, is_volume_muted: a.muted, shuffle: this.shuffle, repeat: this.repeat,
       },
     };
   }
