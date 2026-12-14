@@ -4,6 +4,7 @@
 
 import type { AudioFormat } from './quality';
 import { CONNECT_TIMEOUT, classify, type Phase } from './connect';
+import { bindMediaSession } from './media-session';
 
 export interface Track {
   fmt?: AudioFormat;
@@ -41,7 +42,7 @@ const VOL_KEY = 'hifi_mpc_browser_vol';
 const lsGet = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* blocked */ } };
 
-class WebPlayerImpl {
+export class WebPlayerImpl {
   private audio: HTMLAudioElement | null = null;
   private audioX: HTMLAudioElement | null = null;
   private active: HTMLAudioElement | null = null;
@@ -388,4 +389,4 @@ class WebPlayerImpl {
 
 // One player per page, shared by every card instance (and other cards that want it).
 const KEY = '__hifiWebPlayer';
-export const WebPlayer: WebPlayerImpl = (window as any)[KEY] || ((window as any)[KEY] = new WebPlayerImpl());
+export const WebPlayer: WebPlayerImpl = (window as any)[KEY] || ((window as any)[KEY] = (() => { const p = new WebPlayerImpl(); bindMediaSession(p); return p; })());
