@@ -64,3 +64,28 @@ test('tracks follow on without a reload of the next one', async ({ page }) => {
     expect(playing - ended, `gap before track ${n} (ms)`).toBeLessThan(300);
   }
 });
+
+test('crossfade: the next track overlaps the end of the last', async ({ page }) => {
+  await load(page, { theme: 'streamer', remember_theme: false, crossfade: 2 });
+  await toBrowser(page);
+  expect(await wp<number>(page, '(W) => W.crossfadeS')).toBe(2);
+  // every 100 ms: how many of the player's elements are playing
+  await wp(page, `(W) => { window.__n = []; setInterval(() => window.__n.push(W.pool.filter((p) => !p.el.paused).length), 100); }`);
+  await wp(page, `(W) => W.load([1, 2].map((n) => ({ url: 'http://localhost:8790/stream/tone.wav?secs=5&n=' + n, title: 'Tone ' + n })))`);
+  await expect.poll(() => wp<string>(page, '(W) => W.cur().title'), { timeout: 10000 }).toBe('Tone 2');
+  await page.waitForTimeout(2500);
+  const n = await page.evaluate(() => (window as any).__n as number[]);
+  expect(n.filter((x) => x === 2).length, 'samples with both tracks playing').toBeGreaterThanOrEqual(10);
+  expect(n.slice(-5)).toEqual([1, 1, 1, 1, 1]);
+});
+
+test('two cards: crossfade is the last card\'s value', async ({ page }) => {
+  await load(page, { theme: 'streamer', remember_theme: false, crossfade: 2 });
+  await page.evaluate(() => {
+    const el2 = document.createElement('hifi-music-player-card') as any;
+    el2.setConfig({ type: 'custom:hifi-music-player-card', outputs: 'auto', browser_player: true, crossfade: 6 });
+    el2.hass = (window as any).hass;
+    document.body.appendChild(el2);
+  });
+  expect(await wp<number>(page, '(W) => W.crossfadeS')).toBe(6);
+});

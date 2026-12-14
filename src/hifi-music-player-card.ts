@@ -11,7 +11,7 @@ import { adoptCss, codeOf, fileOf, loadTheme } from './themes/loader';
 import { CATALOGUE, metaOf, themeIdOf } from './themes/catalogue';
 import type { CardConfig, HomeAssistant, LibraryConfig, Output, PlayerView } from './types';
 import { LS, SH, SW, clamp, fmt } from './ui';
-import { WebPlayer } from './web-player';
+import { WebPlayer, clampCrossfade } from './web-player';
 import { ampTwin, isEcho, knownRadioOnly } from './alexa';
 import { formatBadges, formatLine, formatShort, playingFormat, type AudioFormat } from './quality';
 import { bufferState, drawDial, drawHealth, hhmmss, kbpsFrac, linkState, presetIndex, radioOn, streamText, type BufSample, type BufState, type Preset } from './radio-mode';
@@ -117,6 +117,7 @@ export class HifiMusicPlayerCard extends LitElement {
     // rows the editor is still filling in (no entity yet) are ignored rather than rejected
     this._config = { ...c, ...(Array.isArray(c.outputs) ? { outputs: c.outputs.filter((o) => o && (o.browser || o.entity)) } : {}) };
     WebPlayer.timeoutS = Number(c.connect_timeout) > 0 ? Number(c.connect_timeout) : 20;
+    WebPlayer.crossfadeS = clampCrossfade(c.crossfade);
     // a theme picked on the card wins until the configured theme itself changes
     const cfgTheme = this._cfgTheme();
     const [savedFor, saved] = String((c.remember_theme !== false && LS.get(this._key('theme'))) || '').split('|');

@@ -1,9 +1,9 @@
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FakeAudio, MemStorage, installPage } from './fake-audio';
 
-let WebPlayerImpl: any, MAX_FAILS = 0, WP: any, store: MemStorage;
-beforeAll(async () => { store = installPage(); ({ WebPlayerImpl, MAX_FAILS } = await import('../../src/web-player')); });
+let WebPlayerImpl: any, MAX_FAILS = 0, WP: any, store: MemStorage, clampCrossfade: (v: unknown) => number;
+beforeAll(async () => { store = installPage(); ({ WebPlayerImpl, MAX_FAILS, clampCrossfade } = await import('../../src/web-player')); });
 beforeEach(() => store.clear());
 
 const list = (n: number) => Array.from({ length: n }, (_, i) => ({ url: `http://ha.local/t${i}.flac`, title: `T${i}` }));
@@ -270,5 +270,88 @@ describe('gapless: the next track loads while one plays', () => {
     expect(WP.cur().title).toBe('X');
     WP.prepare();
     expect(kind(prep().el)).toBe(true);
+  });
+});
+
+describe('crossfade', () => {
+  let a: FakeAudio, p: FakeAudio;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    WP = new WebPlayerImpl(); WP.load(list(3), 0);
+    a = WP.media(); a.fire('playing');   // the track plays: the next one loads
+    p = WP.prepared.el;
+  });
+  afterEach(() => vi.useRealTimers());
+  const at = (t: number) => { a.currentTime = t; a.fire('timeupdate'); };
+  const playing = () => WP.pool.filter((x: any) => !x.el.paused).map((x: any) => x.el);
+
+  it('crossfade 0: no overlap', () => {
+    at(59.5);
+    expect(p.paused).toBe(true);
+    a.fire('ended');
+    expect(WP.media()).toBe(p);
+  });
+
+  it('crossfade 4: the next track starts 4 s before the end and the volumes cross', () => {
+    WP.crossfadeS = 4;
+    at(55);
+    expect(p.paused).toBe(true);
+    at(56);
+    expect(p.paused).toBe(false);
+    expect(p.volume).toBe(0);
+    expect(WP.cur().title).toBe('T1');
+    vi.advanceTimersByTime(2000);
+    expect(a.volume).toBeCloseTo(0.5, 1);
+    expect(p.volume).toBeCloseTo(0.5, 1);
+    vi.advanceTimersByTime(2100);
+    expect(a.paused).toBe(true);
+    expect(p.volume).toBe(1);
+    expect(playing()).toEqual([p]);
+    expect(WP.state().attributes.volume_level).toBe(1);
+  });
+
+  it('no crossfade for live tracks or when the next track has not loaded', () => {
+    WP.crossfadeS = 4;
+    p.readyState = 1;
+    at(57);
+    expect(p.paused).toBe(true);
+    WP.load([{ url: 'http://radio.example/a', title: 'S', live: true }, ...list(1)]);
+    const r = WP.media(); r.fire('playing'); r.currentTime = 57; r.fire('timeupdate');
+    expect(playing()).toEqual([r]);
+  });
+
+  it('next during a crossfade leaves one track playing', () => {
+    WP.crossfadeS = 4;
+    at(57);
+    vi.advanceTimersByTime(1000);
+    WP.cmd('next');
+    expect(WP.cur().title).toBe('T2');
+    expect(playing()).toHaveLength(1);
+    expect(playing()[0].src).toBe('http://ha.local/t2.flac');
+    expect(playing()[0].volume).toBe(1);
+    vi.advanceTimersByTime(5000);
+    expect(playing()).toHaveLength(1);
+    expect(playing()[0].volume).toBe(1);
+  });
+
+  it('volume and mute during a crossfade apply to both', () => {
+    WP.crossfadeS = 4;
+    at(57);
+    vi.advanceTimersByTime(1000);
+    WP.setVol(0.5);
+    expect(WP.state().attributes.volume_level).toBe(0.5);
+    WP.cmd('mute');
+    expect(a.muted && p.muted).toBe(true);
+    vi.advanceTimersByTime(4000);
+    expect(p.volume).toBe(0.5);
+    expect(playing()).toEqual([p]);
+  });
+
+  it('crossfade is clamped to 0–12', () => {
+    expect(clampCrossfade(30)).toBe(12);
+    expect(clampCrossfade(-1)).toBe(0);
+    expect(clampCrossfade(undefined)).toBe(0);
+    expect(clampCrossfade('3')).toBe(3);
+    expect(clampCrossfade('x')).toBe(0);
   });
 });

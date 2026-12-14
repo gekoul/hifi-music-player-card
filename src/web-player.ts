@@ -45,6 +45,8 @@ const VOL_KEY = 'hifi_mpc_browser_vol';
 /** the queue, track, position, Shuffle and Repeat, kept in this browser over a reload */
 const SAVE_KEY = 'hifi_mpc_browser_queue';
 const SAVE_MAX = 500;
+/** The card option `crossfade`: seconds, 0 (off) to 12. */
+export const clampCrossfade = (v: unknown): number => { const n = Number(v); return Number.isFinite(n) ? Math.min(12, Math.max(0, n)) : 0; };
 const lsDel = (k: string) => { try { localStorage.removeItem(k); } catch { /* blocked */ } };
 const lsGet = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* blocked */ } };
@@ -60,6 +62,10 @@ export class WebPlayerImpl {
   private ctx: AudioContext | null = null;
   /** where analysed elements play into: feeds the analysers and the speakers */
   private input: GainNode | null = null;
+  /** seconds the next track overlaps the end of the last (0 = off); the last card to set it wins */
+  crossfadeS = 0;
+  /** a crossfade under way: `from` fades out, `to` (now playing) fades in, to volume `v` */
+  private fade?: { from: HTMLAudioElement; to: HTMLAudioElement; v: number; t0: number; ms: number; timer: ReturnType<typeof setInterval> };
   private an: { L: AnalyserNode; R: AnalyserNode; S: AnalyserNode; tl: Float32Array<ArrayBuffer>; tr: Float32Array<ArrayBuffer>; f: Uint8Array<ArrayBuffer> } | null = null;
   private noGraph = false;
   private zero = 0;
@@ -113,7 +119,8 @@ export class WebPlayerImpl {
     if (v !== null) a.volume = Math.min(1, Math.max(0, +v));
     a.muted = !!this.active?.muted;
     a.addEventListener('ended', () => { if (a === this.active) this.next(true); });
-    ['play', 'pause', 'loadedmetadata', 'volumechange', 'emptied', 'seeked', 'playing'].forEach((ev) => a.addEventListener(ev, () => { if (a === this.active) this.emit(); }));
+    ['play', 'pause', 'loadedmetadata', 'volumechange', 'emptied', 'seeked', 'playing'].forEach((ev) => a.addEventListener(ev, () => { if (a === this.active && !(ev === 'volumechange' && this.fade)) this.emit(); }));
+    a.addEventListener('timeupdate', () => { if (a === this.active) this.maybeFade(); });
     // connecting → buffering → playing; a stall after it played
     ['loadedmetadata', 'loadeddata', 'progress', 'canplay'].forEach((ev) => a.addEventListener(ev, () => {
       if (a === this.active && !this.played && this.phase?.kind === 'connecting') { this.phase = { ...this.phase, kind: 'buffering' }; this.emit(); }
@@ -153,7 +160,7 @@ export class WebPlayerImpl {
   private metered(el: HTMLAudioElement | null) { return !!el && !!this.pool.find((p) => p.el === el)?.node; }
   /** An element of the kind that is not playing and not holding the next track; made if there are fewer than two. */
   private spare(analysed: boolean): HTMLAudioElement | null {
-    const busy = (e: HTMLAudioElement) => e === this.active || e === this.prepared?.el;
+    const busy = (e: HTMLAudioElement) => e === this.active || e === this.prepared?.el || e === this.fade?.from;
     const free = this.pool.find((p) => p.analysed === analysed && !busy(p.el));
     if (free) return free.el;
     if (this.pool.filter((p) => p.analysed === analysed).length >= 2) return null;
@@ -192,6 +199,7 @@ export class WebPlayerImpl {
     let q = list.filter((t) => t && t.url).map((t, i) => ({ ...t, alt: t.alt && [...t.alt], urls: t.urls || [t.url, ...(t.alt || [])], cross: t.cross ?? isCross(t.url), ord: t.ord ?? i }));
     let at = Math.max(0, list.filter((t, i) => i < start && t && t.url).length);
     if (this.shuffle && q.length > 1 && first?.url) { const f = q.splice(at, 1)[0]; q = [f, ...shuffled(q)]; at = 0; }
+    this.endFade();
     this.dropPrepared();
     this.queue = q;
     this.idx = at - 1;
@@ -253,7 +261,7 @@ export class WebPlayerImpl {
     }
     const old = this.active;
     this.active = a;
-    if (old && old !== a) this.release(old);
+    if (old && old !== a && old !== this.fade?.from) this.release(old);
     this.stopped = false; this.zero = 0; this.failed = false; this.played = false; this.lookup = false;
     this.addrT0 = Date.now();
     this.phase = { kind: 'connecting', t0: sameTrack && this.phase ? this.phase.t0 : Date.now(), title: t.title, more: !!t.alt?.length };
@@ -279,6 +287,35 @@ export class WebPlayerImpl {
     if (!el) return;
     el.src = t.url;
     this.prepared = { el, idx: ni, gen: this.gen, track: t, url: t.url };
+  }
+  /**
+   * Crossfade: in the last `crossfadeS` seconds of a track, the next one (loaded ahead and ready) starts silent and the
+   * volumes cross. Not for live streams, nor when the next track has not loaded.
+   */
+  private maybeFade() {
+    const a = this.active, c = this.cur(), p = this.prepared;
+    if (this.fade || this.crossfadeS <= 0 || !a || a.paused || !c || c.live || !Number.isFinite(a.duration)) return;
+    if (!p || p.gen !== this.gen || p.el.error || p.el.readyState < 3) return;
+    const left = a.duration - a.currentTime;
+    if (left <= 0 || left > this.crossfadeS) return;
+    const v = a.volume, to = p.el;
+    to.volume = 0;
+    this.fade = { from: a, to, v, t0: Date.now(), ms: left * 1000, timer: setInterval(() => this.tickFade(), 50) };
+    this.next();
+  }
+  private tickFade() {
+    const f = this.fade; if (!f) return;
+    const k = Math.min(1, (Date.now() - f.t0) / f.ms);
+    f.from.volume = f.v * (1 - k); f.to.volume = f.v * k;
+    if (k >= 1) { this.endFade(); this.prepare(); this.emit(); }
+  }
+  /** Ends a crossfade at once: the old track stops, the new one is at full volume. */
+  private endFade() {
+    const f = this.fade; if (!f) return;
+    this.fade = undefined;
+    clearInterval(f.timer);
+    if (f.from !== this.active) this.release(f.from);
+    f.to.volume = f.v;
   }
   private dropPrepared() {
     const p = this.prepared;
@@ -327,6 +364,7 @@ export class WebPlayerImpl {
   }
   /** Before a track is known (a station being looked up): show "Connecting". */
   preparing(title: string) {
+    this.endFade();
     this.dropPrepared();
     this.gen++; this.active?.pause(); this.failed = false; this.lookup = true;
     this.phase = { kind: 'connecting', t0: Date.now(), title };
@@ -358,11 +396,12 @@ export class WebPlayerImpl {
   }
   cur(): Track | undefined { return this.queue[this.idx]; }
   /** Up next: play queue entry `i` now. */
-  jump(i: number) { if (i < 0 || i >= this.queue.length) return; this.idx = i - 1; this.next(); }
+  jump(i: number) { if (i < 0 || i >= this.queue.length) return; this.endFade(); this.idx = i - 1; this.next(); }
   /** Up next: take entry `i` out (the playing track moves on to the next one). */
   remove(i: number) {
     if (i < 0 || i >= this.queue.length) return;
     this.dirty = true;
+    this.endFade();
     if (i === this.idx) { this.queue.splice(i, 1); this.idx--; this.next(); return; }
     this.queue.splice(i, 1);
     if (i < this.idx) this.idx--;
@@ -381,6 +420,8 @@ export class WebPlayerImpl {
   }
 
   cmd(k: string, arg?: number) {
+    // a hand action ends a crossfade at once (volume and mute apply to both tracks)
+    if (k !== 'mute') this.endFade();
     const a = this.media();
     // after a reload: start the saved track, at the saved position
     if (this.restored) {
@@ -405,6 +446,7 @@ export class WebPlayerImpl {
     if (['play', 'next', 'prev', 'seek'].includes(k)) this.stopped = false;
   }
   setVol(v: number) {
+    if (this.fade) this.fade.v = v;
     this.pool.forEach((p) => { p.el.volume = v; });
     lsSet(VOL_KEY, String(v));
     this.emit();
@@ -416,7 +458,7 @@ export class WebPlayerImpl {
   state(): { state: string; attributes: Record<string, any> } {
     const a = this.active, t = this.cur();
     const sv = lsGet(VOL_KEY);
-    const vol = a ? a.volume : sv === null ? 1 : +sv;
+    const vol = this.fade ? this.fade.v : a ? a.volume : sv === null ? 1 : +sv;
     if (t && this.restored) {
       return { state: 'paused', attributes: {
         media_title: t.title, media_artist: t.artist, media_content_id: t.id || t.url, hifi_format: t.fmt, media_album_name: t.album, entity_picture: t.art,

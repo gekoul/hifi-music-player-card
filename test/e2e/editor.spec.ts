@@ -45,3 +45,17 @@ test('pinned folders and the accent colour are edited without YAML', async ({ pa
   await page.waitForTimeout(50);
   expect(await page.evaluate(() => 'accent' in (window as any).edCfg)).toBe(false);
 });
+
+test('Controls tab: the Crossfade field writes crossfade', async ({ page }) => {
+  await editor(page, {});
+  await q(page, `[...R.querySelectorAll('.seg button')].find((b) => b.textContent.includes('All settings')).click()`);
+  await page.waitForTimeout(100);
+  await q(page, `[...R.querySelectorAll('.tabs button')].find((b) => b.textContent.includes('Controls')).click()`);
+  await page.waitForTimeout(100);
+  const form = `[...R.querySelectorAll('ha-form')].find((f) => f.schema?.some((s) => s.name === 'crossfade'))`;
+  expect(await q(page, `(() => { const f = ${form}; const s = f && f.schema.find((x) => x.name === 'crossfade'); return s && { label: f.computeLabel(s), min: s.selector.number.min, max: s.selector.number.max }; })()`))
+    .toEqual({ label: 'Crossfade on This browser (s, 0 = off)', min: 0, max: 12 });
+  await q(page, `(() => { const f = ${form}; f.dispatchEvent(new CustomEvent('value-changed', { detail: { value: { ...f.data, crossfade: 3 } } })); })()`);
+  await page.waitForTimeout(50);
+  expect(await page.evaluate(() => (window as any).edCfg.crossfade)).toBe(3);
+});
