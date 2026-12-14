@@ -32,6 +32,7 @@ A Home Assistant dashboard card for playing music that looks and works like prem
 | 2026-12-13 | Checks at scale: on a pull request, the themes it adds or changes get the full contract and gallery pictures with the built-in ones; every other theme a quick check (loads with no page error, named buttons, contrast). A release (a version change) checks every theme in full. **Size budget**: the card file may grow by at most 10 KB per release, a theme file may be at most 40 KB; CI fails past either (`size-budget.json`, reset at each release). A 200-theme test build keeps the menu, gallery and editor right at scale. |
 | 2026-12-13 | 1.5.0 released (many themes). |
 | 2026-12-13 | This browser has a shuffle mode, so its Shuffle key shows a real state: on, the tracks still to come play in random order (also lists loaded later); off, the queue goes back to the order it was loaded in and carries on after the playing track. The media browser's Shuffle turns it on, Play all turns it off, a single row leaves it as it is (as on speakers). Not kept over a reload; no Repeat. 1.5.1. |
+| 2026-12-14 | This browser (1.6.0, ideas 1, 2 and 4): lock-screen and media-key controls through the Media Session (the phone app's built-in browser view may not show them); gapless playback by loading the next track in a spare element (close to gapless; whole-file decoding rejected: it needs CORS on every server and downloads whole files); optional `crossfade` 0–12 s, never for radio or a next track that hasn't loaded, ended by any hand action; Repeat off/all/one; the queue, track, position, Shuffle and Repeat kept in this browser and restored paused (browsers block auto-play), with expired addresses looked up again by library item. The last card to load sets `crossfade`. |
 
 ## Functional requirements
 
@@ -39,7 +40,7 @@ A Home Assistant dashboard card for playing music that looks and works like prem
 - Work with every `media_player`. With Music Assistant installed, list its players by default; otherwise list entities that look like speakers (play media, have volume; not TVs, remotes, Jellyfin/Plex sessions, buzzers, voice satellites).
 - Let the user include/exclude by entity, area and integration, rename/hide/reorder (editor writes `discovery.overrides`), and keep the selection per browser or in an `input_select`.
 - Show only the controls a player supports (`supported_features`); no dead buttons.
-- "This browser" plays in the dashboard tab with real levels where the stream allows it, with a queue and a shuffle mode.
+- "This browser" plays in the dashboard tab with real levels where the stream allows it, with a queue, Shuffle and Repeat, gapless playback and optional crossfade, lock-screen and media-key controls, and a queue kept over a reload.
 - Echo speakers without Music Assistant's Alexa skill: radio through Alexa Media Player, with honest notices.
 - Speakers panel: group speakers, move the music to another Music Assistant player.
 

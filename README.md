@@ -13,7 +13,7 @@ A Home Assistant dashboard card with eight hi-fi themes, automatic player discov
 - Shows only the controls each player supports: no dead buttons.
 - **Media browser drawer**: local folders, Samba/NFS shares, Music Assistant, Jellyfin, Plex, DLNA servers and radio, in Finder-style columns. Play, play next, add to queue, Play all and Shuffle. The playing track is highlighted and followed.
 - **Audio format** on screen when it is known: `FLAC · 24-bit / 96 kHz · 4.6 Mbps`, with HI-RES and LOSSLESS badges.
-- **This browser** output: plays on the device showing the dashboard, with real level meters and spectrum, a queue and Shuffle. Radio stations included.
+- **This browser** output: plays on the device showing the dashboard, with real level meters and spectrum, a queue, Shuffle and Repeat, gapless playback and optional crossfade, and controls on the lock screen and media keys. The queue is still there after a reload. Radio stations included.
 - **Radio mode**: when a live stream gives no real audio levels, the meters show real stream information instead of staying dark: buffer health, bitrate, station, clock and time on air.
 - **Echo speakers**: radio through Alexa when Music Assistant's Alexa skill isn't set up, with a clear notice about it.
 - **Speakers**: play on several speakers together, or move the music to another speaker. **Up next** shows the queue. **♡** adds the playing track to Music Assistant favourites.
@@ -186,6 +186,7 @@ YAML reference. All of it is also in the editor.
 | `haptics` | `true` | A short vibration on key presses in VU Console and Reel Deck, on phones that support it (Android; iPhones don't) |
 | `pause_offscreen` | `true` | Stop drawing when the card is off screen |
 | `language` | HA language | `en`, `el`, `de`, `fr`, `es` or `it`. To add a language, see [CONTRIBUTING.md](CONTRIBUTING.md) |
+| `crossfade` | `0` | This browser: seconds the next track overlaps the end of the last, 0 (off) to 12. Not for radio. With several cards on a page, the last one loaded sets it |
 | `connect_timeout` | `20` | Seconds a stream or speaker may take to start before the card says it failed (see [Connecting and errors](#connecting-and-errors)) |
 | `key` | from the players | Name for what this card remembers per browser (output, theme, drawer). Set different keys when two cards with the same players should remember separately |
 
@@ -327,6 +328,10 @@ Turn this off with `alexa_fallback: false` (or the switch in the editor). Withou
 - Browsers need one tap before audio starts (autoplay rule).
 - Streams from other servers without CORS headers still play, but without levels.
 - Playback stops when the tab closes or the device sleeps.
+- The lock screen, the notification area and media keys show the track and its artwork and control the player (play, pause, previous, next, seek) in Chrome, Edge, Safari and Firefox. The Home Assistant phone app's built-in browser view may not show them.
+- Gapless: the next track loads while one plays and starts the moment it ends (close to gapless; not sample-exact). With `crossfade`, the next track starts that many seconds early and the volumes cross; a hand skip ends the fade at once.
+- Repeat: off, all (after the last track comes the first), one (the track plays again). Not for radio.
+- The queue, the track, its position, Shuffle and Repeat are kept in this browser. After a reload the player shows them paused; Play carries on where it was (browsers don't let a page start sound by itself). A saved address that has expired is looked up again in the library.
 - Folders, Jellyfin/JellyHA, Radio Browser, Music Assistant radio and other media-source items play here. A file that can't play is skipped and the next one plays.
 - Other Music Assistant items (tracks, albums, playlists) and libraries reached through other players (Plex, Sonos…) can't play here.
 

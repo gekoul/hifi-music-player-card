@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.6.0 — 2026-12-15
+
+This browser plays more like a music player: lock-screen controls, Repeat, a queue that survives a reload, gapless playback and crossfade.
+
+- **Lock screen and media keys.** On This browser, the phone's lock screen, the notification area and the keyboard's media keys show the track and its artwork and control the player: play, pause, previous, next and seek. Chrome, Edge, Safari and Firefox; the Home Assistant phone app's built-in browser view may not show them.
+- **Repeat** on This browser: off, all (after the last track comes the first) and one (the track plays again). The Repeat key shows on This browser wherever the theme draws one for speakers. A track that keeps failing still stops after three tries.
+- **The queue is kept over a reload.** The queue, the track, its position, Shuffle and Repeat are saved in this browser. After a reload the player shows them paused; Play carries on where it was. A saved folder or Jellyfin address that has expired is looked up again; radio stations keep their addresses.
+- **Gapless.** The next track loads while one plays and starts the moment it ends.
+- **Crossfade.** New option `crossfade` (seconds, 0–12, default 0 = off; in the editor's Controls tab): the next track starts that many seconds before the end and the volumes cross. Not for radio, nor when the next track hasn't loaded; Next, Previous or a row in Up next ends the fade at once.
+
 ## 1.5.1 — 2026-12-13
 
 - **Shuffle on This browser.** The browser player has a shuffle mode, and the player shows its Shuffle key on This browser too (in the themes and layouts that draw one). On, the tracks still to come play in random order; off, they go back to their own order and the music carries on after the track that is playing. Shuffle above a list in the media browser turns it on and Play all turns it off, so after a shuffled start the key stays lit instead of the shuffle showing only in a message. Up next shows the tracks in the order they will play.
