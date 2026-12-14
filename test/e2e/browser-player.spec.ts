@@ -20,3 +20,21 @@ test('lock screen shows the playing track', async ({ page }) => {
   expect(title).toBeTruthy();
   await expect.poll(() => page.evaluate(() => navigator.mediaSession.metadata?.title)).toBe(title);
 });
+
+test('the queue is still there after a reload', async ({ page }) => {
+  await load(page, { theme: 'streamer', remember_theme: false });
+  await playFolder(page);
+  await wp(page, '(W) => W.cmd("next")');
+  await expect.poll(() => wp<number>(page, '(W) => W.idx')).toBe(1);
+  const titles = await wp<string[]>(page, '(W) => W.queue.map((t) => t.title)');
+  await page.waitForTimeout(1500);   // the player saves within a second of a change
+  await load(page, { theme: 'streamer', remember_theme: false });
+  await toBrowser(page);
+  expect(await wp<string[]>(page, '(W) => W.queue.map((t) => t.title)')).toEqual(titles);
+  expect(await wp<{ state: string; title: string }>(page, '(W) => ({ state: W.state().state, title: W.state().attributes.media_title })'))
+    .toEqual({ state: 'paused', title: titles[1] });
+  await expect(page.locator('hifi-music-player-card')).toContainText(titles[1]);
+  await page.evaluate(() => ((window as any).el.shadowRoot.querySelector('[aria-label="Play"]') as HTMLElement).click());
+  await expect.poll(() => wp<string>(page, '(W) => W.state().state')).toBe('playing');
+  expect(await wp<string>(page, '(W) => W.cur().title')).toBe(titles[1]);
+});

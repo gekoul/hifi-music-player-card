@@ -181,6 +181,12 @@ export class HifiLibrary extends LitElement {
   // ── lifecycle ──
   override connectedCallback() {
     super.connectedCallback();
+    // the browser player's saved queue: tracks are looked up again here when a saved address is refused
+    WebPlayer.resolver = async (ref) => {
+      if (!this.hass) return undefined;
+      if (ref.src === 'ms') { const r = await this._ws<{ url: string }>({ type: 'media_source/resolve_media', media_content_id: ref.id }).catch(() => null); return r?.url ? this._url(r.url) : undefined; }
+      return this._jhRefresh({ id: ref.id, albumId: ref.albumId } as Item);
+    };
     this._ro = new ResizeObserver(() => { this._narrow = this.clientWidth < 640; });
     this._ro.observe(this);
   }
@@ -815,7 +821,7 @@ export class HifiLibrary extends LitElement {
     if (it.src !== 'ms') return null;
     const r = await this._ws<{ url: string; mime_type?: string }>({ type: 'media_source/resolve_media', media_content_id: it.id }).catch(() => null);
     if (!r?.url) return null;
-    return { id: it.id, url: this._url(r.url), title: it.t, artist: it.s, art: it.img, fmt: it.fmt || fromPath(r.mime_type?.replace('audio/', '.')) };
+    return { id: it.id, url: this._url(r.url), title: it.t, artist: it.s, art: it.img, fmt: it.fmt || fromPath(r.mime_type?.replace('audio/', '.')), ref: { src: 'ms', id: it.id! } };
   }
   /**
    * Plays an item. `order` is set by the column buttons: 'shuffle' plays the whole list in random order,
@@ -933,7 +939,7 @@ export class HifiLibrary extends LitElement {
     if (out.browser) {
       await this._jhFreshen(enqueue && it.jk === 'track' ? [it] : tracks);
       const q = (x: Item): Track => ({ id: x.id, fmt: x.fmt, url: x.url!, title: x.t, artist: x.s, album: x.album, art: x.img, dur: x.dur,
-        refresh: x.albumId ? () => this._jhRefresh(x) : undefined });
+        refresh: x.albumId ? () => this._jhRefresh(x) : undefined, ref: x.albumId ? { src: 'jh', id: x.id!, albumId: x.albumId } : undefined });
       let list = tracks.filter((x) => x.url);
       if (!list.length) throw new Error(t('browser_cant'));
       if (enqueue) { WebPlayer.append(WebPlayer.gen, q(it.jk === 'track' ? it : list[0])); this._say(t('queued_on', { output: name, title: it.t }), true); return; }

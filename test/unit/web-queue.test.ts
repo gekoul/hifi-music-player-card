@@ -1,9 +1,10 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { FakeAudio, installPage } from './fake-audio';
+import { FakeAudio, MemStorage, installPage } from './fake-audio';
 
-let WebPlayerImpl: any, MAX_FAILS = 0, WP: any;
-beforeAll(async () => { installPage(); ({ WebPlayerImpl, MAX_FAILS } = await import('../../src/web-player')); });
+let WebPlayerImpl: any, MAX_FAILS = 0, WP: any, store: MemStorage;
+beforeAll(async () => { store = installPage(); ({ WebPlayerImpl, MAX_FAILS } = await import('../../src/web-player')); });
+beforeEach(() => store.clear());
 
 const list = (n: number) => Array.from({ length: n }, (_, i) => ({ url: `http://ha.local/t${i}.flac`, title: `T${i}` }));
 const titles = () => WP.queue.map((t: any) => t.title);
@@ -131,5 +132,85 @@ describe('repeat on This browser', () => {
     WP.setRepeat('all');
     for (let i = 0; i < 20 && WP.phase?.kind !== 'failed'; i++) fail(WP.media());
     expect(WP.phase?.kind).toBe('failed');
+  });
+});
+
+const KEY = 'hifi_mpc_browser_queue';
+const saved = () => JSON.parse(store.getItem(KEY) || 'null');
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
+describe('the queue is kept over a reload', () => {
+  beforeEach(() => { WP = new WebPlayerImpl(); WP.load(list(12), 0); });
+
+  it('saves the queue, track, position, shuffle and repeat', () => {
+    WP.jump(4); WP.media().currentTime = 33;
+    WP.setShuffle(true); WP.setRepeat('all');
+    WP.saveNow();
+    const s = saved();
+    expect(s).toMatchObject({ v: 1, idx: 4, pos: 33, shuffle: true, repeat: 'all' });
+    expect(s.queue).toHaveLength(12);
+    expect(s.queue[4].title).toBe('T4');
+    expect(s.queue[0].refresh).toBeUndefined();
+  });
+
+  it('a new player restores it paused', () => {
+    WP.jump(4); WP.media().currentTime = 33; WP.setRepeat('one'); WP.saveNow();
+    const order = titles(), sets = FakeAudio.all.reduce((n, x) => n + x.srcSets, 0);
+    WP = new WebPlayerImpl();
+    expect(titles()).toEqual(order);
+    expect(WP.cur().title).toBe('T4');
+    const st = WP.state();
+    expect(st.state).toBe('paused');
+    expect(st.attributes).toMatchObject({ media_title: 'T4', media_position: 33, repeat: 'one', shuffle: false });
+    expect(WP.restored).toBe(true);
+    expect(FakeAudio.all.reduce((n, x) => n + x.srcSets, 0)).toBe(sets);
+  });
+
+  it('Play after a restore starts the saved track at the saved position', () => {
+    WP.jump(4); WP.media().currentTime = 33; WP.saveNow();
+    WP = new WebPlayerImpl();
+    WP.cmd('play');
+    const a = WP.media();
+    expect(a.src).toBe('http://ha.local/t4.flac');
+    a.fire('loadedmetadata');
+    expect(a.currentTime).toBe(33);
+    expect(a.paused).toBe(false);
+    expect(WP.restored).toBe(false);
+  });
+
+  it('restored track with a refused address is looked up again', async () => {
+    WP.load([{ url: 'http://ha.local/old.flac?authSig=x', title: 'A', ref: { src: 'ms', id: 'ms/ds/1' } }]); WP.saveNow();
+    WP = new WebPlayerImpl();
+    const asked: unknown[] = [];
+    WP.resolver = async (ref: unknown) => { asked.push(ref); return 'http://ha.local/new.flac?authSig=y'; };
+    WP.cmd('play');
+    fail(WP.media());
+    await tick(); await tick();
+    expect(asked).toEqual([{ src: 'ms', id: 'ms/ds/1' }]);
+    expect(WP.media().src).toBe('http://ha.local/new.flac?authSig=y');
+    expect(WP.phase?.kind).not.toBe('failed');
+  });
+
+  it('radio stations keep their addresses', () => {
+    WP.load([{ url: 'http://radio.example/a', alt: ['http://radio.example/b'], title: 'Station', live: true }]); WP.saveNow();
+    WP = new WebPlayerImpl();
+    expect(WP.cur()).toMatchObject({ url: 'http://radio.example/a', alt: ['http://radio.example/b'], live: true });
+    expect(WP.cur().refresh).toBeUndefined();
+  });
+
+  it('bad saved data starts an empty player', () => {
+    for (const bad of ['{', '{"v":0}', '{"v":1,"queue":"x"}', '{"v":1,"queue":[{"title":"no url"}],"idx":0}', 'null']) {
+      store.setItem(KEY, bad);
+      expect(() => { WP = new WebPlayerImpl(); }).not.toThrow();
+      expect(WP.queue).toHaveLength(0);
+      expect(WP.state().state).toBe('idle');
+    }
+  });
+
+  it('saves at most 500 tracks', () => {
+    WP.load(list(900), 600); WP.saveNow();
+    const s = saved();
+    expect(s.queue).toHaveLength(500);
+    expect(s.queue[s.idx].title).toBe('T600');
   });
 });
