@@ -1,6 +1,7 @@
 // Plays audio in this browser tab, with real level analysis through Web Audio.
-// Two elements: one connected to an analyser (same-origin / CORS-enabled streams),
-// one plain (cross-origin streams that would play silent through Web Audio).
+// A small pool of elements, two of each kind: analysed ones (same-origin / CORS-enabled streams) feed one Web Audio
+// input that drives the meters and the speakers; plain ones play cross-origin streams that would be silent through Web
+// Audio. While a track plays, the next one loads in a spare element of its kind and starts the moment the first ends.
 
 import type { AudioFormat } from './quality';
 import { CONNECT_TIMEOUT, classify, type Phase } from './connect';
@@ -48,11 +49,17 @@ const lsDel = (k: string) => { try { localStorage.removeItem(k); } catch { /* bl
 const lsGet = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* blocked */ } };
 
+interface Slot { el: HTMLAudioElement; analysed: boolean; node?: MediaElementAudioSourceNode }
+
 export class WebPlayerImpl {
-  private audio: HTMLAudioElement | null = null;
-  private audioX: HTMLAudioElement | null = null;
+  /** every audio element made so far (at most two of each kind) */
+  private pool: Slot[] = [];
   private active: HTMLAudioElement | null = null;
+  /** the next track, loading in a spare element */
+  private prepared?: { el: HTMLAudioElement; idx: number; gen: number; track: Track; url: string };
   private ctx: AudioContext | null = null;
+  /** where analysed elements play into: feeds the analysers and the speakers */
+  private input: GainNode | null = null;
   private an: { L: AnalyserNode; R: AnalyserNode; S: AnalyserNode; tl: Float32Array<ArrayBuffer>; tr: Float32Array<ArrayBuffer>; f: Uint8Array<ArrayBuffer> } | null = null;
   private noGraph = false;
   private zero = 0;
@@ -104,13 +111,14 @@ export class WebPlayerImpl {
     a.preload = 'auto';
     const v = lsGet(VOL_KEY);
     if (v !== null) a.volume = Math.min(1, Math.max(0, +v));
+    a.muted = !!this.active?.muted;
     a.addEventListener('ended', () => { if (a === this.active) this.next(true); });
     ['play', 'pause', 'loadedmetadata', 'volumechange', 'emptied', 'seeked', 'playing'].forEach((ev) => a.addEventListener(ev, () => { if (a === this.active) this.emit(); }));
     // connecting → buffering → playing; a stall after it played
     ['loadedmetadata', 'loadeddata', 'progress', 'canplay'].forEach((ev) => a.addEventListener(ev, () => {
       if (a === this.active && !this.played && this.phase?.kind === 'connecting') { this.phase = { ...this.phase, kind: 'buffering' }; this.emit(); }
     }));
-    a.addEventListener('playing', () => { if (a !== this.active) return; this.played = true; this.fails = 0; this.phase = { kind: 'playing', t0: Date.now(), title: this.cur()?.title }; this.emit(); });
+    a.addEventListener('playing', () => { if (a !== this.active) return; this.played = true; this.fails = 0; this.phase = { kind: 'playing', t0: Date.now(), title: this.cur()?.title }; this.prepare(); this.emit(); });
     ['waiting', 'stalled'].forEach((ev) => a.addEventListener(ev, () => {
       if (a === this.active && this.played && !a.paused && this.phase?.kind === 'playing') { this.phase = { ...this.phase, kind: 'stalled', t0: Date.now() }; this.emit(); }
     }));
@@ -140,9 +148,26 @@ export class WebPlayerImpl {
     this.fails = 0;
     this.fail(classify({ code: a.error?.code, url: c?.url || '', pageHttps: location.protocol === 'https:', hlsOk: !!a.canPlayType('application/vnd.apple.mpegurl') }));
   }
-  private el() { if (!this.audio) this.audio = this.mk(); return this.audio; }
-  private elX() { if (!this.audioX) this.audioX = this.mk(); return this.audioX; }
-  media() { return this.active || this.el(); }
+  private analysed(el: HTMLAudioElement | null) { return !!el && !!this.pool.find((p) => p.el === el)?.analysed; }
+  /** analysed and actually feeding the analysers (so silence there means silence) */
+  private metered(el: HTMLAudioElement | null) { return !!el && !!this.pool.find((p) => p.el === el)?.node; }
+  /** An element of the kind that is not playing and not holding the next track; made if there are fewer than two. */
+  private spare(analysed: boolean): HTMLAudioElement | null {
+    const busy = (e: HTMLAudioElement) => e === this.active || e === this.prepared?.el;
+    const free = this.pool.find((p) => p.analysed === analysed && !busy(p.el));
+    if (free) return free.el;
+    if (this.pool.filter((p) => p.analysed === analysed).length >= 2) return null;
+    const p: Slot = { el: this.mk(), analysed };
+    this.pool.push(p); this.connect(p);
+    return p.el;
+  }
+  /** Stops an element and lets go of what it was loading. */
+  private release(el: HTMLAudioElement) { el.pause(); el.removeAttribute('src'); try { el.load(); } catch { /* none */ } }
+  private connect(p: Slot) {
+    if (!p.analysed || p.node || !this.ctx || !this.input) return;
+    try { p.node = this.ctx.createMediaElementSource(p.el); p.node.connect(this.input); } catch { /* not allowed here */ }
+  }
+  media() { return this.active || this.spare(true)!; }
 
   private graph() {
     if (this.noGraph) return;
@@ -150,13 +175,14 @@ export class WebPlayerImpl {
     try {
       const C = window.AudioContext || (window as any).webkitAudioContext;
       const ctx: AudioContext = new C();
-      const src = ctx.createMediaElementSource(this.el());
+      const input = ctx.createGain();
       const split = ctx.createChannelSplitter(2);
       const mk = (n: number) => { const x = ctx.createAnalyser(); x.fftSize = n; x.smoothingTimeConstant = 0.6; return x; };
       const L = mk(1024), R = mk(1024), S = mk(4096);
-      src.connect(ctx.destination); src.connect(S); src.connect(split); split.connect(L, 0); split.connect(R, 1);
-      this.ctx = ctx;
+      input.connect(ctx.destination); input.connect(S); input.connect(split); split.connect(L, 0); split.connect(R, 1);
+      this.ctx = ctx; this.input = input;
       this.an = { L, R, S, tl: new Float32Array(1024), tr: new Float32Array(1024), f: new Uint8Array(S.frequencyBinCount) };
+      this.pool.forEach((p) => this.connect(p));
     } catch { this.ctx = null; this.an = null; }
   }
 
@@ -166,6 +192,7 @@ export class WebPlayerImpl {
     let q = list.filter((t) => t && t.url).map((t, i) => ({ ...t, alt: t.alt && [...t.alt], urls: t.urls || [t.url, ...(t.alt || [])], cross: t.cross ?? isCross(t.url), ord: t.ord ?? i }));
     let at = Math.max(0, list.filter((t, i) => i < start && t && t.url).length);
     if (this.shuffle && q.length > 1 && first?.url) { const f = q.splice(at, 1)[0]; q = [f, ...shuffled(q)]; at = 0; }
+    this.dropPrepared();
     this.queue = q;
     this.idx = at - 1;
     this.gen++;
@@ -184,14 +211,14 @@ export class WebPlayerImpl {
     this.dirty = true;
     if (fill && this.shuffle) { const lo = this.idx + 1, at = lo + Math.floor(Math.random() * (this.queue.length - lo + 1)); this.queue.splice(at, 0, tr); }
     else this.queue.push(tr);
-    if (this.idx >= this.queue.length - 1 && this.media().ended) this.next();
+    if (this.idx >= this.queue.length - 1 && this.media().ended) this.next(); else this.requeue();
     this.emit();
   }
   /**
    * Shuffle on: the tracks still to come are put in random order. Off: the queue goes back to the
    * order it was loaded in, and carries on after the track that is playing.
    */
-  setRepeat(r: 'off' | 'all' | 'one') { if (r !== this.repeat) { this.repeat = r; this.dirty = true; this.emit(); } }
+  setRepeat(r: 'off' | 'all' | 'one') { if (r !== this.repeat) { this.repeat = r; this.dirty = true; this.requeue(); this.emit(); } }
   setShuffle(on: boolean) {
     if (on === this.shuffle) return;
     this.shuffle = on; this.dirty = true;
@@ -201,6 +228,7 @@ export class WebPlayerImpl {
       this.queue = this.queue.map((t, i) => ({ t, i })).sort((a, b) => (a.t.ord ?? 1e9) - (b.t.ord ?? 1e9) || a.i - b.i).map((x) => x.t);
       if (cur) this.idx = this.queue.indexOf(cur);
     }
+    this.requeue();
     this.emit();
   }
   /** `sameTrack`: another address of the same track (the connecting time keeps counting). */
@@ -214,16 +242,51 @@ export class WebPlayerImpl {
     if (this.idx + 1 >= this.queue.length) { if (auto) this.idx = this.queue.length; if (auto) this.phase = null; this.emit(); return; }
     this.idx++;
     const t = this.queue[this.idx];
-    const a = t.cross || this.noGraph ? this.elX() : this.el();
-    if (this.active && this.active !== a) this.active.pause();
-    this.active = a; this.stopped = false; this.zero = 0; this.failed = false; this.played = false; this.lookup = false;
+    // the track loaded ahead (gapless), or a fresh load: in the playing element if it is of the right kind, else a spare
+    const p = this.prepared, ahead = !!p && p.track === t && p.url === t.url && p.gen === this.gen && !p.el.error;
+    let a: HTMLAudioElement;
+    if (ahead) { a = p!.el; this.prepared = undefined; }
+    else {
+      this.dropPrepared();
+      const kind = !t.cross && !this.noGraph;
+      a = this.active && this.analysed(this.active) === kind ? this.active : this.spare(kind)!;
+    }
+    const old = this.active;
+    this.active = a;
+    if (old && old !== a) this.release(old);
+    this.stopped = false; this.zero = 0; this.failed = false; this.played = false; this.lookup = false;
     this.addrT0 = Date.now();
     this.phase = { kind: 'connecting', t0: sameTrack && this.phase ? this.phase.t0 : Date.now(), title: t.title, more: !!t.alt?.length };
-    if (a === this.audio) this.graph();
-    a.src = t.url;
+    if (this.analysed(a)) this.graph();
+    if (!ahead) a.src = t.url;
     a.play().catch(() => this.emit());
     this.emit();
   }
+  /**
+   * Loads the next track (by queue order and Repeat) into a spare element, paused, so it starts the moment the
+   * playing one ends. Not for live streams, Repeat one, or after the last track with Repeat off.
+   */
+  prepare() {
+    const c = this.cur();
+    let ni = -1;
+    if (c && !c.live && this.repeat !== 'one') ni = this.idx + 1 < this.queue.length ? this.idx + 1 : this.repeat === 'all' ? 0 : -1;
+    const t = ni >= 0 && ni !== this.idx ? this.queue[ni] : undefined;
+    if (!t || t.live) { this.dropPrepared(); return; }
+    const p = this.prepared;
+    if (p && p.track === t && p.url === t.url && p.gen === this.gen) return;
+    this.dropPrepared();
+    const el = this.spare(!t.cross && !this.noGraph);
+    if (!el) return;
+    el.src = t.url;
+    this.prepared = { el, idx: ni, gen: this.gen, track: t, url: t.url };
+  }
+  private dropPrepared() {
+    const p = this.prepared;
+    this.prepared = undefined;
+    if (p && p.el !== this.active) this.release(p.el);
+  }
+  /** The queue or Repeat changed: load what now comes next (once the current track plays). */
+  private requeue() { if (this.played) this.prepare(); else this.dropPrepared(); }
   /** Resolves when the current track starts (true) or fails on every address (false); undefined after `ms`. */
   started(gen: number, ms = 15000): Promise<boolean | undefined> {
     return new Promise((res) => {
@@ -264,6 +327,7 @@ export class WebPlayerImpl {
   }
   /** Before a track is known (a station being looked up): show "Connecting". */
   preparing(title: string) {
+    this.dropPrepared();
     this.gen++; this.active?.pause(); this.failed = false; this.lookup = true;
     this.phase = { kind: 'connecting', t0: Date.now(), title };
     this.emit();
@@ -302,6 +366,7 @@ export class WebPlayerImpl {
     if (i === this.idx) { this.queue.splice(i, 1); this.idx--; this.next(); return; }
     this.queue.splice(i, 1);
     if (i < this.idx) this.idx--;
+    this.requeue();
     this.emit();
   }
   /** Up next: move entry `i` one place up (-1) or down (+1); the playing track keeps playing. */
@@ -311,6 +376,7 @@ export class WebPlayerImpl {
     if (i < 0 || j < 0 || i >= this.queue.length || j >= this.queue.length) return;
     [this.queue[i], this.queue[j]] = [this.queue[j], this.queue[i]];
     if (this.idx === i) this.idx = j; else if (this.idx === j) this.idx = i;
+    this.requeue();
     this.emit();
   }
 
@@ -329,18 +395,17 @@ export class WebPlayerImpl {
     }
     // Play after a failure (or a failed load stopped by hand): start the track again, fresh address included
     if (k === 'play' && this.cur() && (this.failed || a.error)) { this.retry(); return; }
-    if (k === 'play') { const c = this.cur(); if (c) { if (a === this.audio) this.graph(); if (this.stopped && c.cross) a.src = c.url; a.play().catch(() => {}); } }
+    if (k === 'play') { const c = this.cur(); if (c) { if (this.analysed(a)) this.graph(); if (this.stopped && c.cross) a.src = c.url; a.play().catch(() => {}); } }
     else if (k === 'pause') a.pause();
-    else if (k === 'stop') { this.phase = null; a.pause(); try { if (this.cur()?.cross) { a.removeAttribute('src'); a.load(); } else a.currentTime = 0; } catch { /* not seekable */ } this.stopped = true; this.emit(); return; }
+    else if (k === 'stop') { this.phase = null; this.dropPrepared(); a.pause(); try { if (this.cur()?.cross) { a.removeAttribute('src'); a.load(); } else a.currentTime = 0; } catch { /* not seekable */ } this.stopped = true; this.emit(); return; }
     else if (k === 'next') { this.fails = 0; this.next(); }
     else if (k === 'prev') { this.fails = 0; this.prev(); }
     else if (k === 'seek' && arg !== undefined) { try { a.currentTime = Math.max(0, arg); } catch { /* live */ } }
-    else if (k === 'mute') { a.muted = !a.muted; this.emit(); return; }
+    else if (k === 'mute') { const m = !a.muted; this.pool.forEach((p) => { p.el.muted = m; }); this.emit(); return; }
     if (['play', 'next', 'prev', 'seek'].includes(k)) this.stopped = false;
   }
   setVol(v: number) {
-    [this.audio, this.audioX].forEach((x) => { if (x) x.volume = v; });
-    if (!this.audio) this.el().volume = v;
+    this.pool.forEach((p) => { p.el.volume = v; });
     lsSet(VOL_KEY, String(v));
     this.emit();
   }
@@ -394,7 +459,7 @@ export class WebPlayerImpl {
   /** Real levels while the analysed element plays; null otherwise. */
   levels(B: number): Levels | null {
     const an = this.an;
-    if (!an || !this.ctx || !this.audio || this.active !== this.audio || this.audio.paused) return null;
+    if (!an || !this.ctx || !this.active || !this.metered(this.active) || this.active.paused) return null;
     if (this.ctx.state === 'suspended') void this.ctx.resume();
     const rms = (x: AnalyserNode, buf: Float32Array<ArrayBuffer>) => { x.getFloatTimeDomainData(buf); let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i]; return Math.sqrt(s / buf.length); };
     const lvl = (r: number) => Math.min(1, Math.max(0, (20 * Math.log10(r + 1e-9) + 43) / 50));
@@ -417,18 +482,18 @@ export class WebPlayerImpl {
    */
   private checkSilence() {
     const an = this.an;
-    if (!an || !this.audio || this.active !== this.audio || this.audio.paused || this.audio.currentTime < 2) { this.zero = 0; return; }
+    const a = this.active;
+    if (!an || !a || !this.metered(a) || a.paused || a.currentTime < 2) { this.zero = 0; return; }
     an.L.getFloatTimeDomainData(an.tl); an.R.getFloatTimeDomainData(an.tr);
     const zero = an.tl.every((x) => x === 0) && an.tr.every((x) => x === 0);
     if (!zero) { this.zero = 0; return; }
     if (++this.zero >= 4) this.fallback();
   }
   private fallback() {
-    const old = this.audio!, t = old.currentTime, src = old.src;
-    old.pause(); old.removeAttribute('src'); old.load();
+    const old = this.active!, t = old.currentTime, src = old.src;
     this.zero = 0;
     const cur = this.cur(); if (cur) cur.cross = true;
-    const a = this.elX(); this.active = a; a.src = src;
+    const a = this.spare(false)!; this.active = a; this.release(old); a.src = src;
     a.addEventListener('loadedmetadata', () => { try { a.currentTime = t; } catch { /* not seekable */ } }, { once: true });
     a.play().catch(() => this.emit());
   }

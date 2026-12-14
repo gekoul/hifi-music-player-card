@@ -214,3 +214,61 @@ describe('the queue is kept over a reload', () => {
     expect(s.queue[s.idx].title).toBe('T600');
   });
 });
+
+describe('gapless: the next track loads while one plays', () => {
+  beforeEach(() => { WP = new WebPlayerImpl(); WP.load(list(3), 0); });
+  const prep = () => WP.prepared;
+  const kind = (el: unknown) => WP.pool.find((p: any) => p.el === el)?.analysed;
+  /** elements neither playing nor holding the next track must not be loading anything */
+  const idle = () => WP.pool.filter((p: any) => p.el !== WP.media() && p.el !== prep()?.el).map((p: any) => p.el.src);
+
+  it('the next track is loaded while the current one plays', () => {
+    WP.prepare();
+    expect(prep().el).not.toBe(WP.media());
+    expect(prep().el.src).toBe('http://ha.local/t1.flac');
+    expect(prep().el.paused).toBe(true);
+  });
+
+  it('when the track ends the prepared one starts at once', () => {
+    WP.prepare();
+    const el = prep().el, sets = el.srcSets;
+    WP.media().fire('ended');
+    expect(WP.media()).toBe(el);
+    expect(WP.cur().title).toBe('T1');
+    expect(el.srcSets).toBe(sets);
+    expect(el.paused).toBe(false);
+    expect(idle()).toEqual(['']);
+  });
+
+  it('nothing is prepared for a live track, repeat one, or the last track with repeat off', () => {
+    WP.load([{ url: 'http://radio.example/a', title: 'S', live: true }, ...list(1)]); WP.prepare();
+    expect(prep()).toBeUndefined();
+    WP.load(list(3)); WP.setRepeat('one'); WP.prepare();
+    expect(prep()).toBeUndefined();
+    WP.setRepeat('off'); WP.jump(2); WP.prepare();
+    expect(prep()).toBeUndefined();
+    WP.setRepeat('all'); WP.prepare();
+    expect(prep().el.src).toBe('http://ha.local/t0.flac');
+  });
+
+  it('a change to the queue drops the prepared track', () => {
+    const changes: Array<[string, () => void]> = [['move', () => WP.move(1, 1)], ['remove', () => WP.remove(1)], ['jump', () => WP.jump(1)], ['shuffle', () => WP.setShuffle(true)]];
+    for (const [name, change] of changes) {
+      WP = new WebPlayerImpl(); WP.load(list(6), 0); WP.prepare();
+      change();
+      WP.prepare();
+      expect(prep()?.el.src, name).toBe(WP.queue[WP.idx + 1].url);
+      expect(idle().every((s: string) => s === ''), name).toBe(true);
+    }
+  });
+
+  it('cross-origin and same-origin tracks use the matching element kind', () => {
+    WP.load([...list(1), { url: 'http://other.example/x.mp3', title: 'X' }, ...list(1)]);
+    WP.prepare();
+    expect(kind(prep().el)).toBe(false);
+    WP.media().fire('ended');
+    expect(WP.cur().title).toBe('X');
+    WP.prepare();
+    expect(kind(prep().el)).toBe(true);
+  });
+});

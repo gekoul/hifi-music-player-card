@@ -38,3 +38,29 @@ test('the queue is still there after a reload', async ({ page }) => {
   await expect.poll(() => wp<string>(page, '(W) => W.state().state')).toBe('playing');
   expect(await wp<string>(page, '(W) => W.cur().title')).toBe(titles[1]);
 });
+
+test('tracks follow on without a reload of the next one', async ({ page }) => {
+  // every audio element the player makes reports when it starts loading, plays and ends
+  await page.addInitScript(() => {
+    const log: Array<[string, string, number]> = ((window as any).__log = []);
+    const A = window.Audio;
+    (window as any).Audio = class extends A {
+      constructor() {
+        super();
+        for (const ev of ['loadstart', 'playing', 'ended']) this.addEventListener(ev, () => log.push([ev, new URL(this.src || 'x:', location.href).searchParams.get('n') || '', performance.now()]));
+      }
+    };
+  });
+  await load(page, { theme: 'streamer', remember_theme: false });
+  await toBrowser(page);
+  await wp(page, `(W) => W.load([1, 2, 3].map((n) => ({ url: 'http://localhost:8790/stream/tone.wav?secs=3&n=' + n, title: 'Tone ' + n })))`);
+  await expect.poll(() => wp<string>(page, '(W) => W.cur().title'), { timeout: 12000 }).toBe('Tone 3');
+  const log = await page.evaluate(() => (window as any).__log as Array<[string, string, number]>);
+  const at = (ev: string, n: string) => log.find(([e, x]) => e === ev && x === n)?.[2];
+  for (const [prev, n] of [['1', '2'], ['2', '3']]) {
+    const ended = at('ended', prev)!, load = at('loadstart', n)!, playing = at('playing', n)!;
+    expect(ended, `track ${prev} ended`).toBeTruthy();
+    expect(load, `track ${n} started loading before track ${prev} ended`).toBeLessThan(ended);
+    expect(playing - ended, `gap before track ${n} (ms)`).toBeLessThan(300);
+  }
+});
