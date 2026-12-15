@@ -301,7 +301,7 @@ export class HifiMusicPlayerCardEditor extends LitElement {
     ], (v) => this._merge(['volume'], v))}
     ${this._form({ crossfade: this._config.crossfade ?? 0 }, [
       { name: 'crossfade', selector: { number: { min: 0, max: 12, step: 1, mode: 'box' } } },
-    ], (v) => this._merge(null, { crossfade: Number(v.crossfade) > 0 ? Number(v.crossfade) : undefined }))}
+    ], (v) => this._merge(null, { crossfade: Math.min(12, Math.max(0, Number(v.crossfade) || 0)) }))}
     ${this._form({ ...this._config, transitions: this._config.transitions !== false, haptics: this._config.haptics !== false, pause_offscreen: this._config.pause_offscreen !== false }, [
       { name: 'visualizer', selector: sel([['auto', 'Real levels only'], ['animated', 'Animate when no real levels'], ['off', 'Off']]) },
       { name: 'spectrum_style', selector: sel([['bars', 'Bars'], ['led', 'LED dots'], ['mirror', 'Mirror']]) },

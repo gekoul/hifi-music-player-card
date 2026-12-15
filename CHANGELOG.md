@@ -8,7 +8,7 @@ This browser plays more like a music player: lock-screen controls, Repeat, a que
 - **Repeat** on This browser: off, all (after the last track comes the first) and one (the track plays again). The Repeat key shows on This browser wherever the theme draws one for speakers. A track that keeps failing still stops after three tries.
 - **The queue is kept over a reload.** The queue, the track, its position, Shuffle and Repeat are saved in this browser. After a reload the player shows them paused; Play carries on where it was. A saved folder or Jellyfin address that has expired is looked up again; radio stations keep their addresses.
 - **Gapless.** The next track loads while one plays and starts the moment it ends.
-- **Crossfade.** New option `crossfade` (seconds, 0–12, default 0 = off; in the editor's Controls tab): the next track starts that many seconds before the end and the volumes cross. Not for radio, nor when the next track hasn't loaded; Next, Previous or a row in Up next ends the fade at once.
+- **Crossfade.** New option `crossfade` (seconds, 0–12, default 0 = off; in the editor's Controls tab): the next track starts that many seconds before the end and the volumes cross. Not for radio, nor when the next track hasn't loaded; Next, Previous or a row in Up next ends the fade at once. On iPhone and iPad only tracks from Home Assistant itself fade (a page can't set the volume there); others follow on gapless.
 
 ## 1.5.1 — 2026-12-13
 

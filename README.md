@@ -186,7 +186,7 @@ YAML reference. All of it is also in the editor.
 | `haptics` | `true` | A short vibration on key presses in VU Console and Reel Deck, on phones that support it (Android; iPhones don't) |
 | `pause_offscreen` | `true` | Stop drawing when the card is off screen |
 | `language` | HA language | `en`, `el`, `de`, `fr`, `es` or `it`. To add a language, see [CONTRIBUTING.md](CONTRIBUTING.md) |
-| `crossfade` | `0` | This browser: seconds the next track overlaps the end of the last, 0 (off) to 12. Not for radio. With several cards on a page, the last one loaded sets it |
+| `crossfade` | `0` | This browser: seconds the next track overlaps the end of the last, 0 (off) to 12. Not for radio. A card without the option leaves it as it is; with different values on a page, the last card loaded wins. On iPhone and iPad, where a page can't set the volume, only tracks from Home Assistant itself fade; others follow on gapless |
 | `connect_timeout` | `20` | Seconds a stream or speaker may take to start before the card says it failed (see [Connecting and errors](#connecting-and-errors)) |
 | `key` | from the players | Name for what this card remembers per browser (output, theme, drawer). Set different keys when two cards with the same players should remember separately |
 

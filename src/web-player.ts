@@ -51,7 +51,8 @@ const lsDel = (k: string) => { try { localStorage.removeItem(k); } catch { /* bl
 const lsGet = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* blocked */ } };
 
-interface Slot { el: HTMLAudioElement; analysed: boolean; node?: MediaElementAudioSourceNode }
+/** An element of the pool; analysed ones play through their own gain (the crossfade) into the shared input. */
+interface Slot { el: HTMLAudioElement; analysed: boolean; node?: MediaElementAudioSourceNode; gain?: GainNode }
 
 export class WebPlayerImpl {
   /** every audio element made so far (at most two of each kind) */
@@ -96,12 +97,16 @@ export class WebPlayerImpl {
   restored = false;
   private restoredPos = 0;
   private dirty = false;
+  /** this tab played something: only then does closing it save the queue (another tab may have saved since) */
+  private touched = false;
+  /** the page can set an element's volume (not on iPhone and iPad, where only the hardware buttons do) */
+  private canVolume?: boolean;
   private savedAt = 0;
   readonly subs = new Set<() => void>();
 
   constructor() {
     this.restore();
-    if (typeof addEventListener === 'function') addEventListener('pagehide', () => this.saveNow());
+    if (typeof addEventListener === 'function') addEventListener('pagehide', () => this.leave());
     setInterval(() => {
       // save after a change, and every 5 s while playing (the position)
       if (this.dirty || (this.active && !this.active.paused && Date.now() - this.savedAt > 5000)) this.saveNow();
@@ -165,6 +170,7 @@ export class WebPlayerImpl {
     if (free) return free.el;
     if (this.pool.filter((p) => p.analysed === analysed).length >= 2) return null;
     const p: Slot = { el: this.mk(), analysed };
+    if (this.canVolume === undefined) { const was = p.el.volume; p.el.volume = 0.5; this.canVolume = Math.abs(p.el.volume - 0.5) < 0.01; p.el.volume = was; }
     this.pool.push(p); this.connect(p);
     return p.el;
   }
@@ -172,8 +178,21 @@ export class WebPlayerImpl {
   private release(el: HTMLAudioElement) { el.pause(); el.removeAttribute('src'); try { el.load(); } catch { /* none */ } }
   private connect(p: Slot) {
     if (!p.analysed || p.node || !this.ctx || !this.input) return;
-    try { p.node = this.ctx.createMediaElementSource(p.el); p.node.connect(this.input); } catch { /* not allowed here */ }
+    try {
+      const node = this.ctx.createMediaElementSource(p.el), gain = this.ctx.createGain();
+      node.connect(gain); gain.connect(this.input);
+      p.node = node; p.gain = gain;
+    } catch { /* not allowed here */ }
   }
+  /** The volume chosen on the card (kept in this browser). */
+  private vol() { const sv = lsGet(VOL_KEY); return sv === null ? 1 : Math.min(1, Math.max(0, +sv)); }
+  /** Sets an element to share `k` (0–1) of volume `v`: through its own gain when it has one, else its volume. */
+  private level(el: HTMLAudioElement, k: number, v: number) {
+    const g = this.pool.find((p) => p.el === el)?.gain;
+    if (g) { g.gain.value = k; el.volume = v; } else el.volume = v * k;
+  }
+  /** An element about to get a track: full share of the chosen volume (a crossfade may have left it silent). */
+  private fresh(el: HTMLAudioElement) { this.level(el, 1, this.fade ? this.fade.v : this.vol()); }
   media() { return this.active || this.spare(true)!; }
 
   private graph() {
@@ -241,7 +260,7 @@ export class WebPlayerImpl {
   }
   /** `sameTrack`: another address of the same track (the connecting time keeps counting). */
   next(auto = false, sameTrack = false) {
-    this.restored = false; this.dirty = true;
+    this.restored = false; this.dirty = true; this.touched = true;
     const c = this.cur();
     // repeat one: the track that ended starts again, from the beginning (not for a live stream)
     if (auto && this.repeat === 'one' && c && !c.live) { const a = this.media(); try { a.currentTime = 0; } catch { /* not seekable */ } a.play().catch(() => this.emit()); this.emit(); return; }
@@ -258,6 +277,7 @@ export class WebPlayerImpl {
       this.dropPrepared();
       const kind = !t.cross && !this.noGraph;
       a = this.active && this.analysed(this.active) === kind ? this.active : this.spare(kind)!;
+      this.fresh(a);
     }
     const old = this.active;
     this.active = a;
@@ -285,6 +305,7 @@ export class WebPlayerImpl {
     this.dropPrepared();
     const el = this.spare(!t.cross && !this.noGraph);
     if (!el) return;
+    this.fresh(el);
     el.src = t.url;
     this.prepared = { el, idx: ni, gen: this.gen, track: t, url: t.url };
   }
@@ -298,15 +319,17 @@ export class WebPlayerImpl {
     if (!p || p.gen !== this.gen || p.el.error || p.el.readyState < 3) return;
     const left = a.duration - a.currentTime;
     if (left <= 0 || left > this.crossfadeS) return;
-    const v = a.volume, to = p.el;
-    to.volume = 0;
+    const v = this.vol(), to = p.el;
+    // where the page cannot set volume (iPhone, iPad) only elements with their own gain can fade: else gapless
+    if (!this.canVolume && !(this.metered(a) && this.metered(to))) return;
+    this.level(to, 0, v);
     this.fade = { from: a, to, v, t0: Date.now(), ms: left * 1000, timer: setInterval(() => this.tickFade(), 50) };
     this.next();
   }
   private tickFade() {
     const f = this.fade; if (!f) return;
     const k = Math.min(1, (Date.now() - f.t0) / f.ms);
-    f.from.volume = f.v * (1 - k); f.to.volume = f.v * k;
+    this.level(f.from, 1 - k, f.v); this.level(f.to, k, f.v);
     if (k >= 1) { this.endFade(); this.prepare(); this.emit(); }
   }
   /** Ends a crossfade at once: the old track stops, the new one is at full volume. */
@@ -315,7 +338,7 @@ export class WebPlayerImpl {
     this.fade = undefined;
     clearInterval(f.timer);
     if (f.from !== this.active) this.release(f.from);
-    f.to.volume = f.v;
+    this.level(f.to, 1, f.v);
   }
   private dropPrepared() {
     const p = this.prepared;
@@ -430,7 +453,11 @@ export class WebPlayerImpl {
       if (k === 'play') {
         const pos = this.restoredPos, c = this.cur();
         this.idx--; this.next();
-        if (c && !c.live && pos > 0) { const el = this.media(); el.addEventListener('loadedmetadata', () => { try { el.currentTime = pos; } catch { /* not seekable */ } }, { once: true }); }
+        if (c && !c.live && pos > 0) {
+          // only for that track: not for the next one if it is skipped or Next is pressed first
+          const el = this.media(), g = this.gen;
+          el.addEventListener('loadedmetadata', () => { if (this.cur() !== c || this.gen !== g || this.active !== el) return; try { el.currentTime = pos; } catch { /* not seekable */ } }, { once: true });
+        }
         return;
       }
     }
@@ -535,10 +562,12 @@ export class WebPlayerImpl {
     const old = this.active!, t = old.currentTime, src = old.src;
     this.zero = 0;
     const cur = this.cur(); if (cur) cur.cross = true;
-    const a = this.spare(false)!; this.active = a; this.release(old); a.src = src;
+    const a = this.spare(false)!; this.fresh(a); this.active = a; this.release(old); a.src = src;
     a.addEventListener('loadedmetadata', () => { try { a.currentTime = t; } catch { /* not seekable */ } }, { once: true });
     a.play().catch(() => this.emit());
   }
+  /** The page is closing: save, but only if this tab changed or played the queue (another tab may have saved since). */
+  leave() { if (this.dirty || this.touched) this.saveNow(); }
   /** Writes the queue, track, position, Shuffle and Repeat to this browser (at most 500 tracks around the playing one). */
   saveNow() {
     this.dirty = false; this.savedAt = Date.now();

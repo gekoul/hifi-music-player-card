@@ -89,3 +89,29 @@ test('two cards: crossfade is the last card\'s value', async ({ page }) => {
   });
   expect(await wp<number>(page, '(W) => W.crossfadeS')).toBe(6);
 });
+
+test('a card without the media browser: an expired saved address is looked up again on Play', async ({ page }) => {
+  await load(page, { theme: 'streamer', remember_theme: false });
+  await playFolder(page);
+  await page.waitForTimeout(1500);
+  await load(page, { theme: 'streamer', remember_theme: false, library: false }, 400);
+  await toBrowser(page);
+  expect(await wp<boolean>(page, '(W) => W.restored')).toBe(true);
+  // hours later: every saved address has expired
+  await wp(page, '(W) => W.queue.forEach((t) => { t.url = "http://localhost:8790/stream/404"; t.urls = [t.url]; delete t.alt; })');
+  await wp(page, '(W) => W.cmd("play")');
+  // the first track is looked up again (a fresh address), not skipped
+  await expect.poll(() => wp<string>(page, '(W) => W.cur().url'), { timeout: 10000 }).not.toContain('/stream/404');
+  expect(await wp<number>(page, '(W) => W.idx')).toBe(0);
+});
+
+test('a card without crossfade leaves the page\'s crossfade as it is', async ({ page }) => {
+  await load(page, { theme: 'streamer', remember_theme: false, crossfade: 2 });
+  await page.evaluate(() => {
+    const el2 = document.createElement('hifi-music-player-card') as any;
+    el2.setConfig({ type: 'custom:hifi-music-player-card', outputs: 'auto', browser_player: true });
+    el2.hass = (window as any).hass;
+    document.body.appendChild(el2);
+  });
+  expect(await wp<number>(page, '(W) => W.crossfadeS')).toBe(2);
+});

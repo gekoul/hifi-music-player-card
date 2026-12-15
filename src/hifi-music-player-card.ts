@@ -17,7 +17,7 @@ import { formatBadges, formatLine, formatShort, playingFormat, type AudioFormat 
 import { bufferState, drawDial, drawHealth, hhmmss, kbpsFrac, linkState, presetIndex, radioOn, streamText, type BufSample, type BufState, type Preset } from './radio-mode';
 import { streamFormat } from './radio';
 import { FAIL_KEY, secsSince, type Phase } from './connect';
-import './library';
+import { lookUpTrack } from './library';
 import { themeGallery } from './gallery';
 import './editor';
 
@@ -117,7 +117,8 @@ export class HifiMusicPlayerCard extends LitElement {
     // rows the editor is still filling in (no entity yet) are ignored rather than rejected
     this._config = { ...c, ...(Array.isArray(c.outputs) ? { outputs: c.outputs.filter((o) => o && (o.browser || o.entity)) } : {}) };
     WebPlayer.timeoutS = Number(c.connect_timeout) > 0 ? Number(c.connect_timeout) : 20;
-    WebPlayer.crossfadeS = clampCrossfade(c.crossfade);
+    // a card without the option leaves the page's crossfade as it is (the last card that sets it wins)
+    if (c.crossfade !== undefined) WebPlayer.crossfadeS = clampCrossfade(c.crossfade);
     // a theme picked on the card wins until the configured theme itself changes
     const cfgTheme = this._cfgTheme();
     const [savedFor, saved] = String((c.remember_theme !== false && LS.get(this._key('theme'))) || '').split('|');
@@ -169,6 +170,8 @@ export class HifiMusicPlayerCard extends LitElement {
     super.connectedCallback();
     document.addEventListener('click', this._closeMenu, true);
     WebPlayer.subs.add(this._wpSub);
+    // the browser player's saved queue: a refused address is looked up again (any card will do: they share `hass`)
+    WebPlayer.resolver = (ref) => lookUpTrack(this.hass, ref);
     this._ro = new ResizeObserver(() => this._measure());
     this._ro.observe(this);
     if (this._config?.pause_offscreen !== false && 'IntersectionObserver' in window) {

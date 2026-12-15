@@ -58,4 +58,8 @@ test('Controls tab: the Crossfade field writes crossfade', async ({ page }) => {
   await q(page, `(() => { const f = ${form}; f.dispatchEvent(new CustomEvent('value-changed', { detail: { value: { ...f.data, crossfade: 3 } } })); })()`);
   await page.waitForTimeout(50);
   expect(await page.evaluate(() => (window as any).edCfg.crossfade)).toBe(3);
+  // 0 is written too, so this card turns crossfade off (a card without the option leaves it as it is)
+  await q(page, `(() => { const f = ${form}; f.dispatchEvent(new CustomEvent('value-changed', { detail: { value: { ...f.data, crossfade: 0 } } })); })()`);
+  await page.waitForTimeout(50);
+  expect(await page.evaluate(() => (window as any).edCfg.crossfade)).toBe(0);
 });

@@ -181,16 +181,16 @@ export class HifiLibrary extends LitElement {
   // ── lifecycle ──
   override connectedCallback() {
     super.connectedCallback();
-    // the browser player's saved queue: tracks are looked up again here when a saved address is refused
-    WebPlayer.resolver = async (ref) => {
-      if (!this.hass) return undefined;
-      if (ref.src === 'ms') { const r = await this._ws<{ url: string }>({ type: 'media_source/resolve_media', media_content_id: ref.id }).catch(() => null); return r?.url ? this._url(r.url) : undefined; }
-      return this._jhRefresh({ id: ref.id, albumId: ref.albumId } as Item);
-    };
     this._ro = new ResizeObserver(() => { this._narrow = this.clientWidth < 640; });
     this._ro.observe(this);
   }
   override disconnectedCallback() { super.disconnectedCallback(); this._ro?.disconnect(); }
+  /** A fresh address for a saved browser-player track whose address was refused (folder or Jellyfin item). */
+  async lookUp(ref: NonNullable<Track['ref']>): Promise<string | undefined> {
+    if (!this.hass) return undefined;
+    if (ref.src === 'ms') { const r = await this._ws<{ url: string }>({ type: 'media_source/resolve_media', media_content_id: ref.id }).catch(() => null); return r?.url ? this._url(r.url) : undefined; }
+    return this._jhRefresh({ id: ref.id, albumId: ref.albumId } as Item);
+  }
   private _cfgSig = '';
   protected override willUpdate(ch: PropertyValues) {
     if (ch.has('hass')) {
@@ -1246,3 +1246,15 @@ button:focus-visible,.r:focus-visible,input:focus-visible{outline:2px solid #7dd
 }
 
 if (!customElements.get('hifi-library')) customElements.define('hifi-library', HifiLibrary);
+
+let detached: HifiLibrary | undefined;
+/**
+ * Looks a saved browser-player track up again. Works whether or not a media browser is on screen (phone layout,
+ * `library: false`): it uses a media browser that is never shown.
+ */
+export function lookUpTrack(hass: HomeAssistant | undefined, ref: NonNullable<Track['ref']>): Promise<string | undefined> {
+  if (!hass) return Promise.resolve(undefined);
+  const L = (detached ||= document.createElement('hifi-library') as HifiLibrary);
+  L.hass = hass;
+  return L.lookUp(ref);
+}

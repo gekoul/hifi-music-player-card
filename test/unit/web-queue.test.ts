@@ -355,3 +355,54 @@ describe('crossfade', () => {
     expect(clampCrossfade('x')).toBe(0);
   });
 });
+
+describe('review fixes', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('after a crossfade the next track plays at full volume', () => {
+    vi.useFakeTimers();
+    WP = new WebPlayerImpl(); WP.crossfadeS = 4; WP.load(list(4), 0);
+    const a = WP.media(); a.fire('playing');
+    a.currentTime = 56; a.fire('timeupdate');
+    vi.advanceTimersByTime(4100);
+    expect(WP.prepared.el.volume, 'the track loaded ahead').toBe(1);
+    WP.cmd('next');
+    expect(WP.media().volume, 'the track started by Next').toBe(1);
+  });
+
+  it('the saved position is only for the saved track', () => {
+    WP = new WebPlayerImpl(); WP.load(list(3), 0); WP.media().currentTime = 42; WP.saveNow();
+    WP = new WebPlayerImpl();
+    WP.cmd('play');
+    WP.cmd('next');
+    const el = WP.media(); el.fire('loadedmetadata');
+    expect(WP.cur().title).toBe('T1');
+    expect(el.currentTime).toBe(0);
+  });
+
+  it('a tab that did not play leaves the saved queue alone when it closes', () => {
+    const empty = new WebPlayerImpl();
+    const B = new WebPlayerImpl(); B.load(list(3), 0); B.saveNow();
+    const restoredOnly = new WebPlayerImpl();
+    B.jump(2); B.saveNow();
+    empty.leave(); restoredOnly.leave();
+    expect(saved()?.idx).toBe(2);
+    B.leave();
+    expect(saved()?.idx).toBe(2);
+  });
+
+  it('no crossfade where the page cannot set an element\'s volume (iPhone, iPad)', () => {
+    vi.useFakeTimers();
+    const g = globalThis as any, Real = g.Audio;
+    g.Audio = class extends FakeAudio { constructor() { super(); Object.defineProperty(this, 'volume', { get: () => 1, set: () => {} }); } };
+    try {
+      WP = new WebPlayerImpl(); WP.crossfadeS = 4; WP.load(list(3), 0);
+      const a = WP.media(); a.fire('playing');
+      const p = WP.prepared.el;
+      a.currentTime = 57; a.fire('timeupdate');
+      expect(p.paused).toBe(true);
+      a.fire('ended');
+      expect(WP.media()).toBe(p);
+    } finally { g.Audio = Real; }
+  });
+});
