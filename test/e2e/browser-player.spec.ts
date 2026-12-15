@@ -4,8 +4,13 @@ import { clickRow, lib, load, openLibrary } from './helpers';
 // The card's own player ("This browser"): lock screen, Repeat, the queue kept over a reload, gapless, crossfade.
 export const toBrowser = (page: Page) => page.evaluate(() => { const el = (window as any).el; el._pick(el._outputs.findIndex((o: any) => o.browser)); });
 const wp = <T>(page: Page, fn: string) => page.evaluate(`(() => { const W = window.__hifiWebPlayer; return (${fn})(W); })()`) as Promise<T>;
+/** The harness's folder files (ha.local) can't load: serve a 60 s tone for them, so they play on every machine. */
+const playable = (page: Page) => page.route('http://ha.local/**', async (r) => {
+  try { await r.fulfill({ response: await r.fetch({ url: 'http://localhost:8790/stream/tone.wav' }) }); } catch { /* the test ended while it loaded */ }
+});
 /** Plays the first file of the Dire Straits folder on This browser (three files). */
 const playFolder = async (page: Page) => {
+  await playable(page);
   await toBrowser(page);
   await openLibrary(page);
   await clickRow(page, 1, 'Dire Straits');
