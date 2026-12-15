@@ -1,7 +1,7 @@
 {
   "card": {
-    "bytes": 333592,
-    "since": "v1.5.1",
+    "bytes": 341462,
+    "since": "v1.6.0",
     "growth": 10240
   },
   "themeFile": 40960

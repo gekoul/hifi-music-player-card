@@ -70,15 +70,15 @@ const key = (page: Page) => page.evaluate(() => {
 });
 const wpShuffle = (page: Page) => page.evaluate(() => (window as any).__hifiWebPlayer.shuffle as boolean);
 
-/** Every Shuffle switch the player draws, whatever its shape (round key, pill, labelled switch). */
+/** Every Shuffle and Repeat switch the player draws, whatever its shape (round key, pill, labelled switch). */
 const switches = (page: Page) => page.evaluate(() => [...(window as any).el.shadowRoot.querySelectorAll('button')]
-  .filter((b: any) => /shuffle/i.test(`${b.getAttribute('aria-label') || ''} ${b.textContent}`)).map((b: any) => `${b.className.split(' ')[0]}:${b.getAttribute('aria-pressed')}`));
+  .filter((b: any) => /shuffle|repeat/i.test(`${b.getAttribute('aria-label') || ''} ${b.textContent}`)).map((b: any) => `${b.className.split(' ')[0]}:${b.getAttribute('aria-pressed')}`));
 // themes that draw a Shuffle switch at this width (Vinyl, Cassette, Aura and the phone layouts have none, for any output)
 const HAS = ['streamer', 'console', 'helm', 'reel', 'winamp'];
 
 for (const theme of BUILT_IN) {
   for (const w of [1200, 400]) {
-    test(`${theme} at ${w}px: This browser shows the same Shuffle switch as a speaker`, async ({ page }) => {
+    test(`${theme} at ${w}px: This browser shows the same Shuffle and Repeat switches as a speaker`, async ({ page }) => {
       await load(page, { theme, remember_theme: false }, w);
       const speaker = await switches(page);
       await toBrowser(page);
@@ -114,4 +114,22 @@ test('This browser: Shuffle play in the media browser turns shuffle on and the k
   await lib(page, `(L) => [...L.querySelectorAll('.col')][2].querySelectorAll('.pa')[0].click()`);
   await expect.poll(() => key(page)).toEqual({ pressed: 'false' });
   expect(await wpShuffle(page)).toBe(false);
+});
+
+test('This browser: Repeat cycles off, all, one, with no call to Home Assistant', async ({ page }) => {
+  await load(page, { theme: 'streamer', remember_theme: false });
+  await toBrowser(page);
+  await clearCalls(page);
+  const rep = () => page.evaluate(() => { const b = (window as any).el.shadowRoot.querySelector('[aria-label="Repeat"]') as HTMLElement | null; return b && { pressed: b.getAttribute('aria-pressed'), mode: (window as any).__hifiWebPlayer.repeat }; });
+  const press = () => page.evaluate(() => ((window as any).el.shadowRoot.querySelector('[aria-label="Repeat"]') as HTMLElement).click());
+  await expect.poll(rep).toEqual({ pressed: 'false', mode: 'off' });
+  await press();
+  await expect.poll(rep).toEqual({ pressed: 'true', mode: 'all' });
+  await expect(page.locator('hifi-music-player-card')).toContainText('REPEAT ALL');
+  await press();
+  await expect.poll(rep).toEqual({ pressed: 'true', mode: 'one' });
+  await expect(page.locator('hifi-music-player-card')).toContainText('REPEAT ONE');
+  await press();
+  await expect.poll(rep).toEqual({ pressed: 'false', mode: 'off' });
+  expect((await calls(page)).filter((c: unknown[]) => c[1] === 'repeat_set')).toEqual([]);
 });

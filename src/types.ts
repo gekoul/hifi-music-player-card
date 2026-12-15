@@ -142,6 +142,8 @@ export interface CardConfig {
   alexa_fallback?: boolean;
   /** seconds a stream may take to start before the card says it failed (default 20) */
   connect_timeout?: number;
+  /** This browser: seconds the next track overlaps the end of the last, 0 (off, default) to 12 */
+  crossfade?: number;
 }
 
 export interface Output {

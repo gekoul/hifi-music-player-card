@@ -11,13 +11,13 @@ import { adoptCss, codeOf, fileOf, loadTheme } from './themes/loader';
 import { CATALOGUE, metaOf, themeIdOf } from './themes/catalogue';
 import type { CardConfig, HomeAssistant, LibraryConfig, Output, PlayerView } from './types';
 import { LS, SH, SW, clamp, fmt } from './ui';
-import { WebPlayer } from './web-player';
+import { WebPlayer, clampCrossfade } from './web-player';
 import { ampTwin, isEcho, knownRadioOnly } from './alexa';
 import { formatBadges, formatLine, formatShort, playingFormat, type AudioFormat } from './quality';
 import { bufferState, drawDial, drawHealth, hhmmss, kbpsFrac, linkState, presetIndex, radioOn, streamText, type BufSample, type BufState, type Preset } from './radio-mode';
 import { streamFormat } from './radio';
 import { FAIL_KEY, secsSince, type Phase } from './connect';
-import './library';
+import { lookUpTrack } from './library';
 import { themeGallery } from './gallery';
 import './editor';
 
@@ -117,6 +117,8 @@ export class HifiMusicPlayerCard extends LitElement {
     // rows the editor is still filling in (no entity yet) are ignored rather than rejected
     this._config = { ...c, ...(Array.isArray(c.outputs) ? { outputs: c.outputs.filter((o) => o && (o.browser || o.entity)) } : {}) };
     WebPlayer.timeoutS = Number(c.connect_timeout) > 0 ? Number(c.connect_timeout) : 20;
+    // a card without the option leaves the page's crossfade as it is (the last card that sets it wins)
+    if (c.crossfade !== undefined) WebPlayer.crossfadeS = clampCrossfade(c.crossfade);
     // a theme picked on the card wins until the configured theme itself changes
     const cfgTheme = this._cfgTheme();
     const [savedFor, saved] = String((c.remember_theme !== false && LS.get(this._key('theme'))) || '').split('|');
@@ -168,6 +170,8 @@ export class HifiMusicPlayerCard extends LitElement {
     super.connectedCallback();
     document.addEventListener('click', this._closeMenu, true);
     WebPlayer.subs.add(this._wpSub);
+    // the browser player's saved queue: a refused address is looked up again (any card will do: they share `hass`)
+    WebPlayer.resolver = (ref) => lookUpTrack(this.hass, ref);
     this._ro = new ResizeObserver(() => this._measure());
     this._ro.observe(this);
     if (this._config?.pause_offscreen !== false && 'IntersectionObserver' in window) {
@@ -315,6 +319,7 @@ export class HifiMusicPlayerCard extends LitElement {
       if (k === 'rew') WebPlayer.cmd('seek', this._pos() - sk.back);
       else if (k === 'ff') WebPlayer.cmd('seek', this._pos() + sk.forward);
       else if (k === 'shuffle') WebPlayer.setShuffle(!WebPlayer.shuffle);
+      else if (k === 'repeat') WebPlayer.setRepeat(({ off: 'all', all: 'one', one: 'off' } as const)[WebPlayer.repeat]);
       else if (k === 'volup' || k === 'voldown') this._sendVol(clamp((this._vol ?? 0) + (k === 'volup' ? 1 : -1) * this._step(), 0, 1));
       else WebPlayer.cmd(k);
       return;
