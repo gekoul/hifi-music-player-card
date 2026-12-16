@@ -374,6 +374,10 @@ Releases: bump `version` in `package.json` and merge to `main`. The Release work
 
 ## Feature ideas
 
+**Vote for what comes next:** [docs/IDEAS.md](docs/IDEAS.md) lists the ideas for the next versions, with a poll in the
+card's [community forum thread](https://community.home-assistant.io/t/hifi-music-player-for-home-assistant-eight-themes-and-a-built-in-music-browser/1038118)
+(open until 10 January 2027). The five with the most votes become feature requests here.
+
 [Browse feature ideas](https://github.com/gekoul/hifi-music-player-card/issues?q=is%3Aissue+is%3Aopen+label%3Aenhancement) and react with 👍 on an idea’s first post to vote for it. If your idea is new, [submit a feature request](https://github.com/gekoul/hifi-music-player-card/issues/new?template=feature_request.yml) and describe what you’d like to do with the card.
 
 ## Contributors
