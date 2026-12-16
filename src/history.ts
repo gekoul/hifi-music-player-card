@@ -129,10 +129,12 @@ export class HistoryStore<T> {
     return (this.data = h);
   }
 
-  /** Fills an empty history with entries from before it existed. */
+  /** Fills the history with entries from before it existed: only for a user who never had one (not after Clear). */
   async seedFrom(list: { k: string; it: T }[]): Promise<HData<T>> {
+    let never = false;
+    try { never = ((await this.ws({ type: 'frontend/get_user_data', key: HISTORY_KEY }))?.value ?? null) === null; } catch { /* not now */ }
     const h = await this.load();
-    if (h.items.length || !list.length) return h;
+    if (!never || h.items.length || !list.length) return h;
     const s = seed(h, list);
     try { await this.write(s); } catch { try { this.ls.set(LOCAL_KEY, JSON.stringify(s)); } catch { /* full or blocked */ } }
     return (this.data = s);

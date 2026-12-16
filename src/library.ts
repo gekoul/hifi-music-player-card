@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing, type PropertyValues } from 'lit';
 import type { Caps } from './features';
 import type { Localize } from './localize';
+import { HistoryStore, ago, view } from './history';
 import type { HomeAssistant, LibraryConfig, Output } from './types';
 import { LS, fixText, fmt } from './ui';
 import { WebPlayer, shuffled, type Track } from './web-player';
@@ -21,6 +22,8 @@ interface Item {
   kind?: 'head' | 'msg';
   t: string;
   s?: string;
+  /** a note shown after the subtitle (History: plays and when), not part of the item */
+  note?: string;
   ic?: string;
   img?: string;
   dur?: number;
@@ -45,6 +48,8 @@ interface JhNode { name: string; rel: string; dirs: JhNode[]; map: Map<string, J
 /** An item as kept in the browser's storage (the path to the last folder, recently played) */
 type Saved = Pick<Item, 'src' | 'id' | 't' | 's' | 'ctype' | 'entity' | 'jk' | 'img' | 'nav' | 'play' | 'ic' | 'mclass'> & { rel?: string };
 const RECENT_MAX = 12;
+/** An entry's identity in Recently played and History. */
+const recentKey = (x: Saved) => `${x.src}|${x.jk || ''}|${x.id ?? x.rel ?? x.t}`;
 interface Col {
   title: string;
   items: Item[];
@@ -59,6 +64,8 @@ interface Col {
   solo?: boolean;
   /** Up next of a Music Assistant player: offer "Clear the queue" */
   clear?: string;
+  /** History: which view the column shows */
+  hist?: 'recent' | 'week' | 'month';
 }
 interface BrowseNode {
   title: string;
@@ -128,6 +135,12 @@ export class HifiLibrary extends LitElement {
   light = false;
   private _echoNote = 0;
   storeKey = 'hifi_lib';
+  /** listening history, kept with the Home Assistant user (this browser when it can't be reached) */
+  private _hist = new HistoryStore<Saved>((m) => this.hass!.callWS(m), { get: (k) => LS.get(k), set: (k, v) => LS.set(k, v), del: (k) => { try { localStorage.removeItem(k); } catch { /* blocked */ } } });
+  private _hView: 'recent' | 'week' | 'month' = 'recent';
+  /** Clear history asks once more until this time */
+  private _hClear = 0;
+  private _hClearT?: number;
   /** Show codec / HI-RES tags on track rows. */
   quality = true;
   /** What the selected output is playing: highlighted in the list and followed when the track changes. */
@@ -555,9 +568,46 @@ export class HifiLibrary extends LitElement {
     const target = track && p && p.nav && p.play ? p : it;
     const v = this._ser(target);
     if (!v) return;
-    const key = (x: Saved) => `${x.src}|${x.jk || ''}|${x.id ?? x.rel ?? x.t}`;
-    const list = [v, ...this._load<Saved[]>(':recent', []).filter((x) => key(x) !== key(v))].slice(0, RECENT_MAX);
+    const list = [v, ...this._load<Saved[]>(':recent', []).filter((x) => recentKey(x) !== recentKey(v))].slice(0, RECENT_MAX);
     LS.set(this.storeKey + ':recent', JSON.stringify(list));
+    void this._hist.add(recentKey(v), v).then(() => this._histChanged());
+  }
+  private _histRow(): Item { return { src: 'rec', t: this.t('history'), ic: 'mdi:history', nav: true }; }
+  /** A play was added: the History row appears in Sources, and an open History column shows it. */
+  private _histChanged() {
+    const c0 = this._cols[0];
+    if (c0 && this._hist.data.items.length && !c0.items.some((x) => x.src === 'rec')) {
+      const items = [...c0.items], at = items.findIndex((x) => x.src === 'queue') + 1;
+      items.splice(at, 0, this._histRow());
+      this._cols = [{ ...c0, items, sel: c0.sel !== undefined && c0.sel >= at ? c0.sel + 1 : c0.sel }, ...this._cols.slice(1)];
+    }
+    const hc = this._cols.find((c) => c.hist);
+    if (hc) void this._histFill(hc).then(() => { this._cols = [...this._cols]; });
+  }
+  /** The History column's rows for its view: Recent, This week or This month. */
+  private async _histFill(c: Col) {
+    const kind = c.hist || 'recent', now = Math.floor(Date.now() / 1000), lang = this.t('lang_code');
+    const rows = await Promise.all(view(this._hist.data, kind, now).map(async ({ e, n }) => {
+      const it = await this._revive(e.it).catch(() => null);
+      if (!it) return null;
+      const dated = e.last !== undefined;
+      const plays = dated && n ? (n === 1 ? this.t('plays_one') : this.t('plays_many', { n })) : '';
+      return { ...it, note: [plays, dated ? ago(e.last!, now, lang) : ''].filter(Boolean).join(' · ') || undefined };
+    }));
+    const items = rows.filter(Boolean) as Item[];
+    c.items = items.length ? items : [{ kind: 'msg', t: this.t('history_empty') }];
+  }
+  private _histView(c: Col, k: 'recent' | 'week' | 'month') {
+    this._hView = k; c.hist = k; c.sel = undefined;
+    this._cols = this._cols.slice(0, this._cols.indexOf(c) + 1);
+    void this._histFill(c).then(() => { this._cols = [...this._cols]; });
+  }
+  /** First tap: ask once more (4 s). Second tap: the user's history is emptied and the History row goes. */
+  private _histClear() {
+    clearTimeout(this._hClearT);
+    if (Date.now() >= this._hClear) { this._hClear = Date.now() + 4000; this._hClearT = window.setTimeout(() => this.requestUpdate(), 4050); this.requestUpdate(); return; }
+    this._hClear = 0;
+    void this._hist.clear().then(() => { const c0 = this._cols[0]; this._cols = [{ ...c0, items: c0.items.filter((x) => x.src !== 'rec'), sel: undefined }]; });
   }
 
   // ── root column ──
@@ -574,7 +624,10 @@ export class HifiLibrary extends LitElement {
     if (back.length > 1) { this._cols = back; this._acted = true; }
     const items: Item[] = [];
     items.push({ src: 'queue', t: this.t('up_next'), ic: 'mdi:playlist-play', nav: true });
-    if (this._load<Saved[]>(':recent', []).length) items.push({ src: 'rec', t: this.t('recently_played'), ic: 'mdi:history', nav: true });
+    // History: the user's (the old Recently played list of this browser moves into it once)
+    const hist = await this._hist.seedFrom(this._load<Saved[]>(':recent', []).map((v) => ({ k: recentKey(v), it: v }))).catch(() => this._hist.data);
+    if (gen !== this._initGen) return;
+    if (hist.items.length) items.push(this._histRow());
     const pins = (this.cfg.folders || []).filter((f) => f?.path);
     if (pins.length) {
       items.push({ kind: 'head', t: this.t('pinned') });
@@ -696,9 +749,9 @@ export class HifiLibrary extends LitElement {
     } else if (it.src === 'queue') {
       await this._fillQueue(nc);
     } else if (it.src === 'rec') {
-      const list = this._load<Saved[]>(':recent', []);
-      nc.items = (await Promise.all(list.map((v) => this._revive(v).catch(() => null)))).filter(Boolean) as Item[];
-      nc.solo = true; nc.wide = true;
+      nc.hist = this._hView; nc.solo = true; nc.wide = true;
+      await this._hist.load().catch(() => null);
+      await this._histFill(nc);
     } else if (it.src === 'sec') {
       const k = it.id!;
       if (k === 'fav') {
@@ -1109,10 +1162,12 @@ export class HifiLibrary extends LitElement {
     let shut = false;
     const hidden = c.items.map((x) => { if (x.kind === 'head') { shut = ci === 0 && this._fold.has(x.t); return false; } return shut; });
     return html`<div class="col ${c.wide || list ? 'wide' : ''} ${last ? 'last' : ''}" role="list" aria-label=${c.title}>
-      <div class="ch">
+      <div class="ch ${c.hist ? 'hh' : ''}">
         ${list && ci > 0 ? html`<button type="button" class="back" aria-label=${t('back')} @click=${() => { this._cols = this._cols.slice(0, ci); }}>‹</button>` : nothing}
         <span class="ct">${c.title}</span>${ci && count ? html`<span class="cn">${count}${c.paged?.more ? '+' : ''}</span>` : nothing}
         ${c.clear ? html`<button type="button" class="pa" @click=${() => { void this.hass!.callService('media_player', 'clear_playlist', { entity_id: c.clear }).then(() => this._refreshQueue()); }}>${t('clear_queue').toLocaleUpperCase('el')}</button>` : nothing}
+        ${c.hist ? html`${([['recent', t('history_recent')], ['week', t('history_week')], ['month', t('history_month')]] as const).map(([k, l]) => html`<button type="button" class="pa" aria-pressed=${c.hist === k ? 'true' : 'false'} @click=${() => this._histView(c, k)}>${l.toLocaleUpperCase('el')}</button>`)}
+          <button type="button" class="pa" @click=${() => this._histClear()}>${(Date.now() < this._hClear ? t('clear_history_confirm') : t('clear_history')).toLocaleUpperCase('el')}</button>` : nothing}
         ${c.playAll ? html`<button type="button" class="pa" title=${t('play_all')} @click=${() => this._play(c.playAll!, undefined, c, 'inorder')}>▶ ${t('play_all').toLocaleUpperCase('el')}</button>
           <button type="button" class="pa" title=${t('shuffle_play')} aria-label="${t('shuffle_play')} ${c.title}" @click=${() => this._play(c.playAll!, undefined, c, 'shuffle')}>⇄ ${t('shuffle').toLocaleUpperCase('el')}</button>` : nothing}
       </div>
@@ -1125,7 +1180,7 @@ export class HifiLibrary extends LitElement {
               : html`<div class="r ${it.mclass === 'directory' ? 'dir' : ''} ${c.sel === ri ? 'sel' : ''} ${this._isNow(it) ? 'now' : ''}" role="listitem" tabindex="0" aria-current=${this._isNow(it) ? 'true' : c.sel === ri ? 'step' : 'false'}
                   title=${[it.t, it.s].filter(Boolean).join(' — ')} data-c=${ci} data-r=${ri} @click=${() => this._openRow(ci, ri)}>
                 <span class="ri"><ha-icon icon=${it.ic || 'mdi:music'}></ha-icon>${it.img ? html`<img src=${it.img} loading="lazy" alt="" @error=${(e: Event) => (e.target as HTMLElement).remove()}>` : nothing}</span>
-                <span class="rt"><span class="rn">${it.t}</span>${it.s ? html`<span class="rs">${it.s}</span>` : nothing}</span>
+                <span class="rt"><span class="rn">${it.t}</span>${it.s || it.note ? html`<span class="rs">${[it.s, it.note].filter(Boolean).join(' · ')}</span>` : nothing}</span>
                 ${this._isNow(it) ? html`<span class="eq" aria-label=${t('playing')}><i></i><i></i><i></i></span>` : nothing}
                 ${it.src === 'wq' ? html`<span class="acts qa">${it.qi === WebPlayer.idx ? nothing : html`<button type="button" class="rp" title=${t('play')} aria-label="${t('play')} ${it.t}" @click=${(e: Event) => this._qAct(e, () => WebPlayer.jump(it.qi!))}>▶</button>
                   <button type="button" class="rq" title=${t('move_up')} aria-label="${t('move_up')} ${it.t}" ?disabled=${it.qi! <= WebPlayer.idx + 1} @click=${(e: Event) => this._qAct(e, () => WebPlayer.move(it.qi!, -1))}>↑</button>
@@ -1178,6 +1233,8 @@ button:focus-visible,.r:focus-visible,input:focus-visible{outline:2px solid #7dd
 .cn{font-size:9px;color:#5f5f5f}
 .pa{border:1px solid var(--acc);color:var(--acc);border-radius:12px;font-size:9px;letter-spacing:.1em;padding:3px 8px;white-space:nowrap}
 .pa:hover{background:var(--acc);color:var(--acc-ink,#000)}
+.pa[aria-pressed="true"]{background:var(--acc);color:var(--acc-ink,#000)}
+.ch.hh{flex-wrap:wrap}
 .rows{flex:1;overflow-y:auto;padding:2px 0 8px}
 .rows::-webkit-scrollbar,.mill::-webkit-scrollbar{width:6px;height:6px}.rows::-webkit-scrollbar-thumb,.mill::-webkit-scrollbar-thumb{background:#2c2d30;border-radius:3px}
 .hd{font-size:9px;letter-spacing:.18em;color:#6b737d;padding:12px 12px 4px}

@@ -76,6 +76,13 @@ const hass = {
   callService: async (d, s, data, target) => { window.calls.push([d, s, data, target]); if (d === 'media_player' && s === 'join') { const L = window.hass.states[data.entity_id]; window.hass = { ...window.hass, states: { ...window.hass.states, [data.entity_id]: { ...L, attributes: { ...L.attributes, group_members: [data.entity_id, ...data.group_members] } } } }; window.el.hass = window.hass; }
     if (d === 'media_player' && s === 'unjoin') { const id = 'media_player.wiim_pro_6a20', L = window.hass.states[id]; window.hass = { ...window.hass, states: { ...window.hass.states, [id]: { ...L, attributes: { ...L.attributes, group_members: L.attributes.group_members.filter((e) => e !== data.entity_id) } } } }; window.el.hass = window.hass; } if (s === 'clear_playlist') window.queueCleared = true; if ((target?.entity_id || data?.entity_id) === 'media_player.echo_pop_2') throw new Error('Failed to perform the action media_player/play_media. The command to the player failed'); if (window.maRadioFails && d === 'music_assistant' && s === 'play_media' && String(data.media_id).startsWith('library://radio')) throw new Error('No playable items found'); return {}; },
   callWS: async (m) => {
+    // the frontend's per-user data (kept over a reload, as Home Assistant keeps it); window.userDataFails: not reachable
+    if (m.type === 'frontend/get_user_data' || m.type === 'frontend/set_user_data') {
+      if (window.userDataFails) throw new Error('not connected');
+      const ud = JSON.parse(localStorage.getItem('__user_data') || '{}');
+      if (m.type === 'frontend/get_user_data') return { value: ud[m.key] ?? null };
+      ud[m.key] = m.value; localStorage.setItem('__user_data', JSON.stringify(ud)); window.calls.push(['ws', m.type, m]); return null;
+    }
     if (m.type === 'media_source/browse_media' && m.media_content_id.startsWith('media-source://radio_browser/country/')) {
       if (window.noRadioBrowser) throw new Error('not found');
       return { title: 'Greece', children: [node('Rock FM 96.9', 'media-source://radio_browser/rb-rock', 'music', false, true, { thumbnail: 'https://img.example/rockfm969logo.png' }), node('Classic Rock', 'media-source://radio_browser/rb-classic', 'music', false, true)] };

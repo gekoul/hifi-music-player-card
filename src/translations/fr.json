@@ -100,7 +100,6 @@
   "echo_note_none": "{output} ne peut pas lire depuis Home Assistant : Music Assistant a besoin de son skill Alexa pour lire sur un Echo.",
   "how_to": "Comment le configurer",
   "dont_show": "Ne plus afficher",
-  "recently_played": "Lus récemment",
   "radio_ma": "Stations de radio",
   "radio_rb": "Radio · Radio Browser",
   "player": "Lecteur",
@@ -157,5 +156,15 @@
   "err_notfound": "Aucun flux lisible par ce navigateur n'a été trouvé pour {title}.",
   "retry": "Réessayer",
   "other_stream": "Autre flux",
-  "play_on_x": "Lire sur {output}"
+  "play_on_x": "Lire sur {output}",
+  "history": "Historique",
+  "history_recent": "Récent",
+  "history_week": "Cette semaine",
+  "history_month": "Ce mois-ci",
+  "plays_one": "1 écoute",
+  "plays_many": "{n} écoutes",
+  "history_empty": "Rien écouté sur cette période",
+  "clear_history": "Effacer l’historique",
+  "clear_history_confirm": "Touchez encore pour effacer",
+  "lang_code": "fr"
 }

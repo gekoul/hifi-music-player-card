@@ -141,4 +141,12 @@ describe('history store (per Home Assistant user)', () => {
     await s.seedFrom([{ k: 'Y', it: {} }]);
     expect((await s.load()).items.map((e) => e.k)).toEqual(['X']);
   });
+  it('seedFrom does nothing for a user who had a history and cleared it', async () => {
+    const f = fakeWs();
+    const s = new HistoryStore(f.ws, fakeLs());
+    await s.add('A', {}, NOW);
+    await s.clear();
+    await s.seedFrom([{ k: 'X', it: {} }]);
+    expect((await s.load()).items).toEqual([]);
+  });
 });
