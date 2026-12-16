@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.0 — 2026-12-16
+
+- **History.** Recently played becomes History: **Recent** (last played first), **This week** and **This month** (most played first), each row with its number of plays and when it was last played. It is kept with your Home Assistant user, so the same history shows on your phone, tablet and computer and on every card, and each user has their own. Only music started from the card counts; a track counts as its album or folder. If Home Assistant can't be reached, plays are kept in this browser and added once it can. **Clear history** in the column's header empties it (tap again to confirm). The Recently played list a browser had moves in once, without dates.
+- The ideas list for the vote: synced lyrics is dropped; podcasts and audiobooks, song titles from the stream, station favourites and wall-tablet mode are being built.
+
 ## 1.6.1 — 2026-12-16
 
 Fixes to This browser, from the 1.6.0 review.
