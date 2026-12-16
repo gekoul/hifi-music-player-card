@@ -406,3 +406,60 @@ describe('review fixes', () => {
     } finally { g.Audio = Real; }
   });
 });
+
+describe('1.6.1: a queue brought back after a reload', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('Mute works before Play, the state says so, and Play keeps it muted', () => {
+    WP = new WebPlayerImpl(); WP.load(list(3), 0); WP.media().currentTime = 20; WP.saveNow();
+    WP = new WebPlayerImpl();
+    WP.cmd('mute');
+    expect(WP.state().attributes.is_volume_muted).toBe(true);
+    WP.cmd('play');
+    expect(WP.media().muted).toBe(true);
+    expect(WP.state().attributes.is_volume_muted).toBe(true);
+  });
+
+  it('Stop before Play goes back to the start of the track', () => {
+    WP = new WebPlayerImpl(); WP.load(list(3), 0); WP.media().currentTime = 20; WP.saveNow();
+    WP = new WebPlayerImpl();
+    WP.cmd('stop');
+    expect(WP.state().attributes.media_position).toBe(0);
+  });
+
+  it('a folder track shows its length before Play (learnt while it played, kept in the save)', () => {
+    WP = new WebPlayerImpl(); WP.load(list(3), 0);
+    const a = WP.media(); a.duration = 185; a.fire('loadedmetadata'); a.fire('playing');
+    const p = WP.prepared.el; p.duration = 201; p.fire('loadedmetadata');
+    WP.saveNow();
+    expect(saved().queue[1].dur, 'the track loaded ahead').toBe(201);
+    WP = new WebPlayerImpl();
+    expect(WP.state().attributes.media_duration).toBe(185);
+  });
+
+  it('a queue played to its end comes back at its first track, from the start', () => {
+    WP = new WebPlayerImpl(); WP.load(list(3), 0);
+    WP.jump(2); const a = WP.media(); a.currentTime = 60; a.fire('ended');
+    WP.saveNow();
+    expect(saved()).toMatchObject({ idx: 0, pos: 0 });
+  });
+});
+
+describe('1.6.1: a silent stream during a crossfade', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('moves to the plain player without a crash when both plain players are busy', () => {
+    vi.useFakeTimers();
+    const far = (n: number) => ({ url: `http://other.host/s${n}.mp3`, title: `F${n}` });
+    WP = new WebPlayerImpl(); WP.crossfadeS = 4;
+    WP.load([far(0), { url: 'http://ha.local/t1.flac', title: 'T1' }, far(2)], 0);
+    const a = WP.media(); a.fire('playing');
+    a.currentTime = 57; a.fire('timeupdate');          // crossfade: T1 plays, F0 fades out
+    const b = WP.media(); expect(WP.cur().title).toBe('T1');
+    b.fire('playing');                                  // F2 loads ahead in the other plain player
+    expect(() => WP.fallback()).not.toThrow();
+    expect(WP.cur().cross).toBe(true);
+    expect(WP.analysed(WP.media())).toBe(false);
+    expect(WP.media().src).toBe('http://ha.local/t1.flac');
+  });
+});
