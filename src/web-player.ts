@@ -122,10 +122,15 @@ export class WebPlayerImpl {
     a.preload = 'auto';
     const v = lsGet(VOL_KEY);
     if (v !== null) a.volume = Math.min(1, Math.max(0, +v));
-    a.muted = !!this.active?.muted;
+    a.muted = this.pool.some((p) => p.el.muted);
     a.addEventListener('ended', () => { if (a === this.active) this.next(true); });
     ['play', 'pause', 'loadedmetadata', 'volumechange', 'emptied', 'seeked', 'playing'].forEach((ev) => a.addEventListener(ev, () => { if (a === this.active && !(ev === 'volumechange' && this.fade)) this.emit(); }));
     a.addEventListener('timeupdate', () => { if (a === this.active) this.maybeFade(); });
+    // a track's length, learnt when it loads (folder tracks come without one), so a saved queue can show it
+    a.addEventListener('loadedmetadata', () => {
+      const t = a === this.active ? this.cur() : a === this.prepared?.el ? this.prepared.track : undefined;
+      if (t && !t.live && !t.dur && Number.isFinite(a.duration) && a.duration > 0) { t.dur = a.duration; this.dirty = true; }
+    });
     // connecting → buffering → playing; a stall after it played
     ['loadedmetadata', 'loadeddata', 'progress', 'canplay'].forEach((ev) => a.addEventListener(ev, () => {
       if (a === this.active && !this.played && this.phase?.kind === 'connecting') { this.phase = { ...this.phase, kind: 'buffering' }; this.emit(); }
@@ -449,7 +454,8 @@ export class WebPlayerImpl {
     // after a reload: start the saved track, at the saved position
     if (this.restored) {
       if (k === 'seek' && arg !== undefined) { this.restoredPos = Math.max(0, arg); this.dirty = true; this.emit(); return; }
-      if (k !== 'play' && k !== 'next' && k !== 'prev') return;
+      if (k === 'stop') { this.restoredPos = 0; this.dirty = true; this.emit(); return; }
+      if (k !== 'play' && k !== 'next' && k !== 'prev' && k !== 'mute') return;
       if (k === 'play') {
         const pos = this.restoredPos, c = this.cur();
         this.idx--; this.next();
@@ -490,7 +496,7 @@ export class WebPlayerImpl {
       return { state: 'paused', attributes: {
         media_title: t.title, media_artist: t.artist, media_content_id: t.id || t.url, hifi_format: t.fmt, media_album_name: t.album, entity_picture: t.art,
         media_duration: t.live ? 0 : t.dur, media_position: this.restoredPos, media_position_updated_at: new Date().toISOString(),
-        volume_level: vol, is_volume_muted: false, shuffle: this.shuffle, repeat: this.repeat,
+        volume_level: vol, is_volume_muted: this.pool.some((p) => p.el.muted), shuffle: this.shuffle, repeat: this.repeat,
       } };
     }
     if (!a || !t) return { state: 'idle', attributes: { volume_level: vol, shuffle: this.shuffle, repeat: this.repeat } };
@@ -561,8 +567,12 @@ export class WebPlayerImpl {
   private fallback() {
     const old = this.active!, t = old.currentTime, src = old.src;
     this.zero = 0;
+    let a = this.spare(false);
+    if (!a) { this.dropPrepared(); a = this.spare(false); }
+    if (!a) { this.endFade(); a = this.spare(false); }
+    if (!a) return;
     const cur = this.cur(); if (cur) cur.cross = true;
-    const a = this.spare(false)!; this.fresh(a); this.active = a; this.release(old); a.src = src;
+    this.fresh(a); this.active = a; this.release(old); a.src = src;
     a.addEventListener('loadedmetadata', () => { try { a.currentTime = t; } catch { /* not seekable */ } }, { once: true });
     a.play().catch(() => this.emit());
   }
@@ -572,10 +582,11 @@ export class WebPlayerImpl {
   saveNow() {
     this.dirty = false; this.savedAt = Date.now();
     if (!this.queue.length) { lsDel(SAVE_KEY); return; }
-    const n = this.queue.length, i = Math.min(Math.max(0, this.idx), n - 1);
+    const n = this.queue.length, done = this.idx >= n;
+    const i = done ? 0 : Math.min(Math.max(0, this.idx), n - 1);
     const from = Math.max(0, Math.min(i - 50, n - SAVE_MAX));
     const queue = this.queue.slice(from, from + SAVE_MAX).map(({ refresh, refreshed, cross, ...t }) => t);
-    const pos = this.restored ? this.restoredPos : this.active && !this.cur()?.live ? this.active.currentTime || 0 : 0;
+    const pos = done ? 0 : this.restored ? this.restoredPos : this.active && !this.cur()?.live ? this.active.currentTime || 0 : 0;
     try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, idx: i - from, pos, shuffle: this.shuffle, repeat: this.repeat, queue })); } catch { /* full or blocked */ }
   }
   /** Reads what `saveNow` wrote; anything that doesn't look right is ignored and the player starts empty. */

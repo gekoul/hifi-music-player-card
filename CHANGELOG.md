@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.6.1 — 2026-12-16
+
+Fixes to This browser, from the 1.6.0 review.
+
+- **After a reload, before Play:** Mute works and the player shows it (it stays muted when you press Play); Stop goes back to the start of the track. Before, both did nothing until Play.
+- **Track length after a reload.** Folder tracks come without a length; the player now learns it when a track loads and saves it with the queue, so after a reload the seek bar shows the length before Play.
+- **A queue played to its end** comes back at its first track, from the start. Before, it came back at the last track’s final second.
+- Fix: a stream from another server that plays silent through the meters moves to the plain player, as before; during a crossfade with the next track already loaded there could be no plain player free, and the card stopped with an error. It now lets go of the track loaded ahead (and if need be ends the fade) first.
+
 ## 1.6.0 — 2026-12-15
 
 This browser plays more like a music player: lock-screen controls, Repeat, a queue that survives a reload, gapless playback and crossfade.
