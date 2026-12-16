@@ -97,13 +97,17 @@ export class HistoryStore<T> {
   /** the last history read or written */
   data: HData<T> = empty<T>();
   constructor(private ws: Ws, private ls: Ls) {}
+  /** load, add, seedFrom and clear run one after another, so none of them writes over another's change */
+  private q: Promise<unknown> = Promise.resolve();
+  private run<R>(f: () => Promise<R>): Promise<R> { const p = this.q.then(f, f); this.q = p.catch(() => undefined); return p; }
 
   private local(): HData<T> | null { try { const v = this.ls.get(LOCAL_KEY); return v ? valid<T>(JSON.parse(v)) : null; } catch { return null; } }
   private async read(): Promise<HData<T>> { return valid<T>((await this.ws({ type: 'frontend/get_user_data', key: HISTORY_KEY }))?.value); }
   private async write(h: HData<T>) { await this.ws({ type: 'frontend/set_user_data', key: HISTORY_KEY, value: h }); }
 
   /** Reads the user's history; this browser's copy, if any, joins it and is deleted once written. */
-  async load(): Promise<HData<T>> {
+  load(): Promise<HData<T>> { return this.run(() => this._load()); }
+  private async _load(): Promise<HData<T>> {
     const loc = this.local();
     let u: HData<T>;
     try { u = await this.read(); } catch { return (this.data = merge(this.data, loc)); }
@@ -115,7 +119,8 @@ export class HistoryStore<T> {
   }
 
   /** One play: read fresh, add it, write back (in this browser when Home Assistant can't be reached). */
-  async add(k: string, it: T, now = Math.floor(Date.now() / 1000)): Promise<HData<T>> {
+  add(k: string, it: T, now = Math.floor(Date.now() / 1000)): Promise<HData<T>> { return this.run(() => this._add(k, it, now)); }
+  private async _add(k: string, it: T, now: number): Promise<HData<T>> {
     const loc = this.local();
     let h: HData<T>;
     try {
@@ -130,10 +135,11 @@ export class HistoryStore<T> {
   }
 
   /** Fills the history with entries from before it existed: only for a user who never had one (not after Clear). */
-  async seedFrom(list: { k: string; it: T }[]): Promise<HData<T>> {
+  seedFrom(list: { k: string; it: T }[]): Promise<HData<T>> { return this.run(() => this._seedFrom(list)); }
+  private async _seedFrom(list: { k: string; it: T }[]): Promise<HData<T>> {
     let never = false;
     try { never = ((await this.ws({ type: 'frontend/get_user_data', key: HISTORY_KEY }))?.value ?? null) === null; } catch { /* not now */ }
-    const h = await this.load();
+    const h = await this._load();
     if (!never || h.items.length || !list.length) return h;
     const s = seed(h, list);
     try { await this.write(s); } catch { try { this.ls.set(LOCAL_KEY, JSON.stringify(s)); } catch { /* full or blocked */ } }
@@ -141,7 +147,8 @@ export class HistoryStore<T> {
   }
 
   /** Empties the user's history and this browser's copy. */
-  async clear() {
+  clear(): Promise<void> { return this.run(() => this._clear()); }
+  private async _clear() {
     this.ls.del(LOCAL_KEY);
     this.data = empty<T>();
     try { await this.write(this.data); } catch { /* nothing more to clear here */ }

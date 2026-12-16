@@ -150,3 +150,17 @@ describe('history store (per Home Assistant user)', () => {
     expect((await s.load()).items).toEqual([]);
   });
 });
+
+describe("history store, calls one after another", () => {
+  it("two plays started together are both kept", async () => {
+    const f = fakeWs(), s = new HistoryStore(f.ws, fakeLs());
+    await Promise.all([s.add("A", { t: "A" }, NOW - 2), s.add("B", { t: "B" }, NOW - 1)]);
+    expect((f.data[HISTORY_KEY] as HData<unknown>).items.map((e) => e.k).sort()).toEqual(["A", "B"]);
+  });
+  it("Clear while a play is being written is not undone by it", async () => {
+    const f = fakeWs(), s = new HistoryStore(f.ws, fakeLs());
+    await s.add("A", { t: "A" }, NOW - 5);
+    await Promise.all([s.add("B", { t: "B" }, NOW - 1), s.clear()]);
+    expect((f.data[HISTORY_KEY] as HData<unknown>).items).toEqual([]);
+  });
+});

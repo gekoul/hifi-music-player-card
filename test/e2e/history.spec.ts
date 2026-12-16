@@ -91,3 +91,17 @@ test('without Home Assistant\'s user data the play is kept in this browser', asy
   expect((await rows(page))[0]).toMatch(/Brothers in Arms.*1 play · today/);
   expect(errors).toEqual([]);
 });
+
+test("opening History with several Jellyfin folders reads the Jellyfin album list once", async ({ page }) => {
+  await page.addInitScript((k) => {
+    const now = Math.floor(Date.now() / 1000);
+    const dir = (t: string) => ({ src: "jh", jk: "dir", rel: "Rock", t, nav: true, ic: "mdi:folder" });
+    localStorage.setItem("__user_data", JSON.stringify({ [k]: { v: 1, items: [1, 2, 3].map((i) => ({ k: "R" + i, it: dir("Rock " + i), plays: [now - i], last: now - i })) } }));
+  }, KEY);
+  await load(page);
+  await page.evaluate(() => { localStorage.removeItem("hifi_jh_folders_v1"); (window as any).calls.length = 0; });
+  await openLibrary(page);
+  await clickRow(page, 0, "History");
+  const crawls = await page.evaluate(() => (window as any).calls.filter((c: any) => c[1] === "call_service" && c[2]?.service_data?.media_type === "MusicAlbum" && !c[2]?.service_data?.offset).length);
+  expect(crawls).toBe(1);
+});

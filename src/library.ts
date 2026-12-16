@@ -420,8 +420,13 @@ export class HifiLibrary extends LitElement {
     if (wasHere) { root.sel = undefined; this._cols = [root]; }       // the open column belonged to the previous output
     else { root.sel = selItem ? root.items.indexOf(selItem) : undefined; this._cols = [...this._cols]; }
   }
-  private async _jhTree(progress: (n: number) => void): Promise<JhNode> {
-    if (this._jhRoot) return this._jhRoot;
+  /** the Jellyfin folder tree being read: callers at the same time share it */
+  private _jhP?: Promise<JhNode>;
+  private _jhTree(progress: (n: number) => void): Promise<JhNode> {
+    if (this._jhRoot) return Promise.resolve(this._jhRoot);
+    return (this._jhP ??= this._jhRead(progress).finally(() => { this._jhP = undefined; }));
+  }
+  private async _jhRead(progress: (n: number) => void): Promise<JhNode> {
     let list: [string, string][] | null = null;
     try { const c = JSON.parse(localStorage.getItem(JH_CACHE) || 'null'); if (c && Date.now() - c.t < (this.cfg.cache_hours ?? 12) * 3600e3) list = c.a; } catch { /* no cache */ }
     if (!list) {
