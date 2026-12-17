@@ -25,6 +25,10 @@ describe('wall view', () => {
     expect(wallKeep('idle')).toBe(false);
     expect(wallKeep('unavailable')).toBe(false);
   });
+  it('stays through a buffering gap between tracks', () => {
+    expect(wallKeep('buffering')).toBe(true);
+    expect(wallKeep('off')).toBe(false);
+  });
   it('shifts a few pixels once a minute against screen burn-in', () => {
     const m = Math.floor(T0 / MIN) * MIN;
     expect(burnShift(m + 1_000)).toEqual(burnShift(m + 59_000));

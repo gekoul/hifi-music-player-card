@@ -85,6 +85,40 @@ test('pausing keeps it; the player stopping closes it', async ({ page }) => {
   expect(await wall(page)).toBeNull();
 });
 
+test('a buffering gap between tracks keeps it', async ({ page }) => {
+  await start(page);
+  await page.clock.runFor(2 * MIN + 15_000);
+  await setState(page, 'buffering');
+  expect(await wall(page)).not.toBeNull();
+  await page.clock.runFor(15_000);
+  expect(await wall(page)).not.toBeNull();
+});
+
+test('two cards with wall_mode: one tap gives the whole dashboard back', async ({ page }) => {
+  await start(page);
+  await page.evaluate(() => {
+    const w = window as any, e = document.createElement('hifi-music-player-card') as any;
+    e.setConfig({ type: 'custom:hifi-music-player-card', outputs: 'auto', browser_player: true, key: 'second', wall_mode: 2 });
+    e.hass = w.hass; document.getElementById('w')!.appendChild(e); w.el2 = e;
+  });
+  await page.clock.runFor(2 * MIN + 15_000);
+  const open = () => page.evaluate(() => [(window as any).el, (window as any).el2].map((c: any) => !!c.shadowRoot.querySelector('.wall')));
+  expect(await open()).toEqual([true, true]);
+  await page.mouse.click(30, 300);
+  expect(await open()).toEqual([false, false]);
+});
+
+test('a card background with a backdrop filter (glass themes) still lets it cover the whole screen', async ({ page }) => {
+  await start(page);
+  await page.evaluate(() => {
+    const s = document.createElement('style'); s.textContent = 'ha-card{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}';
+    (window as any).el.shadowRoot.appendChild(s);
+  });
+  await page.clock.runFor(2 * MIN + 15_000);
+  const box = await page.evaluate(() => { const r = (window as any).el.shadowRoot.querySelector('.wall').getBoundingClientRect(); return [r.left, r.top, r.width, r.height, innerWidth, innerHeight]; });
+  expect(box.slice(0, 4)).toEqual([0, 0, box[4], box[5]]);
+});
+
 test('Escape closes it', async ({ page }) => {
   await start(page);
   await page.clock.runFor(2 * MIN + 15_000);

@@ -11,8 +11,8 @@ import type { Status, VM } from './themes';
 export const wallDue = (last: number, now: number, minutes: number | undefined, status: Status) =>
   !!minutes && minutes > 0 && status === 'playing' && now - last >= minutes * 60_000;
 
-/** The view stays while the player plays or is paused; anything else closes it. */
-export const wallKeep = (status: Status) => status === 'playing' || status === 'paused';
+/** The view stays while the player plays, is paused, or buffers between tracks (its raw state); anything else closes it. */
+export const wallKeep = (state: string) => state === 'playing' || state === 'paused' || state === 'buffering';
 
 const SHIFTS: [number, number][] = [[0, 0], [4, 2], [-3, 5], [5, -4], [-5, -2], [2, -6], [-2, 3], [6, 4]];
 /** A few pixels' shift that changes once a minute, so nothing stays lit in one place (screen burn-in). */
@@ -44,6 +44,7 @@ export function wallView(vm: VM, o: { clock: string; shift: [number, number]; cl
 }
 
 export const wallCss = css`
+ha-card.walling{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;transform:none!important;filter:none!important}
 .wall{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;cursor:default;
   background:#0d0e10;color:#e6e8eb;--wl-sub:#8b949e;--wl-line:rgba(255,255,255,.22);font-family:var(--hf)}
 .light .wall{background:var(--primary-background-color,#f3f4f6);color:var(--primary-text-color,#14171a);

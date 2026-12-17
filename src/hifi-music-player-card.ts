@@ -355,17 +355,24 @@ export class HifiMusicPlayerCard extends LitElement {
     map[k]?.();
   };
   // ── wall-tablet mode ──
-  private _onTouch = () => { this._touch = Date.now(); };
+  /** Someone used the page. A tap outside this card's own wall view closes it (with two cards, one tap gives the dashboard back). */
+  private _onTouch = (e: Event) => {
+    this._touch = Date.now();
+    const own = this._wall && e.type === 'pointerdown' ? this.renderRoot.querySelector('.wall') : null;
+    if (own && !e.composedPath().includes(own)) this._wall = false;
+  };
+  /** The selected player's raw state. */
+  private _raw() { return this.hass && this._outputs.length ? this._view(this._out()).state : 'idle'; }
   /** The selected player's status, as the themes see it. */
   private _status(): Status {
-    const s = this.hass && this._outputs.length ? this._view(this._out()).state : 'idle';
+    const s = this._raw();
     return s === 'playing' ? 'playing' : s === 'paused' ? 'paused' : s === 'unavailable' ? 'unavailable' : 'idle';
   }
   /** Every 15 s: open the wall view when it's due, close it when the player stopped, move the clock and the shift on. */
   private _wallCheck = () => {
     if (!this._config || !this.hass) return;
     const st = this._status();
-    if (this._wall) { if (!wallKeep(st)) this._wall = false; else this._tick++; }
+    if (this._wall) { if (!wallKeep(this._raw())) this._wall = false; else this._tick++; }
     else if (wallDue(this._touch, Date.now(), this._config.wall_mode, st)) this._wall = true;
   };
   private _wallClose = () => { this._wall = false; this._touch = Date.now(); };
@@ -884,7 +891,8 @@ export class HifiMusicPlayerCard extends LitElement {
     const vm = this._vm();
     const acc = this._accent();
     const bg = this._config.background || 'theme';
-    const cls = `${this._mode() === 'light' ? 'light' : ''} bg-${bg}`;
+    const walling = this._wall && wallKeep(this._raw());
+    const cls = `${this._mode() === 'light' ? 'light' : ''} bg-${bg}${walling ? ' walling' : ''}`;
     const style = `--acc:${acc};--acc-ink:${ink(acc)}`;
     if (!this._outputs.length) return html`<ha-card class=${cls} style=${style}><div class="empty">${this._t('no_players')}</div></ha-card>`;
     const lib = this._libCfg(), t = this._t;
@@ -915,7 +923,7 @@ export class HifiMusicPlayerCard extends LitElement {
               .outName=${vm.out ? (vm.out.browser ? vm.outName(vm.out) : vm.out.name) : '—'} .storeKey=${this._key('lib')} .now=${now} .quality=${this._show('quality')} .light=${this._mode() === 'light'} @hifi-phase=${this._onPhase} .alexa=${this._config.alexa_fallback !== false} @hifi-refresh=${() => { this._tick++; }} @hifi-stations=${this._onStations}></hifi-library>`}</div>
         </div></div>` : nothing}
       ${this._spk ? this._speakers(vm) : nothing}
-      ${this._wall && wallKeep(vm.status) ? wallView(vm, { clock: hhmmss(new Date()).slice(0, 2).join(':'), shift: burnShift(Date.now()), close: this._wallClose }) : nothing}
+      ${walling ? wallView(vm, { clock: hhmmss(new Date()).slice(0, 2).join(':'), shift: burnShift(Date.now()), close: this._wallClose }) : nothing}
       ${this._gal && this._config.theme_gallery !== false ? themeGallery({ t, themes: CATALOGUE, current: this._theme, theme: this._theme, query: this._galQ, tag: this._galTag,
         setQuery: (q) => { this._galQ = q; }, setTag: (g) => { this._galTag = g; },
         pick: (id) => { this._setTheme(id); this._closeGallery(); }, close: () => this._closeGallery() }) : nothing}
