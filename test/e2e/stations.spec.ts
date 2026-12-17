@@ -84,6 +84,20 @@ test("another speaker's preset plays on the selected speaker, found through Radi
     .toEqual([['media_player.wiim_pro_6a20', 'media-source://radio_browser/rb-rock']]);
 });
 
+test('a station without a picture shows its initials; its logo is looked up through Home Assistant and kept', async ({ page }) => {
+  const pre = (n: number, t: string) => ({ k: `pb|media_player.wiim_kitchen|wiim_preset/${n}`, it: { src: 'pb', entity: 'media_player.wiim_kitchen', id: `wiim_preset/${n}`, t, ctype: 'audio/mpeg', mclass: 'music', play: true } });
+  await seed(page, [pre(1, 'Rock FM 96.9'), pre(2, 'Lampsi 92.3')]);
+  // the logo's address answers with a picture
+  await page.route('https://img.example/**', (r) => r.fulfill({ contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64') }));
+  await load(page);
+  await openLibrary(page);
+  await clickRow(page, 0, 'Stations');
+  const tile = (name: string) => lib(page, `(L) => { const r = [...L.querySelectorAll('.r[data-c="1"]')].find((x) => x.textContent.includes(${JSON.stringify(name)})); return [r.querySelector('.ini')?.textContent || '', r.querySelector('img')?.getAttribute('src') || '']; }`);
+  await expect.poll(async () => (await userStations(page))?.items?.map((e: any) => e.logo ?? null)).toEqual(['https://img.example/rockfm969logo.png', null]);
+  await expect.poll(() => tile('Rock FM')).toEqual(['RF', 'https://img.example/rockfm969logo.png']);
+  expect(await tile('Lampsi')).toEqual(['L', '']);
+});
+
 test("a speaker's presets get hearts and keep the speaker", async ({ page }) => {
   await load(page, { discovery: { also: ['media_player.wiim_kitchen'] } });
   await openLibrary(page);

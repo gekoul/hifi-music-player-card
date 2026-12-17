@@ -12,7 +12,7 @@ import { formatBadges, fromJellyHA, fromPath, type AudioFormat } from './quality
 import { THEMES } from './themes/registry';
 import { adoptCss, codeOf } from './themes/loader';
 import { needsFresh } from './signed';
-import { StationStore, findStation, isOn, isStation, listed, stationKey, type SEntry } from './stations';
+import { StationStore, findStation, initials, isOn, isStation, listed, stationKey, type SEntry } from './stations';
 
 /** When this page last reconnected to Home Assistant (0 = not since it loaded): a restart invalidates signed addresses. */
 let JH_SINCE = 0;
@@ -603,6 +603,23 @@ export class HifiLibrary extends LitElement {
   private _stFill(c: Col) {
     const l = this._stList();
     c.items = l.length ? l.map((e) => ({ ...(e.it as Item), s: this._stSrc(e.it), img: e.it.img || e.logo })) : [{ kind: 'msg', t: this.t('stations_empty') }];
+    void this._stLogos();
+  }
+  /** Logos for the user's stations that have no picture: looked up one at a time (once each), and kept with the station. */
+  private _logoTried = new Set<string>();
+  private _logoRun = false;
+  private async _stLogos() {
+    if (this._logoRun) return;
+    this._logoRun = true;
+    try {
+      for (;;) {
+        const e = this._st.data.items.find((x) => !x.logo && !(x.it as Saved)?.img && !this._logoTried.has(x.k));
+        if (!e) break;
+        this._logoTried.add(e.k);
+        const f = await findStation(e.it.t, undefined, this._haRadio(), this._countries()).catch(() => null);
+        if (f?.logo) { await this._st.logo(e.k, f.logo).catch(() => null); this._stChanged(); }
+      }
+    } finally { this._logoRun = false; }
   }
   /** A station row: in Stations, or a station of any source (a speaker's presets count as stations). */
   private _isSt(it: Item, c: Col) { return !it.kind && (!!c.st || isStation(it, /preset|radio|station/i.test(c.parent?.t || ''))); }
@@ -1254,7 +1271,7 @@ export class HifiLibrary extends LitElement {
               : html`<div class="hd">${it.t.toLocaleUpperCase('el')}</div>`) : it.kind === 'msg' ? html`<div class="msg">${it.t}</div>`
               : html`<div class="r ${it.mclass === 'directory' ? 'dir' : ''} ${c.sel === ri ? 'sel' : ''} ${this._isNow(it) ? 'now' : ''}" role="listitem" tabindex="0" aria-current=${this._isNow(it) ? 'true' : c.sel === ri ? 'step' : 'false'}
                   title=${[it.t, it.s].filter(Boolean).join(' — ')} data-c=${ci} data-r=${ri} @click=${() => this._openRow(ci, ri)}>
-                <span class="ri"><ha-icon icon=${it.ic || 'mdi:music'}></ha-icon>${it.img ? html`<img src=${it.img} loading="lazy" alt="" @error=${(e: Event) => (e.target as HTMLElement).remove()}>` : nothing}</span>
+                <span class="ri">${c.st ? html`<span class="ini">${initials(it.t)}</span>` : html`<ha-icon icon=${it.ic || 'mdi:music'}></ha-icon>`}${it.img ? html`<img src=${it.img} loading="lazy" alt="" @error=${(e: Event) => (e.target as HTMLElement).remove()}>` : nothing}</span>
                 <span class="rt"><span class="rn">${it.t}</span>${it.s || it.note ? html`<span class="rs">${[it.s, it.note].filter(Boolean).join(' · ')}</span>` : nothing}</span>
                 ${this._isNow(it) ? html`<span class="eq" aria-label=${t('playing')}><i></i><i></i><i></i></span>` : nothing}
                 ${it.src === 'wq' ? html`<span class="acts qa">${it.qi === WebPlayer.idx ? nothing : html`<button type="button" class="rp" title=${t('play')} aria-label="${t('play')} ${it.t}" @click=${(e: Event) => this._qAct(e, () => WebPlayer.jump(it.qi!))}>▶</button>
@@ -1336,6 +1353,8 @@ button:focus-visible,.r:focus-visible,input:focus-visible{outline:2px solid #7dd
 .ri{flex:none;width:28px;height:28px;border-radius:4px;background:#1c1d20;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
 .ri ha-icon{--mdc-icon-size:16px;color:color-mix(in srgb,var(--acc) 70%,#888)}
 .ri img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+/* a station's initials, in the theme's accent: under its logo, and in its place when there is none or it doesn't load */
+.ri .ini{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;letter-spacing:.02em;color:var(--acc);background:color-mix(in srgb,var(--acc) 22%,transparent)}
 .r.dir .ri{background:none}.r.dir .ri ha-icon{color:#c9a54a}
 .rt{flex:1;min-width:0;display:flex;flex-direction:column}
 .rn{font-size:12px;color:#e4e4e4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
