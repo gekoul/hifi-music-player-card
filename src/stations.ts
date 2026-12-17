@@ -58,6 +58,11 @@ export function toggle<T>(d: SData<T> | null, ma: SEntry<T>[], k: string, it: T,
   return { v: 1, t: now, items: [...v.items.filter((e) => e.k !== k), { k, it }], hidden: v.hidden.filter((x) => x !== k) };
 }
 
+/** The station listed (`on`) or not, whatever it was: a heart that showed ♡ adds, one that showed ♥ removes. */
+export function setOn<T>(d: SData<T> | null, ma: SEntry<T>[], k: string, it: T, on: boolean, now: number): SData<T> {
+  return isOn(d, ma, k) === on ? valid<T>(d) : toggle(d, ma, k, it, now);
+}
+
 /** Keeps a logo found for one of the card's own stations. */
 export function withLogo<T>(d: SData<T> | null, k: string, logo: string, now: number): SData<T> {
   const v = valid<T>(d);
@@ -130,6 +135,8 @@ export class StationStore<T> {
 
   /** Adds or removes a station; `ma`: Music Assistant's station favourites. */
   toggle(k: string, it: T, ma: SEntry<T>[]): Promise<SData<T>> { return this.run(() => this.change((d) => toggle(d, ma, k, it, Date.now()))); }
+  /** Lists a station (`on`) or not: what the user saw is what happens, even when another card changed it since. */
+  set(k: string, it: T, ma: SEntry<T>[], on: boolean): Promise<SData<T>> { return this.run(() => this.change((d) => setOn(d, ma, k, it, on, Date.now()))); }
   /** Keeps a logo found for a station. */
   logo(k: string, url: string): Promise<SData<T>> { return this.run(() => this.change((d) => withLogo(d, k, url, Date.now()))); }
 }

@@ -310,8 +310,8 @@ export class HifiMusicPlayerCard extends LitElement {
     if (k === 'light') { this._light = !this._light; LS.set(this._key('light'), this._light ? '1' : '0'); return; }
     if (k === 'fav') {
       // a station the card knows: added to or removed from the user's stations
-      const stn = this._stationNow(o, a), lib = this._lib() as (HTMLElement & { toggleStation?(k: string, it: unknown): Promise<void> }) | null;
-      if (stn && lib?.toggleStation) { void lib.toggleStation(stn.k, stn.it).then(() => { this._tick++; }); return; }
+      const stn = this._stationNow(o, a), lib = this._lib() as (HTMLElement & { setStation?(k: string, it: unknown, on: boolean): Promise<void> }) | null;
+      if (stn && lib?.setStation) { void lib.setStation(stn.k, stn.it, !stn.on).then(() => { this._tick++; }); return; }
       const b = this._favBtn(o); if (!b) return;
       void this.hass!.callService('button', 'press', { entity_id: b });
       this._favKey = `${o.entity}|${a.media_title}`; this._tick++;

@@ -44,10 +44,12 @@ interface Item {
   albumId?: string;   // JellyHA album of a track: fresh addresses are fetched per album
   album?: string;
   fmt?: AudioFormat;
+  /** the selected speaker's own content (On this player: presets, favourites): plays on that speaker only */
+  dev?: boolean;
 }
 interface JhNode { name: string; rel: string; dirs: JhNode[]; map: Map<string, JhNode>; albumId?: string }
 /** An item as kept in the browser's storage (the path to the last folder, recently played) */
-type Saved = Pick<Item, 'src' | 'id' | 't' | 's' | 'ctype' | 'entity' | 'jk' | 'img' | 'nav' | 'play' | 'ic' | 'mclass'> & { rel?: string };
+type Saved = Pick<Item, 'src' | 'id' | 't' | 's' | 'ctype' | 'entity' | 'jk' | 'img' | 'nav' | 'play' | 'ic' | 'mclass' | 'dev'> & { rel?: string };
 const RECENT_MAX = 12;
 /** An entry's identity in Recently played and History. */
 const recentKey = (x: Saved) => `${x.src}|${x.jk || ''}|${x.id ?? x.rel ?? x.t}`;
@@ -112,6 +114,9 @@ const MEM: Map<string, { t: number; n: any }> = (window as any).__hifiLibCache |
  * Where each card's media browser was (its columns), for this page session. Home Assistant rebuilds cards when you
  * come back to a dashboard view: the new card carries on where the old one was instead of starting over.
  */
+/** Stations whose logo was looked up, and Radio Browser's country lists: once per page, for every card. */
+const LOGO_TRIED: Set<string> = (window as any).__hifiLogoTried || ((window as any).__hifiLogoTried = new Set());
+const RB_COUNTRIES: Map<string, Promise<any[]>> = (window as any).__hifiRbCountries || ((window as any).__hifiRbCountries = new Map());
 const NAV: Map<string, Col[]> = (window as any).__hifiLibNav || ((window as any).__hifiLibNav = new Map());
 /** Title for matching: no file extension, no leading track number, lower case. */
 const normTitle = (s?: string) => String(s || '').toLowerCase().replace(/\.(mp3|flac|m4a|aac|ogg|opus|wav|wma|alac|aiff?)$/, '').replace(/^\s*(\d{1,3}[\s.\-_)]+)+/, '').replace(/\s+/g, ' ').trim();
@@ -203,8 +208,9 @@ export class HifiLibrary extends LitElement {
     super.connectedCallback();
     this._ro = new ResizeObserver(() => { this._narrow = this.clientWidth < 640; });
     this._ro.observe(this);
+    window.addEventListener('hifi-stations-sync', this._onStSync);
   }
-  override disconnectedCallback() { super.disconnectedCallback(); this._ro?.disconnect(); }
+  override disconnectedCallback() { super.disconnectedCallback(); this._ro?.disconnect(); window.removeEventListener('hifi-stations-sync', this._onStSync); }
   /** A fresh address for a saved browser-player track whose address was refused (folder or Jellyfin item). */
   async lookUp(ref: NonNullable<Track['ref']>): Promise<string | undefined> {
     if (!this.hass) return undefined;
@@ -233,7 +239,7 @@ export class HifiLibrary extends LitElement {
     if (this.hass && !this._inited && this._open) this._init();
     if (ch.has('output') && this._inited && this._cols.length) void this._here();
     // the user's stations are read once at the start, also while the drawer is closed: the player uses them
-    if (this.hass && !this._stP) this._stP = this._stLoad().then(() => this._stTell());
+    if (this.hass && !this._stP) this._stP = this._stLoad().then(() => this._stChanged());
   }
   private _openSet = false;
   /** Opens or closes the drawer (also used by the Helm theme's LIBRARY key). */
@@ -503,7 +509,7 @@ export class HifiLibrary extends LitElement {
       if (it.jk === 'track') return null;   // stream addresses are signed and expire
       return { src: 'jh', jk: it.jk, id: it.id, t: it.t, img: it.img, ic: it.ic, nav: it.nav, play: it.play };
     }
-    const o: Saved = { src: it.src, id: it.id, t: it.t, s: it.s, ctype: it.ctype, entity: it.entity, img: it.img, ic: it.ic, nav: it.nav, play: it.play, mclass: it.mclass };
+    const o: Saved = { src: it.src, id: it.id, t: it.t, s: it.s, ctype: it.ctype, entity: it.entity, img: it.img, ic: it.ic, nav: it.nav, play: it.play, mclass: it.mclass, dev: it.dev };
     Object.keys(o).forEach((k) => (o as any)[k] === undefined && delete (o as any)[k]);
     return o;
   }
@@ -609,16 +615,15 @@ export class HifiLibrary extends LitElement {
     void this._stLogos();
   }
   /** Logos for the user's stations that have no picture: looked up one at a time (once each), and kept with the station. */
-  private _logoTried = new Set<string>();
   private _logoRun = false;
   private async _stLogos() {
     if (this._logoRun) return;
     this._logoRun = true;
     try {
       for (;;) {
-        const e = this._st.data.items.find((x) => !x.logo && !(x.it as Saved)?.img && !this._logoTried.has(x.k));
+        const e = this._st.data.items.find((x) => !x.logo && !(x.it as Saved)?.img && !LOGO_TRIED.has(x.k));
         if (!e) break;
-        this._logoTried.add(e.k);
+        LOGO_TRIED.add(e.k);
         const f = await findStation(e.it.t, undefined, this._haRadio(), this._countries()).catch(() => null);
         if (f?.logo) { await this._st.logo(e.k, f.logo).catch(() => null); this._stChanged(); }
       }
@@ -629,17 +634,20 @@ export class HifiLibrary extends LitElement {
   private _heart(it: Item) {
     const on = isOn(this._st.data, this._maFav, stationKey(it)), t = this.t;
     return html`<button type="button" class="fv" aria-pressed=${on ? 'true' : 'false'} title=${t('favourite')} aria-label="${t('favourite')} ${it.t}"
-      @click=${(e: Event) => { e.stopPropagation(); void this._stToggle(it); }}>${on ? '♥' : '♡'}</button>`;
+      @click=${(e: Event) => { e.stopPropagation(); void this._stSet(it, !on); }}>${on ? '♥' : '♡'}</button>`;
   }
-  private async _stToggle(it: Item) {
+  private async _stSet(it: Item, on: boolean) {
     const v = this._ser(it);
-    if (v) await this.toggleStation(stationKey(it), v);
+    if (v) await this.setStation(stationKey(it), v, on);
   }
-  /** Adds a station to the user's stations, or removes it (the player's ♡ key too). */
-  async toggleStation(k: string, it: Saved) {
-    await this._st.toggle(k, it, this._maFav).catch(() => null);
+  /** Adds a station to the user's stations (`on`) or removes it (the player's ♡ key too); other cards on the page follow. */
+  async setStation(k: string, it: Saved, on: boolean) {
+    await this._st.set(k, it, this._maFav, on).catch(() => null);
     this._stChanged();
+    window.dispatchEvent(new CustomEvent('hifi-stations-sync', { detail: this }));
   }
+  /** Another card changed the user's stations: read them again. */
+  private _onStSync = (e: Event) => { if ((e as CustomEvent).detail !== this) void this._st.load().catch(() => null).then(() => this._stChanged()); };
   /**
    * The station playing, when the card knows it: the one last played from here, or one of the user's stations,
    * whose name is in what the speaker reports (`texts`: title, artist, channel, …).
@@ -662,6 +670,7 @@ export class HifiLibrary extends LitElement {
   }
   /** The list changed: the Stations row appears in Sources (or goes, unless its column is open), an open Stations column follows. */
   private _stChanged() {
+    this._stTell();
     const c0 = this._cols[0];
     if (!c0) return;
     const has = this._stList().length > 0, at = c0.items.findIndex((x) => x.src === 'st');
@@ -676,7 +685,6 @@ export class HifiLibrary extends LitElement {
     }
     const sc = this._cols.find((c) => c.st);
     if (sc) this._stFill(sc);
-    this._stTell();
     this._cols = [{ ...c0, items, sel }, ...this._cols.slice(1)];
   }
   private _histRow(): Item { return { src: 'rec', t: this.t('history'), ic: 'mdi:history', nav: true }; }
@@ -735,8 +743,7 @@ export class HifiLibrary extends LitElement {
     const hist = await this._hist.seedFrom(this._load<Saved[]>(':recent', []).map((v) => ({ k: recentKey(v), it: v }))).catch(() => this._hist.data);
     if (gen !== this._initGen) return;
     if (hist.items.length) items.push(this._histRow());
-    await (this._stP ??= this._stLoad().then(() => this._stTell()));
-    if (gen !== this._initGen) return;
+    this._stP ??= this._stLoad().then(() => this._stChanged());
     if (this._stList().length) items.push(this._stRow());
     const pins = (this.cfg.folders || []).filter((f) => f?.path);
     if (pins.length) {
@@ -800,9 +807,10 @@ export class HifiLibrary extends LitElement {
     if (!items.length) items.push({ kind: 'msg', t: this.t('nothing_here') });
     if (gen !== this._initGen) return;
     // the user may already have opened a pinned folder or searched while sources were being found: keep that
-    if (this._acted && this._cols.length > 1) { const sel = this._cols[0].sel, same = sel !== undefined && this._cols[0].items[sel]?.t === items[sel]?.t; this._cols = [{ ...this._cols[0], items, sel: same ? sel : undefined }, ...this._cols.slice(1)]; this._hereFor = undefined; void this._here(); return; }
+    if (this._acted && this._cols.length > 1) { const sel = this._cols[0].sel, same = sel !== undefined && this._cols[0].items[sel]?.t === items[sel]?.t; this._cols = [{ ...this._cols[0], items, sel: same ? sel : undefined }, ...this._cols.slice(1)]; this._hereFor = undefined; void this._here(); this._stChanged(); return; }
     this._cols = [{ title: this.t('sources'), items }];
     this._hereFor = undefined; void this._here();
+    this._stChanged();   // the stations may have been read meanwhile
     if (this._acted) { this._pathReady = true; return; }
     // where the browser was last time (also after a reload), otherwise the start folder
     const path = this._load<Saved[]>(':path', []);
@@ -854,7 +862,8 @@ export class HifiLibrary extends LitElement {
       const n = await this._browseEntity(it.entity!, it.id, it.ctype);
       // the media sources a player lists at its root are already in the drawer
       const kids = (n.children || []).filter((x) => this._audioOnly(x) && !(it.id === undefined && x.media_content_id.startsWith('media-source://')) && !['app', 'game'].includes(x.media_class));
-      nc.items = kids.map((x) => this._msItem(x, 'pb', it.entity));
+      const dev = !!((it as any).here || it.dev);
+      nc.items = kids.map((x) => ({ ...this._msItem(x, 'pb', it.entity), ...(dev ? { dev: true } : {}) }));
       if (kids.some((x) => x.can_play && !x.can_expand)) { nc.wide = true; nc.playAll = it.id ? it : undefined; }
     } else if (it.src === 'queue') {
       await this._fillQueue(nc);
@@ -999,7 +1008,7 @@ export class HifiLibrary extends LitElement {
     if (!out || !this.hass) return;
     if (it.src === 'wq') { WebPlayer.jump(it.qi!); this._refreshQueue(); return; }
     // another speaker's preset, or a Music Assistant station on a speaker outside Music Assistant: the same station from Radio Browser
-    if ((it.src === 'pb' && it.entity !== out.entity) || (it.src === 'ma' && it.ctype === 'radio' && !out.ma && !out.browser)) {
+    if ((it.src === 'pb' && it.dev && it.entity !== out.entity) || (it.src === 'ma' && it.ctype === 'radio' && !out.ma && !out.browser)) {
       const f = await findStation(it.t, it.img, this._haRadio(), this._countries()).catch(() => null);
       if (!f) { this._say(t('cant_play', { output: this.outName, title: it.t, error: t('station_not_found') }), false); return; }
       it = { src: 'ms', id: f.id, t: it.t, img: it.img || f.logo, ctype: 'music', mclass: 'music', play: true };
@@ -1145,14 +1154,13 @@ export class HifiLibrary extends LitElement {
     void WebPlayer.started(gen, (WebPlayer.timeoutS * (urls.length + 1) + 5) * 1000).then((ok) => { if (ok === false) forgetStation(it.id, it.t); });
   }
   /** Home Assistant's Radio Browser integration, when it is set up. */
-  private _rbCountries = new Map<string, Promise<any[]>>();
   private _haRadio(): HaRadio | undefined {
     if (!this.hass) return undefined;
     return {
       resolve: async (uuid) => (await this._ws<{ url: string }>({ type: 'media_source/resolve_media', media_content_id: `media-source://radio_browser/${uuid}` }).catch(() => null))?.url || null,
       country: (cc) => {
-        if (!this._rbCountries.has(cc)) this._rbCountries.set(cc, this._ws<BrowseNode>({ type: 'media_source/browse_media', media_content_id: `media-source://radio_browser/country/${cc}` }).then((n) => n?.children || []).catch(() => []));
-        return this._rbCountries.get(cc)!;
+        if (!RB_COUNTRIES.has(cc)) RB_COUNTRIES.set(cc, this._ws<BrowseNode>({ type: 'media_source/browse_media', media_content_id: `media-source://radio_browser/country/${cc}` }).then((n) => n?.children || []).catch(() => []));
+        return RB_COUNTRIES.get(cc)!;
       },
     };
   }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { STATIONS_KEY, StationStore, findStation, initials, isOn, isStation, listed, stationKey, toggle, withLogo, type SData, type SEntry } from '../../src/stations';
+import { STATIONS_KEY, StationStore, findStation, initials, isOn, isStation, listed, setOn, stationKey, toggle, withLogo, type SData, type SEntry } from '../../src/stations';
 
 const NOW = 1_800_000_000_000;
 type It = { t: string };
@@ -70,6 +70,15 @@ describe('station list', () => {
     expect(ks(listed(d, []))).toEqual(['B', 'A']);
     expect(d.hidden).toEqual([]);
   });
+  it('setOn does what the heart showed: adding a station already added elsewhere keeps it', () => {
+    let d = toggle(null, [], rb('A').k, rb('A').it, NOW);
+    d = setOn(d, [], rb('A').k, rb('A').it, true, NOW + 1);
+    expect(ks(listed(d, []))).toEqual(['A']);
+    d = setOn(d, [], rb('B').k, rb('B').it, false, NOW + 2);
+    expect(ks(listed(d, []))).toEqual(['A']);
+    d = setOn(d, [], rb('A').k, rb('A').it, false, NOW + 3);
+    expect(listed(d, [])).toEqual([]);
+  });
   it('removing a Music Assistant favourite hides it; adding it back shows it', () => {
     const ma = [maFav('Z')];
     let d = toggle(null, ma, ma[0].k, ma[0].it, NOW);
@@ -100,6 +109,13 @@ describe('station store', () => {
     expect((f.data[STATIONS_KEY] as SData<It>).items.map((e) => e.k)).toEqual([rb('A').k]);
     await s.logo(rb('A').k, 'https://img/a.png');
     expect((f.data[STATIONS_KEY] as SData<It>).items[0].logo).toBe('https://img/a.png');
+  });
+  it('a second card that still shows ♡ for a station added elsewhere adds it, not removes it', async () => {
+    const f = fakeWs(), a = new StationStore<It>(f.ws, fakeLs()), b = new StationStore<It>(f.ws, fakeLs());
+    await b.load();
+    await a.set(rb('A').k, rb('A').it, [], true);
+    await b.set(rb('A').k, rb('A').it, [], true);
+    expect(ks(listed(f.data[STATIONS_KEY] as SData<It>, []))).toEqual(['A']);
   });
   it('two toggles at once both reach the user data (each reads fresh)', async () => {
     const f = fakeWs(), a = new StationStore<It>(f.ws, fakeLs()), b = new StationStore<It>(f.ws, fakeLs());
