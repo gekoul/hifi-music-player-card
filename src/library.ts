@@ -143,6 +143,7 @@ export class HifiLibrary extends LitElement {
   /** the user's favourite stations, and Music Assistant's station favourites that join them */
   private _st = new StationStore<Saved>((m) => this.hass!.callWS(m), { get: (k) => LS.get(k), set: (k, v) => LS.set(k, v), del: (k) => { try { localStorage.removeItem(k); } catch { /* blocked */ } } });
   private _maFav: SEntry<Saved>[] = [];
+  private _stP?: Promise<void>;
   private _hView: 'recent' | 'week' | 'month' = 'recent';
   /** Clear history asks once more until this time */
   private _hClear = 0;
@@ -231,6 +232,8 @@ export class HifiLibrary extends LitElement {
     if (this.forceOpen) this._open = true;
     if (this.hass && !this._inited && this._open) this._init();
     if (ch.has('output') && this._inited && this._cols.length) void this._here();
+    // the user's stations are read once at the start, also while the drawer is closed: the player uses them
+    if (this.hass && !this._stP) this._stP = this._stLoad().then(() => this._stTell());
   }
   private _openSet = false;
   /** Opens or closes the drawer (also used by the Helm theme's LIBRARY key). */
@@ -630,9 +633,32 @@ export class HifiLibrary extends LitElement {
   }
   private async _stToggle(it: Item) {
     const v = this._ser(it);
-    if (!v) return;
-    await this._st.toggle(stationKey(it), v, this._maFav).catch(() => null);
+    if (v) await this.toggleStation(stationKey(it), v);
+  }
+  /** Adds a station to the user's stations, or removes it (the player's ♡ key too). */
+  async toggleStation(k: string, it: Saved) {
+    await this._st.toggle(k, it, this._maFav).catch(() => null);
     this._stChanged();
+  }
+  /**
+   * The station playing, when the card knows it: the one last played from here, or one of the user's stations,
+   * whose name is in what the speaker reports (`texts`: title, artist, channel, …).
+   */
+  stationNow(texts: unknown[]): { k: string; it: Saved; on: boolean } | null {
+    const hay = texts.filter(Boolean).map((x) => normStation(String(x))).filter(Boolean);
+    const hit = (name: string) => { const n = normStation(name); return !!n && hay.some((h) => h.includes(n)); };
+    const l = this._last;
+    if (l && this._isSt(l.it, l.col || ({} as Col)) && hit(l.it.t)) {
+      const v = this._ser(l.it), k = stationKey(l.it);
+      if (v) return { k, it: v, on: isOn(this._st.data, this._maFav, k) };
+    }
+    const e = this._stList().find((x) => hit(x.it.t));
+    return e ? { k: e.k, it: e.it, on: true } : null;
+  }
+  /** Tells the card the user's stations (names and logos). */
+  private _stTell() {
+    const list = this._stList().map((e) => ({ t: e.it.t, logo: e.logo || e.it.img }));
+    this.dispatchEvent(new CustomEvent('hifi-stations', { detail: { list }, bubbles: true, composed: true }));
   }
   /** The list changed: the Stations row appears in Sources (or goes, unless its column is open), an open Stations column follows. */
   private _stChanged() {
@@ -650,6 +676,7 @@ export class HifiLibrary extends LitElement {
     }
     const sc = this._cols.find((c) => c.st);
     if (sc) this._stFill(sc);
+    this._stTell();
     this._cols = [{ ...c0, items, sel }, ...this._cols.slice(1)];
   }
   private _histRow(): Item { return { src: 'rec', t: this.t('history'), ic: 'mdi:history', nav: true }; }
@@ -708,7 +735,7 @@ export class HifiLibrary extends LitElement {
     const hist = await this._hist.seedFrom(this._load<Saved[]>(':recent', []).map((v) => ({ k: recentKey(v), it: v }))).catch(() => this._hist.data);
     if (gen !== this._initGen) return;
     if (hist.items.length) items.push(this._histRow());
-    await this._stLoad();
+    await (this._stP ??= this._stLoad().then(() => this._stTell()));
     if (gen !== this._initGen) return;
     if (this._stList().length) items.push(this._stRow());
     const pins = (this.cfg.folders || []).filter((f) => f?.path);

@@ -15,6 +15,8 @@ const reopen = async (page: Page) => {
 async function seed(page: Page, items: unknown[], hidden: string[] = []) {
   await page.addInitScript(([k, v]) => { if (!localStorage.getItem('__user_data')) localStorage.setItem('__user_data', JSON.stringify({ [k as string]: v })); }, [KEY, { v: 1, t: 1, items, hidden }] as const);
 }
+/** logo addresses answer with a picture */
+const logoAnswers = (page: Page) => page.route('https://img.example/**', (r) => r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>' }));
 const rock = { k: 'ms|media-source://radio_browser/rb-rock', it: { src: 'ms', id: 'media-source://radio_browser/rb-rock', t: 'Rock FM 96.9', ctype: 'audio/mpeg', mclass: 'music', play: true, img: 'https://img.example/rockfm969logo.png' } };
 
 test('heart a Radio Browser station: Stations lists it, kept for the user', async ({ page }) => {
@@ -87,8 +89,7 @@ test("another speaker's preset plays on the selected speaker, found through Radi
 test('a station without a picture shows its initials; its logo is looked up through Home Assistant and kept', async ({ page }) => {
   const pre = (n: number, t: string) => ({ k: `pb|media_player.wiim_kitchen|wiim_preset/${n}`, it: { src: 'pb', entity: 'media_player.wiim_kitchen', id: `wiim_preset/${n}`, t, ctype: 'audio/mpeg', mclass: 'music', play: true } });
   await seed(page, [pre(1, 'Rock FM 96.9'), pre(2, 'Lampsi 92.3')]);
-  // the logo's address answers with a picture
-  await page.route('https://img.example/**', (r) => r.fulfill({ contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64') }));
+  await logoAnswers(page);
   await load(page);
   await openLibrary(page);
   await clickRow(page, 0, 'Stations');
@@ -96,6 +97,47 @@ test('a station without a picture shows its initials; its logo is looked up thro
   await expect.poll(async () => (await userStations(page))?.items?.map((e: any) => e.logo ?? null)).toEqual(['https://img.example/rockfm969logo.png', null]);
   await expect.poll(() => tile('Rock FM')).toEqual(['RF', 'https://img.example/rockfm969logo.png']);
   expect(await tile('Lampsi')).toEqual(['L', '']);
+});
+
+/** the speaker now reports a live station: no length, no picture */
+const onAir = (page: Page, title: string) => page.evaluate((t) => {
+  const w = window as any, id = 'media_player.wiim_pro_6a20', st = w.hass.states[id];
+  const { media_duration, media_position, entity_picture, ...rest } = st.attributes;
+  void media_duration; void media_position; void entity_picture;
+  w.hass = { ...w.hass, states: { ...w.hass.states, [id]: { ...st, state: 'playing', last_updated: new Date().toISOString(), attributes: { ...rest, media_title: t, media_artist: '', media_album_name: '' } } } }; w.el.hass = w.hass;
+}, title);
+const favKey = (page: Page, js: string) => page.evaluate(`(() => { const R = el.shadowRoot; const b = R.querySelector('.fav') || [...R.querySelectorAll('button')].find((x) => /favourite/i.test(x.getAttribute('aria-label') || '')); return (${js}); })()`);
+
+test('the ♡ key adds the station that is playing; its logo becomes the artwork', async ({ page }) => {
+  await logoAnswers(page);
+  await load(page, { theme: 'streamer', remember_theme: false });
+  await openLibrary(page);
+  await clickRow(page, 0, 'Radio · Radio Browser');
+  await clickRow(page, 1, 'Greece');
+  await lib(page, `(L) => [...L.querySelectorAll('.r[data-c="2"]')].find((r) => r.textContent.includes('Rock FM')).click()`);
+  await onAir(page, 'Rock FM 96.9');
+  await expect.poll(() => favKey(page, `b && b.getAttribute('aria-label')`)).toBe('Add to favourites');
+  await favKey(page, 'b.click()');
+  await expect.poll(async () => (await userStations(page))?.items?.map((e: any) => e.k)).toEqual(['ms|media-source://radio_browser/rb-rock']);
+  await expect.poll(() => favKey(page, 'b.textContent')).toContain('♥');
+  expect((await calls(page)).filter((c: any[]) => c[0] === 'button')).toEqual([]);
+  await expect.poll(() => page.evaluate(() => [...(window as any).el.shadowRoot.querySelectorAll('img')].map((i: any) => i.getAttribute('src')))).toContain('https://img.example/rockfm969logo.png');
+  // and again: removed
+  await favKey(page, 'b.click()');
+  await expect.poll(async () => (await userStations(page))?.items).toEqual([]);
+});
+
+test('a song keeps the speaker\'s own favourite key', async ({ page }) => {
+  await seed(page, [rock]);
+  await load(page, { theme: 'streamer', remember_theme: false });
+  await favKey(page, 'b.click()');
+  await expect.poll(async () => (await calls(page)).find((c: any[]) => c[0] === 'button')).toEqual(['button', 'press', { entity_id: 'button.wiim_attic_favorite_current_song' }]);
+});
+
+test('the tuner dial uses the favourite stations, in the order added', async ({ page }) => {
+  await seed(page, [{ ...rock, it: { ...rock.it, t: 'Zeta' } }, { k: 'ma|library://radio/9', it: { src: 'ma', id: 'library://radio/9', t: 'Alpha', ctype: 'radio', play: true } }]);
+  await load(page, { theme: 'console', remember_theme: false });
+  await expect.poll(() => page.evaluate(() => (window as any).el._presets().map((p: any) => p.name))).toEqual(['Zeta', 'Alpha']);
 });
 
 test("a speaker's presets get hearts and keep the speaker", async ({ page }) => {
