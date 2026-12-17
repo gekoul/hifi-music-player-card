@@ -167,6 +167,8 @@
   "stations": "Sender",
   "stations_empty": "Noch keine Sender: bei einem Sender auf ♡ tippen, um ihn hier hinzuzufügen.",
   "station_not_found": "nicht in Radio Browser gefunden",
+  "vol_down": "Leiser",
+  "vol_up": "Lauter",
   "clear_history": "Verlauf löschen",
   "clear_history_confirm": "Zum Löschen erneut tippen",
   "lang_code": "de"
