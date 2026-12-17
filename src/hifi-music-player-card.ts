@@ -19,11 +19,14 @@ import { streamFormat } from './radio';
 import { FAIL_KEY, secsSince, type Phase } from './connect';
 import { lookUpTrack } from './library';
 import { themeGallery } from './gallery';
+import { burnShift, wallCss, wallDue, wallKeep, wallView } from './wall';
 import './editor';
 
 declare const __VERSION__: string;
 export const VERSION = typeof __VERSION__ !== 'undefined' ? __VERSION__ : '1.0.0';
 
+/** What counts as someone using the page, for wall-tablet mode. */
+const TOUCH = ['pointerdown', 'keydown', 'wheel'] as const;
 const FONT_LINK = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Share+Tech+Mono&family=DotGothic16&family=Antonio:wght@400;500;600;700&family=Archivo+Narrow:wght@500;600;700&family=Permanent+Marker&display=swap';
 
 function ink(hex: unknown) {
@@ -37,7 +40,7 @@ function hash(s: string) { let h = 5381; for (let i = 0; i < s.length; i++) h = 
 
 export class HifiMusicPlayerCard extends LitElement {
   /** the shared CSS, each theme's own (src/themes/<id>/styles.ts), then the few shared rules that must win over them */
-  static override styles = [cardStyles, ...THEMES.map((x) => x.styles), cardLate];
+  static override styles = [cardStyles, ...THEMES.map((x) => x.styles), cardLate, wallCss];
   static override properties = {
     hass: { attribute: false },
     _config: { state: true },
@@ -50,6 +53,7 @@ export class HifiMusicPlayerCard extends LitElement {
     _gal: { state: true }, _galQ: { state: true }, _galTag: { state: true },
     _light: { state: true },
     _tick: { state: true },
+    _wall: { state: true },
   };
 
   hass?: HomeAssistant;
@@ -74,6 +78,10 @@ export class HifiMusicPlayerCard extends LitElement {
   private _closeMenu = (e: Event) => { if (this._menu && !e.composedPath().some((n) => (n as HTMLElement).classList?.contains('tmenu'))) this._menu = false; };
   private _light = true;
   private _tick = 0;
+  /** wall-tablet mode: the view is showing; `_touch`: the last touch, key or wheel anywhere on the page */
+  private _wall = false;
+  private _touch = Date.now();
+  private _wallT = 0;
 
   private _outputs: Output[] = [];
   private _t: Localize = localizer();
@@ -169,6 +177,9 @@ export class HifiMusicPlayerCard extends LitElement {
   override connectedCallback() {
     super.connectedCallback();
     document.addEventListener('click', this._closeMenu, true);
+    for (const ev of TOUCH) document.addEventListener(ev, this._onTouch, { capture: true, passive: true });
+    this._touch = Date.now();
+    this._wallT = window.setInterval(this._wallCheck, 15_000);
     WebPlayer.subs.add(this._wpSub);
     // the browser player's saved queue: a refused address is looked up again (any card will do: they share `hass`)
     WebPlayer.resolver = (ref) => lookUpTrack(this.hass, ref);
@@ -183,6 +194,8 @@ export class HifiMusicPlayerCard extends LitElement {
   override disconnectedCallback() {
     super.disconnectedCallback();
     document.removeEventListener('click', this._closeMenu, true);
+    for (const ev of TOUCH) document.removeEventListener(ev, this._onTouch, { capture: true });
+    clearInterval(this._wallT); this._wallT = 0;
     WebPlayer.subs.delete(this._wpSub);
     this._ro?.disconnect(); this._io?.disconnect();
     cancelAnimationFrame(this._raf); this._raf = 0;
@@ -341,6 +354,21 @@ export class HifiMusicPlayerCard extends LitElement {
     };
     map[k]?.();
   };
+  // ── wall-tablet mode ──
+  private _onTouch = () => { this._touch = Date.now(); };
+  /** The selected player's status, as the themes see it. */
+  private _status(): Status {
+    const s = this.hass && this._outputs.length ? this._view(this._out()).state : 'idle';
+    return s === 'playing' ? 'playing' : s === 'paused' ? 'paused' : s === 'unavailable' ? 'unavailable' : 'idle';
+  }
+  /** Every 15 s: open the wall view when it's due, close it when the player stopped, move the clock and the shift on. */
+  private _wallCheck = () => {
+    if (!this._config || !this.hass) return;
+    const st = this._status();
+    if (this._wall) { if (!wallKeep(st)) this._wall = false; else this._tick++; }
+    else if (wallDue(this._touch, Date.now(), this._config.wall_mode, st)) this._wall = true;
+  };
+  private _wallClose = () => { this._wall = false; this._touch = Date.now(); };
   // ── connecting / buffering / failed ──
   /** A speaker's connection state, reported by the media browser after it sent something to play. */
   private _sp?: { out: string; phase: Phase };
@@ -887,6 +915,7 @@ export class HifiMusicPlayerCard extends LitElement {
               .outName=${vm.out ? (vm.out.browser ? vm.outName(vm.out) : vm.out.name) : '—'} .storeKey=${this._key('lib')} .now=${now} .quality=${this._show('quality')} .light=${this._mode() === 'light'} @hifi-phase=${this._onPhase} .alexa=${this._config.alexa_fallback !== false} @hifi-refresh=${() => { this._tick++; }} @hifi-stations=${this._onStations}></hifi-library>`}</div>
         </div></div>` : nothing}
       ${this._spk ? this._speakers(vm) : nothing}
+      ${this._wall && wallKeep(vm.status) ? wallView(vm, { clock: hhmmss(new Date()).slice(0, 2).join(':'), shift: burnShift(Date.now()), close: this._wallClose }) : nothing}
       ${this._gal && this._config.theme_gallery !== false ? themeGallery({ t, themes: CATALOGUE, current: this._theme, theme: this._theme, query: this._galQ, tag: this._galTag,
         setQuery: (q) => { this._galQ = q; }, setTag: (g) => { this._galTag = g; },
         pick: (id) => { this._setTheme(id); this._closeGallery(); }, close: () => this._closeGallery() }) : nothing}
@@ -929,6 +958,7 @@ export class HifiMusicPlayerCard extends LitElement {
     // a theme loaded from its own file brings its CSS with it
     if (ch.has('_theme') && !THEMES.includes(this._def)) adoptCss(this.renderRoot, [this._def.styles.styleSheet]);
     if (ch.has('_dlg') && this._dlg) this.renderRoot.querySelector<HTMLElement>('.dlg-x')?.focus();
+    if (ch.has('_wall') && this._wall) this.renderRoot.querySelector<HTMLElement>('.wall')?.focus();
     if (ch.has('_spk') && this._spk) this.renderRoot.querySelector<HTMLElement>('.spk .dlg-x')?.focus();
     if (ch.has('_gal') && this._gal) this.renderRoot.querySelector<HTMLElement>('.gal .gal-q')?.focus();
     this._idle = false;   // canvases may be new: draw them once
