@@ -100,7 +100,6 @@
   "echo_note_none": "{output} can't play from Home Assistant: Music Assistant needs its Alexa skill to play on an Echo.",
   "how_to": "How to set it up",
   "dont_show": "Don't show again",
-  "recently_played": "Recently played",
   "radio_ma": "Radio stations",
   "radio_rb": "Radio · Radio Browser",
   "player": "Player",
@@ -157,5 +156,15 @@
   "err_notfound": "No stream that this browser can play was found for {title}.",
   "retry": "Try again",
   "other_stream": "Other stream",
-  "play_on_x": "Play on {output}"
+  "play_on_x": "Play on {output}",
+  "history": "History",
+  "history_recent": "Recent",
+  "history_week": "This week",
+  "history_month": "This month",
+  "plays_one": "1 play",
+  "plays_many": "{n} plays",
+  "history_empty": "Nothing played in this period",
+  "clear_history": "Clear history",
+  "clear_history_confirm": "Tap again to clear",
+  "lang_code": "en"
 }

@@ -100,7 +100,6 @@
   "echo_note_none": "{output} non può riprodurre da Home Assistant: Music Assistant ha bisogno della sua skill Alexa per riprodurre su un Echo.",
   "how_to": "Come configurarlo",
   "dont_show": "Non mostrare più",
-  "recently_played": "Riprodotti di recente",
   "radio_ma": "Stazioni radio",
   "radio_rb": "Radio · Radio Browser",
   "player": "Lettore",
@@ -157,5 +156,15 @@
   "err_notfound": "Nessun flusso di {title} riproducibile da questo browser.",
   "retry": "Riprova",
   "other_stream": "Altro flusso",
-  "play_on_x": "Riproduci su {output}"
+  "play_on_x": "Riproduci su {output}",
+  "history": "Cronologia",
+  "history_recent": "Recenti",
+  "history_week": "Questa settimana",
+  "history_month": "Questo mese",
+  "plays_one": "1 ascolto",
+  "plays_many": "{n} ascolti",
+  "history_empty": "Niente ascoltato in questo periodo",
+  "clear_history": "Cancella cronologia",
+  "clear_history_confirm": "Tocca di nuovo per cancellare",
+  "lang_code": "it"
 }

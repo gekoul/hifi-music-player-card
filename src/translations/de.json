@@ -100,7 +100,6 @@
   "echo_note_none": "{output} kann nicht aus Home Assistant abspielen: Music Assistant braucht seinen Alexa-Skill, um auf einem Echo abzuspielen.",
   "how_to": "So richtest du es ein",
   "dont_show": "Nicht mehr anzeigen",
-  "recently_played": "Zuletzt gespielt",
   "radio_ma": "Radiosender",
   "radio_rb": "Radio · Radio Browser",
   "player": "Player",
@@ -157,5 +156,15 @@
   "err_notfound": "Für {title} wurde kein Stream gefunden, den dieser Browser abspielen kann.",
   "retry": "Erneut versuchen",
   "other_stream": "Anderer Stream",
-  "play_on_x": "Auf {output} abspielen"
+  "play_on_x": "Auf {output} abspielen",
+  "history": "Verlauf",
+  "history_recent": "Zuletzt",
+  "history_week": "Diese Woche",
+  "history_month": "Diesen Monat",
+  "plays_one": "1-mal gespielt",
+  "plays_many": "{n}-mal gespielt",
+  "history_empty": "In diesem Zeitraum nichts gespielt",
+  "clear_history": "Verlauf löschen",
+  "clear_history_confirm": "Zum Löschen erneut tippen",
+  "lang_code": "de"
 }

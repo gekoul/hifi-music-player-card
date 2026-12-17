@@ -100,7 +100,6 @@
   "echo_note_none": "Το {output} δεν παίζει από το Home Assistant: το Music Assistant χρειάζεται το Alexa skill του για να παίζει σε Echo.",
   "how_to": "Οδηγίες",
   "dont_show": "Να μην εμφανιστεί ξανά",
-  "recently_played": "Παίχτηκαν πρόσφατα",
   "radio_ma": "Ραδιοφωνικοί σταθμοί",
   "radio_rb": "Ραδιόφωνο · Radio Browser",
   "player": "Έλεγχος",
@@ -157,5 +156,15 @@
   "err_notfound": "Δεν βρέθηκε ροή του {title} που να παίζει σε αυτόν τον browser.",
   "retry": "Ξανά",
   "other_stream": "Άλλη ροή",
-  "play_on_x": "Παίξε στο {output}"
+  "play_on_x": "Παίξε στο {output}",
+  "history": "Ιστορικό",
+  "history_recent": "Πρόσφατα",
+  "history_week": "Αυτή την εβδομάδα",
+  "history_month": "Αυτόν τον μήνα",
+  "plays_one": "1 αναπαραγωγή",
+  "plays_many": "{n} αναπαραγωγές",
+  "history_empty": "Δεν παίχτηκε τίποτα σε αυτό το διάστημα",
+  "clear_history": "Διαγραφή ιστορικού",
+  "clear_history_confirm": "Πατήστε ξανά για διαγραφή",
+  "lang_code": "el"
 }

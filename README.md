@@ -207,7 +207,7 @@ YAML reference. All of it is also in the editor.
 ## Using the media browser
 
 - Open it with the **Library** bar under the player. It plays on the output shown on the right of the bar.
-- It opens where you left it, also after a reload. **Recently played** at the top of Sources lists the last albums, folders, playlists and stations you played.
+- It opens where you left it, also after a reload. **History** at the top of Sources lists the albums, folders, playlists and stations you played: **Recent** (last played first), **This week** and **This month** (most played first), each with its number of plays and when it was last played. It is kept with your Home Assistant user, so it is the same on your phone, tablet and computer and on every card; another user has their own. Only what is started from the card counts (a track counts as its album or folder). When Home Assistant can't be reached, plays are kept in this browser and added later. **Clear history** empties it (tap twice).
 - Fold away groups of Sources you don't use by clicking their heading; the card remembers it.
 - Click a folder, album or playlist to open it in the next column; click a track to play it.
 - Hover a row for **▶** (play), **⤵** (play next) and **+** (add to queue). Play next and the queue appear when the player supports them. On touch screens ▶ is always shown, also on album and folder rows, so they play without opening them.
