@@ -164,6 +164,9 @@
   "plays_one": "1 αναπαραγωγή",
   "plays_many": "{n} αναπαραγωγές",
   "history_empty": "Δεν παίχτηκε τίποτα σε αυτό το διάστημα",
+  "stations": "Σταθμοί",
+  "stations_empty": "Δεν υπάρχουν ακόμη σταθμοί: πατήστε ♡ σε έναν σταθμό για να μπει εδώ.",
+  "station_not_found": "δεν βρέθηκε στο Radio Browser",
   "clear_history": "Διαγραφή ιστορικού",
   "clear_history_confirm": "Πατήστε ξανά για διαγραφή",
   "lang_code": "el"

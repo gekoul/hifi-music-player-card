@@ -47,6 +47,7 @@ const tree = {
   'media-source://': { title: 'Media', children: [node('My media', 'media-source://media_source', 'app', true, false), node('Radio Browser', 'media-source://radio_browser', 'app', true, false), node('Text-to-speech', 'media-source://tts', 'app', true, false), node('Camera', 'media-source://camera', 'app', true, false), node('Dahua', 'media-source://dahua', 'app', true, false), node('JellyHA', 'media-source://jellyha', 'app', true, false)] },
   'media-source://media_source': { title: 'My media', children: [node('Multimedia', 'media-source://media_source/local/Multimedia', 'directory', true, false), node('nas_music', 'media-source://media_source/local/nas_music', 'directory', true, false), node('Photos', 'media-source://media_source/local/Photos', 'directory', true, false, { children_media_class: 'image' })] },
   'media-source://media_source/local/Multimedia': { title: 'Multimedia', children: [node('Dire Straits', 'ms/ds', 'directory', true, false), node('Βασίλης Τσιτσάνης', 'ms/ts', 'directory', true, false), node('holiday.mp4', 'ms/v', 'video', false, true, { media_content_type: 'video/mp4' })] },
+  'media-source://radio_browser': { title: 'Radio Browser', children: [node('Greece', 'media-source://radio_browser/country/GR', 'directory', true, false)] },
   'ms/ds': { title: 'Dire Straits', children: [node('01 Money for Nothing.mp3', 'ms/ds/1', 'music', false, true), node('02 Walk of Life.mp3', 'ms/ds/2', 'music', false, true), node('03 So Far Away.mp3', 'ms/ds/3', 'music', false, true)] },
 };
 window.calls = [];
@@ -91,11 +92,15 @@ const hass = {
     if (m.type === 'media_source/browse_media') { const n = tree[m.media_content_id]; if (!n) throw new Error('not found'); return { ...n, media_content_id: m.media_content_id, media_class: 'directory', can_expand: true, can_play: false }; }
     if (m.type === 'media_player/browse_media') {
       if (m.entity_id === 'media_player.plex_office') return m.media_content_id ? { title: 'Music', children: [node('Abbey Road', 'plex://album/1', 'album', true, true)] } : { title: 'Plex', children: [node('Music', 'plex://lib/music', 'directory', true, false), node('Movies', 'plex://lib/movies', 'directory', true, false, { children_media_class: 'movie' }), node('My media', 'media-source://media_source', 'app', true, false)] };
+      // the WiiM's presets: two stations (no picture, class music)
+      if (m.media_content_id === 'wiim_library/library_root/favorites') return { title: 'Presets', children: [node('Rock FM 96.9', 'wiim_preset/1', 'music', false, true), node('Lampsi 92.3', 'wiim_preset/2', 'music', false, true)] };
       if (m.entity_id === 'media_player.wiim_kitchen' || m.entity_id === 'media_player.wiim_pro_1') return { title: 'WiiM', children: [node('Presets', 'wiim_library/library_root/favorites', 'directory', true, false), node('Queue', 'wiim_library/library_root/playlists', 'directory', true, false), node('Camera', 'media-source://camera', 'app', true, false)] };
       return { title: 'x', children: [] };
     }
     if (m.type === 'call_service' && m.service === 'get_queue') { const e = m.target.entity_id; return { response: { [e]: window.queueCleared ? { items: 0 } : { items: 12, current_item: { name: 'Brothers in Arms', media_item: { name: 'Brothers in Arms' } }, next_item: { name: 'Money for Nothing', media_item: { name: 'Money for Nothing' } } } } }; }
     if (m.type === 'config_entries/get') return [{ entry_id: 'MAENTRY', state: 'loaded' }];
+    // Music Assistant's station favourites: none unless window.maFavRadio
+    if (m.type === 'call_service' && m.service === 'get_library' && m.service_data.media_type === 'radio' && m.service_data.favorite && !window.maFavRadio) return { response: { items: [] } };
     if (m.type === 'call_service' && m.service === 'get_library' && m.service_data.media_type === 'radio') return { response: { items: [{ name: 'Rock FM 96.9', media_type: 'radio', uri: 'library://radio/7', image: 'https://img.example/rockfm969logo.png' }] } };
     if (m.type === 'call_service' && m.service === 'get_library') return { response: { items: [{ name: 'Love over Gold', media_type: 'album', uri: 'library://album/1', artists: [{ name: 'Dire Straits' }] }] } };
     if (m.type === 'call_service' && m.domain === 'jellyha' && m.service === 'search') {

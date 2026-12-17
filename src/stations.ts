@@ -5,6 +5,8 @@
  * When Home Assistant can't be reached the list is kept in this browser and written there once it can, if newer.
  */
 
+import { rankStations, type HaRadio } from './radio';
+
 export const STATIONS_KEY = 'hifi_music_player_stations';
 const LOCAL_KEY = 'hifi_mpc_stations';
 
@@ -66,6 +68,20 @@ export function withLogo<T>(d: SData<T> | null, k: string, logo: string, now: nu
 /** "BBC Radio 3" → "BR", "Melodia 99.2" → "M": for the tile of a station without a logo. */
 export function initials(name: string): string {
   return String(name || '').trim().split(/\s+/).filter((w) => /^\p{L}/u.test(w)).slice(0, 2).map((w) => [...w][0]).join('').toLocaleUpperCase();
+}
+
+/**
+ * The best match for a station in Home Assistant's Radio Browser lists of the countries (the first three): its id and
+ * logo. For a station that can't play on the chosen speaker as it is, and for a station without a logo.
+ */
+export async function findStation(name: string, img: string | undefined, ha: HaRadio | undefined, countries: string[]): Promise<{ id: string; logo?: string } | null> {
+  if (!ha) return null;
+  for (const cc of [...new Set(countries)].slice(0, 3)) {
+    const list = await ha.country(cc).catch(() => []);
+    const best = rankStations(list.map((x) => ({ stationuuid: x.media_content_id, name: x.title, favicon: x.thumbnail || undefined, lastcheckok: 1 })), name, img)[0];
+    if (best) return { id: best.stationuuid, ...(best.favicon ? { logo: best.favicon } : {}) };
+  }
+  return null;
 }
 
 type Ws = (m: Record<string, unknown>) => Promise<any>;

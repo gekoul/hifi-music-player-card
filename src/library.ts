@@ -12,6 +12,7 @@ import { formatBadges, fromJellyHA, fromPath, type AudioFormat } from './quality
 import { THEMES } from './themes/registry';
 import { adoptCss, codeOf } from './themes/loader';
 import { needsFresh } from './signed';
+import { StationStore, findStation, isOn, isStation, listed, stationKey, type SEntry } from './stations';
 
 /** When this page last reconnected to Home Assistant (0 = not since it loaded): a restart invalidates signed addresses. */
 let JH_SINCE = 0;
@@ -29,7 +30,7 @@ interface Item {
   dur?: number;
   nav?: boolean;      // opens a column
   play?: boolean;     // can be played
-  src?: 'ms' | 'ma' | 'pb' | 'sec' | 'jh' | 'rec' | 'queue' | 'wq' | 'mq';
+  src?: 'ms' | 'ma' | 'pb' | 'sec' | 'jh' | 'rec' | 'st' | 'queue' | 'wq' | 'mq';
   /** place in this browser's queue (Up next) */
   qi?: number;
   id?: string;        // media_content_id / MA uri / section key
@@ -66,6 +67,8 @@ interface Col {
   clear?: string;
   /** History: which view the column shows */
   hist?: 'recent' | 'week' | 'month';
+  /** the Stations column */
+  st?: boolean;
 }
 interface BrowseNode {
   title: string;
@@ -137,6 +140,9 @@ export class HifiLibrary extends LitElement {
   storeKey = 'hifi_lib';
   /** listening history, kept with the Home Assistant user (this browser when it can't be reached) */
   private _hist = new HistoryStore<Saved>((m) => this.hass!.callWS(m), { get: (k) => LS.get(k), set: (k, v) => LS.set(k, v), del: (k) => { try { localStorage.removeItem(k); } catch { /* blocked */ } } });
+  /** the user's favourite stations, and Music Assistant's station favourites that join them */
+  private _st = new StationStore<Saved>((m) => this.hass!.callWS(m), { get: (k) => LS.get(k), set: (k, v) => LS.set(k, v), del: (k) => { try { localStorage.removeItem(k); } catch { /* blocked */ } } });
+  private _maFav: SEntry<Saved>[] = [];
   private _hView: 'recent' | 'week' | 'month' = 'recent';
   /** Clear history asks once more until this time */
   private _hClear = 0;
@@ -577,6 +583,58 @@ export class HifiLibrary extends LitElement {
     LS.set(this.storeKey + ':recent', JSON.stringify(list));
     void this._hist.add(recentKey(v), v).then(() => this._histChanged());
   }
+  // ── favourite stations ──
+  private _stRow(): Item { return { src: 'st', t: this.t('stations'), ic: 'mdi:radio-tower', nav: true }; }
+  private _stList() { return listed(this._st.data, this._maFav); }
+  /** The user's stations, and Music Assistant's station favourites (when there is Music Assistant). */
+  private async _stLoad() {
+    await this._st.load().catch(() => null);
+    if (!this._want('music_assistant') || !(await this._maEntryId().catch(() => null))) return;
+    const r = await this._lib({ media_type: 'radio', favorite: true, limit: 100, order_by: 'name' }).catch(() => null);
+    this._maFav = (r?.items || []).map((x: any) => this._maItem(x)).map((it: Item) => ({ k: stationKey(it), it: this._ser(it)! })).filter((e: SEntry<Saved>) => e.it);
+  }
+  /** Where a listed station comes from: Music Assistant, Radio Browser, or a speaker's presets. */
+  private _stSrc(it: Saved) {
+    if (it.src === 'ma') return this.t('ma_library');
+    if (it.src === 'ms') return this.t('radio_rb');
+    if (it.src === 'pb') return `${this.t('on_this_player')} · ${this.hass?.states[it.entity || '']?.attributes.friendly_name || it.entity}`;
+    return undefined;
+  }
+  private _stFill(c: Col) {
+    const l = this._stList();
+    c.items = l.length ? l.map((e) => ({ ...(e.it as Item), s: this._stSrc(e.it), img: e.it.img || e.logo })) : [{ kind: 'msg', t: this.t('stations_empty') }];
+  }
+  /** A station row: in Stations, or a station of any source (a speaker's presets count as stations). */
+  private _isSt(it: Item, c: Col) { return !it.kind && (!!c.st || isStation(it, /preset|radio|station/i.test(c.parent?.t || ''))); }
+  private _heart(it: Item) {
+    const on = isOn(this._st.data, this._maFav, stationKey(it)), t = this.t;
+    return html`<button type="button" class="fv" aria-pressed=${on ? 'true' : 'false'} title=${t('favourite')} aria-label="${t('favourite')} ${it.t}"
+      @click=${(e: Event) => { e.stopPropagation(); void this._stToggle(it); }}>${on ? '♥' : '♡'}</button>`;
+  }
+  private async _stToggle(it: Item) {
+    const v = this._ser(it);
+    if (!v) return;
+    await this._st.toggle(stationKey(it), v, this._maFav).catch(() => null);
+    this._stChanged();
+  }
+  /** The list changed: the Stations row appears in Sources (or goes, unless its column is open), an open Stations column follows. */
+  private _stChanged() {
+    const c0 = this._cols[0];
+    if (!c0) return;
+    const has = this._stList().length > 0, at = c0.items.findIndex((x) => x.src === 'st');
+    let items = c0.items, sel = c0.sel;
+    if (has && at < 0) {
+      const after = Math.max(c0.items.findIndex((x) => x.src === 'rec'), c0.items.findIndex((x) => x.src === 'queue')) + 1;
+      items = [...items]; items.splice(after, 0, this._stRow());
+      if (sel !== undefined && sel >= after) sel++;
+    } else if (!has && at >= 0 && !this._cols.some((c) => c.st)) {
+      items = items.filter((x) => x.src !== 'st');
+      if (sel !== undefined && sel > at) sel--;
+    }
+    const sc = this._cols.find((c) => c.st);
+    if (sc) this._stFill(sc);
+    this._cols = [{ ...c0, items, sel }, ...this._cols.slice(1)];
+  }
   private _histRow(): Item { return { src: 'rec', t: this.t('history'), ic: 'mdi:history', nav: true }; }
   /** A play was added: the History row appears in Sources, and an open History column shows it. */
   private _histChanged() {
@@ -633,6 +691,9 @@ export class HifiLibrary extends LitElement {
     const hist = await this._hist.seedFrom(this._load<Saved[]>(':recent', []).map((v) => ({ k: recentKey(v), it: v }))).catch(() => this._hist.data);
     if (gen !== this._initGen) return;
     if (hist.items.length) items.push(this._histRow());
+    await this._stLoad();
+    if (gen !== this._initGen) return;
+    if (this._stList().length) items.push(this._stRow());
     const pins = (this.cfg.folders || []).filter((f) => f?.path);
     if (pins.length) {
       items.push({ kind: 'head', t: this.t('pinned') });
@@ -753,6 +814,9 @@ export class HifiLibrary extends LitElement {
       if (kids.some((x) => x.can_play && !x.can_expand)) { nc.wide = true; nc.playAll = it.id ? it : undefined; }
     } else if (it.src === 'queue') {
       await this._fillQueue(nc);
+    } else if (it.src === 'st') {
+      nc.st = true; nc.solo = true; nc.wide = true;
+      this._stFill(nc);
     } else if (it.src === 'rec') {
       nc.hist = this._hView; nc.solo = true; nc.wide = true;
       await this._hist.load().catch(() => null);
@@ -890,6 +954,12 @@ export class HifiLibrary extends LitElement {
     const out = this.output, t = this.t;
     if (!out || !this.hass) return;
     if (it.src === 'wq') { WebPlayer.jump(it.qi!); this._refreshQueue(); return; }
+    // another speaker's preset, or a Music Assistant station on a speaker outside Music Assistant: the same station from Radio Browser
+    if ((it.src === 'pb' && it.entity !== out.entity) || (it.src === 'ma' && it.ctype === 'radio' && !out.ma && !out.browser)) {
+      const f = await findStation(it.t, it.img, this._haRadio(), this._countries()).catch(() => null);
+      if (!f) { this._say(t('cant_play', { output: this.outName, title: it.t, error: t('station_not_found') }), false); return; }
+      it = { src: 'ms', id: f.id, t: it.t, img: it.img || f.logo, ctype: 'music', mclass: 'music', play: true };
+    }
     if (!enqueue) this._last = { it, col, order };
     if (!enqueue) this._remember(order && col?.playAll ? col.playAll : it, col);
     if (col?.solo) col = undefined;
@@ -1194,6 +1264,7 @@ export class HifiLibrary extends LitElement {
                 : ci && it.play ? html`<span class="acts"><button type="button" class="rp" title=${t('play')} aria-label="${t('play')} ${it.t}" @click=${(e: Event) => { e.stopPropagation(); void this._play(it, undefined, c); }}>▶</button>
                   ${(it.src !== 'jh' && this.caps?.enqueue) || (it.src === 'ma' && this.output?.ma) || (it.src === 'jh' && this.output?.browser) ? html`<button type="button" class="rq" title=${t('play_next')} aria-label="${t('play_next')} ${it.t}" @click=${(e: Event) => { e.stopPropagation(); void this._play(it, 'next', c); }}>⤵</button>
                   <button type="button" class="rq" title=${t('add_queue')} aria-label="${t('add_queue')} ${it.t}" @click=${(e: Event) => { e.stopPropagation(); void this._play(it, 'add', c); }}>+</button>` : nothing}</span>` : nothing}
+                ${ci && this._isSt(it, c) ? this._heart(it) : nothing}
                 ${this.quality && it.fmt?.codec && !it.nav ? html`<span class="qt" title=${[it.fmt.codec, ...formatBadges(it.fmt)].join(' · ')}>${it.fmt.codec}${it.fmt.hires ? html`<b>HR</b>` : nothing}</span>` : nothing}
                 ${it.dur ? html`<span class="rd">${fmt(it.dur)}</span>` : it.nav ? html`<span class="rc">›</span>` : nothing}
               </div>`)}
@@ -1236,6 +1307,9 @@ button:focus-visible,.r:focus-visible,input:focus-visible{outline:2px solid #7dd
 .back{font-size:20px;line-height:1;color:var(--acc);padding:0 6px}
 .ct{flex:1;min-width:0;font-size:10px;letter-spacing:.12em;color:#8f8f8f;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cn{font-size:9px;color:#5f5f5f}
+.fv{font-size:15px;line-height:1;color:var(--acc);padding:2px 6px;flex:none}
+.fv[aria-pressed="false"]{color:#8b949e}
+.lt .fv[aria-pressed="false"]{color:var(--secondary-text-color,#6b7280)}
 .pa{border:1px solid var(--acc);color:var(--acc);border-radius:12px;font-size:9px;letter-spacing:.1em;padding:3px 8px;white-space:nowrap}
 .pa:hover{background:var(--acc);color:var(--acc-ink,#000)}
 .pa[aria-pressed="true"]{background:var(--acc);color:var(--acc-ink,#000)}

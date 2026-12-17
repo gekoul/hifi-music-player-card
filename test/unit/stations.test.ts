@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { STATIONS_KEY, StationStore, initials, isOn, isStation, listed, stationKey, toggle, withLogo, type SData, type SEntry } from '../../src/stations';
+import { STATIONS_KEY, StationStore, findStation, initials, isOn, isStation, listed, stationKey, toggle, withLogo, type SData, type SEntry } from '../../src/stations';
 
 const NOW = 1_800_000_000_000;
 type It = { t: string };
@@ -135,5 +135,19 @@ describe('station store', () => {
     const s = new StationStore<It>(f.ws, ls);
     await s.load();
     expect(ks(listed(s.data, []))).toEqual(['A']);
+  });
+});
+
+describe('finding a station in Radio Browser (through Home Assistant)', () => {
+  const node = (title: string, id: string, thumbnail?: string) => ({ title, media_content_id: 'media-source://radio_browser/' + id, thumbnail });
+  const ha = (lists: Record<string, ReturnType<typeof node>[]>) => ({ resolve: async () => null, country: async (cc: string) => { if (cc === 'XX') throw new Error('down'); return lists[cc] || []; } });
+  it('takes the best match in the first country that has one: its id and logo', async () => {
+    const h = ha({ GR: [node('Rock FM 96.9 Athens', 'a', 'https://img/a.png'), node('Rock FM 96.9', 'b', 'https://img/b.png')], GB: [node('Rock FM 96.9', 'c')] });
+    expect(await findStation('Rock FM 96.9', undefined, h, ['GR', 'GB'])).toEqual({ id: 'media-source://radio_browser/b', logo: 'https://img/b.png' });
+    expect(await findStation('Rock FM 96.9', undefined, h, ['XX', 'GB'])).toEqual({ id: 'media-source://radio_browser/c' });
+  });
+  it('nothing when no station matches, or without Home Assistant\'s Radio Browser', async () => {
+    expect(await findStation('Lampsi 92.3', undefined, ha({ GR: [node('Rock FM 96.9', 'b')] }), ['GR'])).toBeNull();
+    expect(await findStation('Rock FM 96.9', undefined, undefined, ['GR'])).toBeNull();
   });
 });
