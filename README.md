@@ -168,6 +168,7 @@ YAML reference. All of it is also in the editor.
 | `max_height` | — | Switch to compact if wide would be taller than this |
 | `show.*` | all `true` | `art`, `spectrum`, `meters`, `seek`, `outputs`, `switches`, `chips`, `volume`, `quality` (audio format) |
 | `idle_text` | "Nothing playing" | |
+| `wall_mode` | off | Minutes without a touch before the wall-tablet view covers the screen while music plays; `0` or unset is off |
 
 ### Controls and behaviour
 
@@ -216,6 +217,7 @@ YAML reference. All of it is also in the editor.
 - **Search** looks in Music Assistant, Jellyfin, Radio Browser stations and the folders already opened.
 - On speakers the card first says **Sent to …**, then **Playing on …** once the speaker reports the new track. If nothing starts within 20 seconds, it says so.
 - Keyboard: arrow keys move between rows and columns, Enter plays. On the player, Tab goes theme menu → seek bar (← → to skip, Home / End) → transport → volume (arrow keys) → outputs → media browser.
+- **Wall-tablet mode** (`wall_mode: 2`, for example): after that many minutes without a touch anywhere on the page, while music plays, the card shows a full-screen now-playing view for a tablet on the wall: the artwork in the middle, title and artist, the player's name, a clock, and big keys for volume, previous, play/pause and next. The keys act and the view stays; a tap anywhere else (or Escape) closes it, and it comes back after another wait. It closes on its own when the player stops. It is the same for every theme; in light mode it uses your Home Assistant theme's colours.
 - On phones, tapping the mini player opens a full-screen view: the media browser, the output selector, and a **Player** tab with all the controls. A small now-playing bar stays at the top.
 - Track rows show a small codec tag (`FLAC`, `MP3`, `HR` for hi-res) when it is known.
 - **Up next** at the top of Sources shows the queue. For This browser: the whole queue, with ▶ (play now), ↑ ↓ (move) and ✕ (remove); with Shuffle on it shows the tracks to come in the order they will play. For Music Assistant players: what plays now and next and how many more are queued (Home Assistant reports no more than that), with **Clear the queue**.

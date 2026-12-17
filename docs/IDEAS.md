@@ -59,18 +59,22 @@ of through Home Assistant.
 
 These were on the list and are being built now, one release at a time, so they are not in the vote:
 
-- **Podcasts and audiobooks that resume.** Episodes and books from Music Assistant carry on where you stopped (also on
-  another speaker), show which episodes you have heard, and list a book's chapters.
-- **Wall-tablet mode.** A full-screen "now playing" view for a tablet on the wall: large artwork, title, a clock and a
-  few big keys; it appears after a while without touches and goes away when tapped.
 - **Song title from the station's stream.** Many stations send the song that is playing inside their stream; the card
   would show it (on This browser, where the card reads the stream itself). Only what the station sends, nothing
   guessed.
+
+## Set aside
+
+- **Podcasts and audiobooks that resume.** Episodes and books from Music Assistant carry on where you stopped (also on
+  another speaker), show which episodes you have heard, and list a book's chapters. Set aside until there is a podcast
+  or audiobook source to build and test it against; say in the forum if you would use it.
 
 ## Already built
 
 These were on the list and are now in the card, so they are not in the vote:
 
+- **Wall-tablet mode.** (1.9.0) A full-screen "now playing" view for a tablet on the wall: large artwork, title, a clock
+  and a few big keys; it appears after a while without touches and goes away when tapped.
 - **Station favourites and logos from every source.** (1.8.0) One list of favourite stations, whichever source they
   came from (Music Assistant, Radio Browser, the speaker's presets), each with its logo.
 - **Listening history.** (1.7.0) What you played most this week and this month, and when you last played an album,
