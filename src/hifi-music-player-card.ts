@@ -309,6 +309,9 @@ export class HifiMusicPlayerCard extends LitElement {
     const a = this._view(o).attributes, sk = this._skip();
     if (k === 'light') { this._light = !this._light; LS.set(this._key('light'), this._light ? '1' : '0'); return; }
     if (k === 'fav') {
+      // a station the card knows: added to or removed from the user's stations
+      const stn = this._stationNow(o, a), lib = this._lib() as (HTMLElement & { setStation?(k: string, it: unknown, on: boolean): Promise<void> }) | null;
+      if (stn && lib?.setStation) { void lib.setStation(stn.k, stn.it, !stn.on).then(() => { this._tick++; }); return; }
       const b = this._favBtn(o); if (!b) return;
       void this.hass!.callService('button', 'press', { entity_id: b });
       this._favKey = `${o.entity}|${a.media_title}`; this._tick++;
@@ -422,6 +425,20 @@ export class HifiMusicPlayerCard extends LitElement {
   }
   /** Music Assistant's "Favorite current song" button of the player's device, if there is one. */
   private _favKey = '';
+  /** The user's stations (names and logos), as the library last told: for the ♡ key, the artwork and the tuner dial. */
+  private _stations: { t: string; logo?: string }[] = [];
+  private _onStations = (e: Event) => { this._stations = (e as CustomEvent).detail?.list || []; this._tick++; };
+  /** The live station playing on `o`, when the library knows it (played from the card, or one of the user's stations). */
+  private _stationNow(o: Output | undefined, a: Record<string, any>): { k: string; it: unknown; on: boolean } | null {
+    if (!o || this._dur || (this._state !== 'playing' && this._state !== 'paused')) return null;
+    const lib = this._lib() as (HTMLElement & { stationNow?(texts: unknown[]): { k: string; it: unknown; on: boolean } | null }) | null;
+    return lib?.stationNow?.([a.media_title, a.media_artist, a.media_album_name, a.media_channel, a.source]) ?? null;
+  }
+  /** The logo of one of the user's stations, when it is the one playing. */
+  private _stationLogo(a: Record<string, any>): string | undefined {
+    const i = presetIndex(this._stations.map((s) => ({ name: s.t })), a.media_title, a.media_artist, a.media_album_name, a.media_channel, a.media_content_id, a.source);
+    return i >= 0 ? this._stations[i].logo : undefined;
+  }
   private _favCache = new Map<string, string | undefined>();
   private _favBtn(o?: Output): string | undefined {
     if (!o?.entity || o.browser || !o.ma || !this.hass) return undefined;
@@ -697,7 +714,7 @@ export class HifiMusicPlayerCard extends LitElement {
     const shown = {
       title: R ? R.song || R.station : String(title), artist: R ? (R.song ? R.station : '') : String(a.media_artist || ''),
       album: R ? (R.preset >= 0 ? t('preset_n', { n: String(R.preset + 1) }) : '') : String(a.media_album_name || ''),
-      art: pic && this.hass?.hassUrl && pic.startsWith('/') ? this.hass.hassUrl(pic) : pic,
+      art: pic && this.hass?.hassUrl && pic.startsWith('/') ? this.hass.hassUrl(pic) : pic || (live && this._stationLogo(a)) || '',
     };
     return {
       t, outputs: outs, out: o, sel: Math.max(0, outs.findIndex((x) => x.id === this._selId)),
@@ -713,7 +730,7 @@ export class HifiMusicPlayerCard extends LitElement {
       chips, short: live ? t('live').toLocaleUpperCase('el') : o?.browser ? 'BROWSER' : (an.length > 9 ? an.split(/\s+/).map((w) => w[0]).join('') : an).toLocaleUpperCase('el'),
       ...this._phaseVM(o),
       speakers: this._spkAvail(o), openSpeakers: () => { this._spk = true; },
-      fav: !!this._favBtn(o), faved: !!o && this._favKey === `${o.entity}|${a.media_title}`,
+      ...((stn) => (stn ? { fav: true, faved: stn.on } : { fav: !!this._favBtn(o), faved: !!o && this._favKey === `${o.entity}|${a.media_title}` }))(this._stationNow(o, a)),
       caps: controlCaps(this._caps(o), a), shuffle: !!a.shuffle, repeat: String(a.repeat || 'off'), muted: !!a.is_volume_muted,
       light: this._light, brand: this._config.brand || '', model: this._config.model || '',
       show: this._show, themeSwitch: this._show('theme_switch'), theme: this._theme, skip: this._skip(),
@@ -729,6 +746,8 @@ export class HifiMusicPlayerCard extends LitElement {
   private _presets(): Preset[] {
     const c = this._config.radio_presets;
     if (Array.isArray(c) && c.length) return c.map((p) => (typeof p === 'string' ? { name: p } : p)).filter((p) => p && p.name);
+    // the user's favourite stations, in the order added
+    if (this._stations.length) return this._stations.slice(0, 12).map((s) => ({ name: s.t }));
     let rec: { t?: string; ctype?: string; id?: string }[] = [];
     try { rec = JSON.parse(LS.get(this._key('lib') + ':recent') || '[]'); } catch { /* none */ }
     const names = rec.filter((x) => x.t && (x.ctype === 'radio' || /radio/i.test(String(x.id || '')))).map((x) => String(x.t));
@@ -854,7 +873,7 @@ export class HifiMusicPlayerCard extends LitElement {
       ${this._themeNote ? html`<div class="tnote" role="status">${this._themeNote}</div>` : nothing}
       ${body}
       ${lib && this._layout !== 'mini' ? html`<hifi-library .hass=${this.hass} .cfg=${lib} .output=${vm.out} .caps=${this._caps(vm.out)} .t=${this._t}
-        .theme=${this._theme} .outName=${vm.out ? (vm.out.browser ? vm.outName(vm.out) : vm.out.name) : '—'} .storeKey=${this._key('lib')} .now=${now} .quality=${this._show('quality')} .light=${this._mode() === 'light'} @hifi-phase=${this._onPhase} .alexa=${this._config.alexa_fallback !== false} @hifi-refresh=${() => { this._tick++; }}></hifi-library>` : nothing}
+        .theme=${this._theme} .outName=${vm.out ? (vm.out.browser ? vm.outName(vm.out) : vm.out.name) : '—'} .storeKey=${this._key('lib')} .now=${now} .quality=${this._show('quality')} .light=${this._mode() === 'light'} @hifi-phase=${this._onPhase} .alexa=${this._config.alexa_fallback !== false} @hifi-refresh=${() => { this._tick++; }} @hifi-stations=${this._onStations}></hifi-library>` : nothing}
       ${this._dlg ? html`<div class="dlg" role="dialog" aria-modal="true" aria-label=${vm.title}
           @click=${(e: Event) => { if (e.target === e.currentTarget) this._dlg = false; }} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') this._dlg = false; }}>
         <div class="dlg-in ${this._theme}">
@@ -865,7 +884,7 @@ export class HifiMusicPlayerCard extends LitElement {
               <button type="button" role="tab" aria-selected=${this._dlgTab === 'lib'} @click=${() => { this._dlgTab = 'lib'; }}>${t('library').toLocaleUpperCase('el')}</button></div>` : nothing}</div>
           <div class="ph-body">${this._dlgTab === 'player' || !lib ? compact(vm)
             : html`<hifi-library .hass=${this.hass} .cfg=${{ ...lib, view: 'list', height: Math.max(260, window.innerHeight - 150) }} .output=${vm.out} .caps=${this._caps(vm.out)} .t=${this._t} .theme=${this._theme} .forceOpen=${true}
-              .outName=${vm.out ? (vm.out.browser ? vm.outName(vm.out) : vm.out.name) : '—'} .storeKey=${this._key('lib')} .now=${now} .quality=${this._show('quality')} .light=${this._mode() === 'light'} @hifi-phase=${this._onPhase} .alexa=${this._config.alexa_fallback !== false} @hifi-refresh=${() => { this._tick++; }}></hifi-library>`}</div>
+              .outName=${vm.out ? (vm.out.browser ? vm.outName(vm.out) : vm.out.name) : '—'} .storeKey=${this._key('lib')} .now=${now} .quality=${this._show('quality')} .light=${this._mode() === 'light'} @hifi-phase=${this._onPhase} .alexa=${this._config.alexa_fallback !== false} @hifi-refresh=${() => { this._tick++; }} @hifi-stations=${this._onStations}></hifi-library>`}</div>
         </div></div>` : nothing}
       ${this._spk ? this._speakers(vm) : nothing}
       ${this._gal && this._config.theme_gallery !== false ? themeGallery({ t, themes: CATALOGUE, current: this._theme, theme: this._theme, query: this._galQ, tag: this._galTag,

@@ -164,6 +164,9 @@
   "plays_one": "1-mal gespielt",
   "plays_many": "{n}-mal gespielt",
   "history_empty": "In diesem Zeitraum nichts gespielt",
+  "stations": "Sender",
+  "stations_empty": "Noch keine Sender: bei einem Sender auf ♡ tippen, um ihn hier hinzuzufügen.",
+  "station_not_found": "nicht in Radio Browser gefunden",
   "clear_history": "Verlauf löschen",
   "clear_history_confirm": "Zum Löschen erneut tippen",
   "lang_code": "de"

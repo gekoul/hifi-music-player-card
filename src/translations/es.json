@@ -164,6 +164,9 @@
   "plays_one": "1 reproducción",
   "plays_many": "{n} reproducciones",
   "history_empty": "Nada reproducido en este periodo",
+  "stations": "Emisoras",
+  "stations_empty": "Aún no hay emisoras: toca ♡ en una emisora para añadirla aquí.",
+  "station_not_found": "no se encontró en Radio Browser",
   "clear_history": "Borrar historial",
   "clear_history_confirm": "Toca otra vez para borrar",
   "lang_code": "es"

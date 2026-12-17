@@ -164,6 +164,9 @@
   "plays_one": "1 play",
   "plays_many": "{n} plays",
   "history_empty": "Nothing played in this period",
+  "stations": "Stations",
+  "stations_empty": "No stations yet: tap ♡ on a station to add it here.",
+  "station_not_found": "it wasn't found in Radio Browser",
   "clear_history": "Clear history",
   "clear_history_confirm": "Tap again to clear",
   "lang_code": "en"

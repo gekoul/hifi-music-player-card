@@ -164,6 +164,9 @@
   "plays_one": "1 écoute",
   "plays_many": "{n} écoutes",
   "history_empty": "Rien écouté sur cette période",
+  "stations": "Stations",
+  "stations_empty": "Aucune station pour l’instant : touchez ♡ sur une station pour l’ajouter ici.",
+  "station_not_found": "introuvable dans Radio Browser",
   "clear_history": "Effacer l’historique",
   "clear_history_confirm": "Touchez encore pour effacer",
   "lang_code": "fr"

@@ -164,6 +164,9 @@
   "plays_one": "1 ascolto",
   "plays_many": "{n} ascolti",
   "history_empty": "Niente ascoltato in questo periodo",
+  "stations": "Stazioni",
+  "stations_empty": "Ancora nessuna stazione: tocca ♡ su una stazione per aggiungerla qui.",
+  "station_not_found": "non trovata in Radio Browser",
   "clear_history": "Cancella cronologia",
   "clear_history_confirm": "Tocca di nuovo per cancellare",
   "lang_code": "it"
