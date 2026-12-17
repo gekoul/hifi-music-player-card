@@ -16,7 +16,7 @@ A Home Assistant dashboard card with eight hi-fi themes, automatic player discov
 - **This browser** output: plays on the device showing the dashboard, with real level meters and spectrum, a queue, Shuffle and Repeat, gapless playback and optional crossfade, and controls on the lock screen and media keys. The queue is still there after a reload. Radio stations included.
 - **Radio mode**: when a live stream gives no real audio levels, the meters show real stream information instead of staying dark: buffer health, bitrate, station, clock and time on air.
 - **Echo speakers**: radio through Alexa when Music Assistant's Alexa skill isn't set up, with a clear notice about it.
-- **Speakers**: play on several speakers together, or move the music to another speaker. **Up next** shows the queue. **♡** adds the playing track to Music Assistant favourites.
+- **Speakers**: play on several speakers together, or move the music to another speaker. **Up next** shows the queue. **♡** adds the playing track to Music Assistant favourites, or the playing station to your **Stations**.
 - Lays itself out for any width: wide, compact (tablets) and mini (phones), with tap areas of at least 44 px on tablets and phones.
 - Dark and light colours in every theme. Visual editor with a **Basic** page. English, Greek, German, French, Spanish and Italian. Keyboard and screen-reader friendly.
 
@@ -179,7 +179,7 @@ YAML reference. All of it is also in the editor.
 | `volume.confirm_timeout` | `20` | Seconds the knob stays grey waiting for the player to confirm |
 | `visualizer` | `auto` | `auto`: real levels when available (This browser), otherwise still. `animated`: animate while playing. `off` |
 | `radio_mode` | `auto` | Live streams without real levels show stream information on the meters (see [Radio mode](#radio-mode)). `off` leaves the meters as `visualizer` says |
-| `radio_presets` | recently played | Stations on the Console tuner dial, in order: names, or `{name, freq, match}` (`freq` in MHz puts them on an FM scale; `match`: other text to recognise the station by) |
+| `radio_presets` | your stations | Stations on the Console tuner dial, in order: names, or `{name, freq, match}` (`freq` in MHz puts them on an FM scale; `match`: other text to recognise the station by) |
 | `radio_buffer` | `20` | Seconds of buffer that count as full on the meters |
 | `reduced_motion` | `auto` | Follows the system setting; `true` freezes meters |
 | `transitions` | `true` | A short animation when the track changes (see [Look and feel](#look-and-feel)); off with reduced motion |
@@ -207,7 +207,7 @@ YAML reference. All of it is also in the editor.
 ## Using the media browser
 
 - Open it with the **Library** bar under the player. It plays on the output shown on the right of the bar.
-- It opens where you left it, also after a reload. **History** at the top of Sources lists the albums, folders, playlists and stations you played: **Recent** (last played first), **This week** and **This month** (most played first), each with its number of plays and when it was last played. It is kept with your Home Assistant user, so it is the same on your phone, tablet and computer and on every card; another user has their own. Only what is started from the card counts (a track counts as its album or folder). When Home Assistant can't be reached, plays are kept in this browser and added later. **Clear history** empties it (tap twice).
+- It opens where you left it, also after a reload. **History** at the top of Sources lists the albums, folders, playlists and stations you played: **Recent** (last played first), **This week** and **This month** (most played first), each with its number of plays and when it was last played. It is kept with your Home Assistant user, so it is the same on your phone, tablet and computer and on every card; another user has their own. Only what is started from the card counts (a track counts as its album or folder). When Home Assistant can't be reached, plays are kept in this browser and added later. **Clear history** empties it (tap twice). **Stations**, below it, lists your favourite stations from every source (Music Assistant, Radio Browser, a speaker's presets), each with its logo and where it came from; a ♡ on any station row adds or removes it. It is kept with your Home Assistant user too, and Music Assistant's own station favourites join it.
 - Fold away groups of Sources you don't use by clicking their heading; the card remembers it.
 - Click a folder, album or playlist to open it in the next column; click a track to play it.
 - Hover a row for **▶** (play), **⤵** (play next) and **+** (add to queue). Play next and the queue appear when the player supports them. On touch screens ▶ is always shown, also on album and folder rows, so they play without opening them.
@@ -229,7 +229,7 @@ The **⧉ Speakers** button next to the outputs (it shows only when there is som
 
 ## Favourites
 
-On Music Assistant players the card shows **♡** (a heart above the title in Streamer, a FAVOURITE / FAV key in VU Console, Helm and Reel Deck). It adds the playing track or station to Music Assistant's favourites, through the player's *Favorite current song* button, and turns into **♥**.
+On Music Assistant players the card shows **♡** (a heart above the title in Streamer, a FAVOURITE / FAV key in VU Console, Helm and Reel Deck). It adds the playing track or station to Music Assistant's favourites, through the player's *Favorite current song* button, and turns into **♥**. For a station the card knows (played from the card, or in your Stations), on any speaker, ♡ adds it to or removes it from your **Stations** instead.
 
 ### How it finds your music
 
@@ -302,7 +302,7 @@ Where the information comes from:
 - **Buffer** (This browser): how many seconds the browser has buffered ahead, and stalls. Speakers don't report a buffer, so the SIGNAL meter is labelled **LINK** and shows whether the speaker is playing or buffering.
 - **Bitrate and codec**: for streams playing in the browser, from the Radio Browser directory's entry for that stream address. Speakers don't report them, so the KBPS meter stays at rest rather than guess.
 - **Song title**: when the speaker reports one apart from the station (Music Assistant usually does). The browser can't read the song from a stream on another server.
-- **Presets**: `radio_presets`, or the stations you played recently in this browser, in alphabetical order.
+- **Presets**: `radio_presets`, or your **Stations** in the order you added them, or else the stations you played recently in this browser, in alphabetical order.
 
 Turn it off with `radio_mode: off`.
 

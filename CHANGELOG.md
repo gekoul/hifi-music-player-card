@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.8.0 — 2026-12-17
+
+- **Stations.** Your favourite stations in one list at the top of the library, whichever source each came from: Music Assistant, Radio Browser, or a speaker's own presets. Each row shows the station's logo and where it came from; tap it to play on the selected speaker. A speaker's preset played on another speaker, and a Music Assistant station on a speaker outside Music Assistant, is found by name in Radio Browser (through Home Assistant) and played from there.
+- **♡ on every station.** Station rows in any list have a heart: tap to add the station, tap again to remove it. The player's ♡ key adds or removes the station that is playing, on any speaker, when the card knows it (played from the card, or already in your list); for songs it still adds to Music Assistant's favourites.
+- Music Assistant's own station favourites show in the list without adding them; removing one in the card hides it there only (Home Assistant can't remove a Music Assistant favourite).
+- **Logos.** The source's picture, or else a logo found by name through Home Assistant's Radio Browser integration and kept with the station; otherwise the station's initials, in the theme's colour. While one of your stations plays and the speaker shows no picture, its logo is the artwork.
+- The list is kept with your Home Assistant user, like History (in this browser while Home Assistant can't be reached).
+- The VU Console tuner dial uses your stations as presets, in the order you added them, when `radio_presets` isn't set.
+
 ## 1.7.0 — 2026-12-16
 
 - **History.** Recently played becomes History: **Recent** (last played first), **This week** and **This month** (most played first), each row with its number of plays and when it was last played. It is kept with your Home Assistant user, so the same history shows on your phone, tablet and computer and on every card, and each user has their own. Only music started from the card counts; a track counts as its album or folder. If Home Assistant can't be reached, plays are kept in this browser and added once it can. **Clear history** in the column's header empties it (tap again to confirm). The Recently played list a browser had moves in once, without dates.

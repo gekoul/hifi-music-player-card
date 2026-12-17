@@ -61,8 +61,6 @@ These were on the list and are being built now, one release at a time, so they a
 
 - **Podcasts and audiobooks that resume.** Episodes and books from Music Assistant carry on where you stopped (also on
   another speaker), show which episodes you have heard, and list a book's chapters.
-- **Station favourites and logos from every source.** One list of favourite stations, whichever source they came from
-  (Music Assistant, Radio Browser, the speaker's presets), each with its logo.
 - **Wall-tablet mode.** A full-screen "now playing" view for a tablet on the wall: large artwork, title, a clock and a
   few big keys; it appears after a while without touches and goes away when tapped.
 - **Song title from the station's stream.** Many stations send the song that is playing inside their stream; the card
@@ -73,6 +71,8 @@ These were on the list and are being built now, one release at a time, so they a
 
 These were on the list and are now in the card, so they are not in the vote:
 
+- **Station favourites and logos from every source.** (1.8.0) One list of favourite stations, whichever source they
+  came from (Music Assistant, Radio Browser, the speaker's presets), each with its logo.
 - **Listening history.** (1.7.0) What you played most this week and this month, and when you last played an album,
   kept with your Home Assistant user.
 - **Lock-screen and media-key controls for This browser.** (1.6.0) While the card plays on a phone or tablet, the lock screen
