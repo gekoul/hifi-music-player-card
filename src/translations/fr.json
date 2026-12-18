@@ -167,6 +167,8 @@
   "stations": "Stations",
   "stations_empty": "Aucune station pour l’instant : touchez ♡ sur une station pour l’ajouter ici.",
   "station_not_found": "introuvable dans Radio Browser",
+  "vol_down": "Baisser le volume",
+  "vol_up": "Monter le volume",
   "clear_history": "Effacer l’historique",
   "clear_history_confirm": "Touchez encore pour effacer",
   "lang_code": "fr"

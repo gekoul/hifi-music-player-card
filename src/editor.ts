@@ -21,7 +21,7 @@ const LABELS: Record<string, string> = {
   view: 'View', audio_only: 'Hide video and image files', cache_hours: 'Cache the folder tree for (hours)',
   theme: 'Theme', themes: 'Pinned themes, at the top of the theme menu (none ticked = the eight built-in)', theme_switch: 'Show the theme menu', theme_gallery: 'Offer every theme (All themes… in the menu)', remember_theme: 'Remember the theme per browser', mode: 'Colours (all themes)', accent: 'Accent colour (hex)',
   brand: 'Brand text (Console, top left)', model: 'Model text (Console, top right)', background: 'Background', fonts: 'Fonts', placeholder_art: 'Placeholder artwork URL',
-  layout: 'Layout', max_height: 'Maximum height (px)', idle_text: 'Text when nothing plays',
+  layout: 'Layout', max_height: 'Maximum height (px)', idle_text: 'Text when nothing plays', wall_mode: 'Wall tablet: full-screen view after minutes without a touch (0 = off)',
   art: 'Artwork', spectrum: 'Spectrum', meters: 'Level meters / VU', seek: 'Seek bar', outputs: 'Output selector', switches: 'Switches (Console)', chips: 'Badges', volume: 'Volume knob', quality: 'Audio format (codec, resolution, bitrate)',
   back: 'Skip back (s)', forward: 'Skip forward (s)', step: 'Volume step (0–1)', max: 'Maximum volume (0–1)', confirm_timeout: 'Wait for the player to confirm volume (s)',
   crossfade: 'Crossfade on This browser (s, 0 = off)',
@@ -283,6 +283,7 @@ export class HifiMusicPlayerCardEditor extends LitElement {
       { name: 'layout', selector: sel([['auto', 'Automatic (by width)'], ['wide', 'Wide'], ['compact', 'Compact'], ['mini', 'Mini']]) },
       { name: 'max_height', selector: { number: { min: 120, max: 1200, mode: 'box' } } },
       { name: 'idle_text', selector: { text: {} } },
+      { name: 'wall_mode', selector: { number: { min: 0, max: 120, step: 1, mode: 'box' } } },
     ], (v) => this._merge(null, v))}
     <div class="sub">Shown parts</div>
     ${this._form(Object.fromEntries(['art', 'spectrum', 'meters', 'seek', 'outputs', 'switches', 'chips', 'volume', 'quality'].map((k) => [k, (s as any)[k] !== false])),

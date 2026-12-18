@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.0 — 2026-12-17
+
+- **Wall-tablet mode.** With `wall_mode: <minutes>`, a tablet on the wall shows what is playing full screen after that many minutes without a touch: the artwork in the middle, title and artist, the player's name, a clock, and five big keys (volume down, previous, play/pause, next, volume up). The keys act and the view stays; a tap anywhere else, or Escape, gives the dashboard back. It comes only while music plays, stays while paused, and goes when the player stops. Light mode takes its colours from your Home Assistant theme; the content moves a few pixels each minute so nothing burns into the screen.
+
 ## 1.8.0 — 2026-12-17
 
 - **Stations.** Your favourite stations in one list at the top of the library, whichever source each came from: Music Assistant, Radio Browser, or a speaker's own presets. Each row shows the station's logo and where it came from; tap it to play on the selected speaker. A speaker's preset played on another speaker, and a Music Assistant station on a speaker outside Music Assistant, is found by name in Radio Browser (through Home Assistant) and played from there.

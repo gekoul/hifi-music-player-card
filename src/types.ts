@@ -117,6 +117,8 @@ export interface CardConfig {
   max_height?: number;
   show?: Partial<Record<'art' | 'spectrum' | 'meters' | 'seek' | 'outputs' | 'switches' | 'chips' | 'volume' | 'theme_switch' | 'quality', boolean>>;
   idle_text?: string;
+  /** wall-tablet mode: minutes without a touch before a full-screen now-playing view covers the page while playing (0 or unset: off) */
+  wall_mode?: number;
 
   skip?: { back?: number; forward?: number };
   volume?: { step?: number; max?: number; confirm_timeout?: number };
