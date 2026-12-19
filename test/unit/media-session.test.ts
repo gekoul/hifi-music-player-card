@@ -28,6 +28,31 @@ describe('lock-screen and media-key controls', () => {
     expect(ms.metadata.artwork[0].src).toBe('http://ha.local/img/x.jpg');
   });
 
+  it('a station playing here: the song it sends as title, the station as artist', () => {
+    wp.load([{ url: 'https://s.example/live', title: 'Imagine 897', artist: 'Live radio', live: true, cross: true }]);
+    expect(ms.metadata).toMatchObject({ title: 'Imagine 897', artist: 'Live radio' });
+    wp.cur().song = 'Talking Heads - Psycho Killer'; wp.emit();
+    expect(ms.metadata).toMatchObject({ title: 'Talking Heads - Psycho Killer', artist: 'Imagine 897' });
+    expect(wp.state().attributes.hifi_song).toBe('Talking Heads - Psycho Killer');
+  });
+
+  it("Stop takes the station's song off the lock screen at once", async () => {
+    const { bindStreamTitle } = await import('../../src/stream-title');
+    bindStreamTitle(wp, () => Promise.resolve('Sia - Chandelier'));
+    wp.load([{ url: 'https://s.example/live', title: 'Imagine 897', artist: 'Live radio', live: true, cross: true }]);
+    wp.cmd('play'); wp.emit();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(ms.metadata.title).toBe('Sia - Chandelier');
+    wp.cmd('stop');
+    expect(ms.metadata).toMatchObject({ title: 'Imagine 897', artist: 'Live radio' });
+  });
+
+  it('a track that is not live reports no song', () => {
+    wp.load(list(1)); wp.cur().song = 'X'; wp.emit();
+    expect(wp.state().attributes.hifi_song).toBeUndefined();
+    expect(ms.metadata.title).toBe('T0');
+  });
+
   it('registers play, pause, stop, previoustrack, nexttrack, seekto', () => {
     for (const n of ['play', 'pause', 'stop', 'previoustrack', 'nexttrack', 'seekto']) expect(typeof ms.handlers[n]).toBe('function');
   });

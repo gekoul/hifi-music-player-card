@@ -14,6 +14,7 @@ A Home Assistant dashboard card with eight hi-fi themes, automatic player discov
 - **Media browser drawer**: local folders, Samba/NFS shares, Music Assistant, Jellyfin, Plex, DLNA servers and radio, in Finder-style columns. Play, play next, add to queue, Play all and Shuffle. The playing track is highlighted and followed.
 - **Audio format** on screen when it is known: `FLAC · 24-bit / 96 kHz · 4.6 Mbps`, with HI-RES and LOSSLESS badges.
 - **This browser** output: plays on the device showing the dashboard, with real level meters and spectrum, a queue, Shuffle and Repeat, gapless playback and optional crossfade, and controls on the lock screen and media keys. The queue is still there after a reload. Radio stations included.
+- **Song on air**: a station playing on This browser shows the song it sends (where the station allows a web page to ask), as speakers already do.
 - **Radio mode**: when a live stream gives no real audio levels, the meters show real stream information instead of staying dark: buffer health, bitrate, station, clock and time on air.
 - **Echo speakers**: radio through Alexa when Music Assistant's Alexa skill isn't set up, with a clear notice about it.
 - **Speakers**: play on several speakers together, or move the music to another speaker. **Up next** shows the queue. **♡** adds the playing track to Music Assistant favourites, or the playing station to your **Stations**.
@@ -303,7 +304,7 @@ Where the information comes from:
 
 - **Buffer** (This browser): how many seconds the browser has buffered ahead, and stalls. Speakers don't report a buffer, so the SIGNAL meter is labelled **LINK** and shows whether the speaker is playing or buffering.
 - **Bitrate and codec**: for streams playing in the browser, from the Radio Browser directory's entry for that stream address. Speakers don't report them, so the KBPS meter stays at rest rather than guess.
-- **Song title**: when the speaker reports one apart from the station (Music Assistant usually does). The browser can't read the song from a stream on another server.
+- **Song title**: on a speaker, when it reports one apart from the station (Music Assistant usually does). On This browser, what the station sends: the card asks every 30 seconds, from the stream itself (its ICY metadata) or else the server's Icecast status page. Many stations don't let a web page ask; those show only the station's name.
 - **Presets**: `radio_presets`, or your **Stations** in the order you added them, or else the stations you played recently in this browser, in alphabetical order.
 
 Turn it off with `radio_mode: off`.

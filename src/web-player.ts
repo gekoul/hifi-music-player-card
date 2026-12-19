@@ -6,6 +6,7 @@
 import type { AudioFormat } from './quality';
 import { CONNECT_TIMEOUT, classify, type Phase } from './connect';
 import { bindMediaSession } from './media-session';
+import { bindStreamTitle } from './stream-title';
 
 export interface Track {
   fmt?: AudioFormat;
@@ -22,6 +23,9 @@ export interface Track {
   /** every address, for Try again */
   urls?: string[];
   live?: boolean;
+  /** the song a live station sends now (This browser), and whether it has answered since it started */
+  song?: string;
+  songSeen?: boolean;
   /** gets a fresh address when this one fails (a signed address that expired or was signed before a restart) */
   refresh?: () => Promise<string | undefined>;
   /** `refresh` was tried for this track since it was last started by hand */
@@ -505,6 +509,7 @@ export class WebPlayerImpl {
       state: this.failed || this.stopped || a.ended ? 'idle' : a.paused ? 'paused' : 'playing',
       attributes: {
         media_title: t.title, media_artist: t.artist, media_content_id: t.id || t.url, hifi_format: t.fmt, media_album_name: t.album, entity_picture: t.art,
+        hifi_song: t.live ? t.song : undefined,
         media_duration: live ? (t.cross || t.live ? 0 : t.dur) : a.duration,
         media_position: a.currentTime, media_position_updated_at: new Date().toISOString(),
         volume_level: vol, is_volume_muted: a.muted, shuffle: this.shuffle, repeat: this.repeat,
@@ -585,7 +590,7 @@ export class WebPlayerImpl {
     const n = this.queue.length, done = this.idx >= n;
     const i = done ? 0 : Math.min(Math.max(0, this.idx), n - 1);
     const from = Math.max(0, Math.min(i - 50, n - SAVE_MAX));
-    const queue = this.queue.slice(from, from + SAVE_MAX).map(({ refresh, refreshed, cross, ...t }) => t);
+    const queue = this.queue.slice(from, from + SAVE_MAX).map(({ refresh, refreshed, cross, song, songSeen, ...t }) => t);
     const pos = done ? 0 : this.restored ? this.restoredPos : this.active && !this.cur()?.live ? this.active.currentTime || 0 : 0;
     try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, idx: i - from, pos, shuffle: this.shuffle, repeat: this.repeat, queue })); } catch { /* full or blocked */ }
   }
@@ -614,4 +619,4 @@ export class WebPlayerImpl {
 
 // One player per page, shared by every card instance (and other cards that want it).
 const KEY = '__hifiWebPlayer';
-export const WebPlayer: WebPlayerImpl = (window as any)[KEY] || ((window as any)[KEY] = (() => { const p = new WebPlayerImpl(); bindMediaSession(p); return p; })());
+export const WebPlayer: WebPlayerImpl = (window as any)[KEY] || ((window as any)[KEY] = (() => { const p = new WebPlayerImpl(); bindMediaSession(p); bindStreamTitle(p); return p; })());
