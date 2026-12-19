@@ -55,14 +55,6 @@ of through Home Assistant.
 9. **A new theme.** Say in the forum which style you would like (a jukebox, a car stereo, an e-ink panel, a pocket
    radio, …); the most wanted style becomes the next built-in theme.
 
-## Being built
-
-These were on the list and are being built now, one release at a time, so they are not in the vote:
-
-- **Song title from the station's stream.** Many stations send the song that is playing inside their stream; the card
-  would show it (on This browser, where the card reads the stream itself). Only what the station sends, nothing
-  guessed.
-
 ## Set aside
 
 - **Podcasts and audiobooks that resume.** Episodes and books from Music Assistant carry on where you stopped (also on
@@ -73,6 +65,8 @@ These were on the list and are being built now, one release at a time, so they a
 
 These were on the list and are now in the card, so they are not in the vote:
 
+- **Song title from the station's stream.** (1.10.0) On This browser, the song the station sends, where the station
+  lets a web page ask (about one station in four).
 - **Wall-tablet mode.** (1.9.0) A full-screen "now playing" view for a tablet on the wall: large artwork, title, a clock
   and a few big keys; it appears after a while without touches and goes away when tapped.
 - **Station favourites and logos from every source.** (1.8.0) One list of favourite stations, whichever source they
