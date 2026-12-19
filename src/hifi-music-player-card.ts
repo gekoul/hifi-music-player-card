@@ -16,6 +16,7 @@ import { ampTwin, isEcho, knownRadioOnly } from './alexa';
 import { formatBadges, formatLine, formatShort, playingFormat, type AudioFormat } from './quality';
 import { bufferState, drawDial, drawHealth, hhmmss, kbpsFrac, linkState, presetIndex, radioOn, streamText, type BufSample, type BufState, type Preset } from './radio-mode';
 import { streamFormat } from './radio';
+import { cleanSong } from './stream-title';
 import { FAIL_KEY, secsSince, type Phase } from './connect';
 import { lookUpTrack } from './library';
 import { themeGallery } from './gallery';
@@ -745,9 +746,11 @@ export class HifiMusicPlayerCard extends LitElement {
     const pic = a.entity_picture_local || a.entity_picture || '';
     const R = this._radio && live ? this._radioInfo(a, o, q ?? playingFormat(this.hass!, a, () => this.requestUpdate())) : undefined;
     if (R) chips.splice(1, 0, [t('radio').toLocaleUpperCase('el'), '']);
+    // a station on This browser: the song it sends, read from its stream
+    const song = !R && o?.browser && live ? cleanSong(a.hifi_song, a.media_title) : '';
     const outs = this._outputs;
     const shown = {
-      title: R ? R.song || R.station : String(title), artist: R ? (R.song ? R.station : '') : String(a.media_artist || ''),
+      title: R ? R.song || R.station : song || String(title), artist: R ? (R.song ? R.station : '') : song ? String(a.media_title) : String(a.media_artist || ''),
       album: R ? (R.preset >= 0 ? t('preset_n', { n: String(R.preset + 1) }) : '') : String(a.media_album_name || ''),
       art: pic && this.hass?.hassUrl && pic.startsWith('/') ? this.hass.hassUrl(pic) : pic || (live && this._stationLogo(a)) || '',
     };
@@ -794,7 +797,7 @@ export class HifiMusicPlayerCard extends LitElement {
     const p = presetIndex(presets, a.media_title, a.media_artist, a.media_album_name, a.media_channel, a.media_content_id, a.source);
     const browser = !!o?.browser;
     const station = p >= 0 ? presets[p].name : String((browser ? a.media_title : a.media_channel || a.media_album_name || a.media_artist || a.media_title) || this._t('radio'));
-    let song = browser ? '' : String(a.media_title || '');
+    let song = browser ? cleanSong(a.hifi_song, station) : String(a.media_title || '');
     if (song && song.toLowerCase() === station.toLowerCase()) song = '';
     return { station, song, preset: p, stream: streamText(f), signal: browser ? this._t('buffer') : this._t('link') };
   }
