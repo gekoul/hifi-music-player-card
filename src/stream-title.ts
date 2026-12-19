@@ -1,3 +1,5 @@
+import type { Track } from './web-player';
+
 // The song a station is sending, for a station playing on This browser: read from the stream's own metadata (ICY),
 // else from the server's Icecast status page. Only what the station sends; many stations don't let a web page ask.
 
@@ -80,4 +82,52 @@ async function timed(ms: number, run: (s: AbortSignal) => Promise<string | null>
 export async function readSong(url: string, f: typeof fetch = (u, i) => fetch(u, i), ms = 10000): Promise<string | null> {
   const icy = await timed(ms, (s) => readIcy(url, f, s));
   return icy !== null ? icy : timed(ms, (s) => readStatus(url, f, s));
+}
+
+/** How often a playing station is asked for its song. */
+export const SONG_EVERY = 30000;
+
+interface Watched { cur(): (Track & { song?: string }) | undefined; state(): { state: string }; subs: Set<() => void>; emit(): void }
+
+/**
+ * Keeps `song` on the page player's live track while it plays: read as it starts and every `every` ms, one read at a
+ * time. A station that gives nothing on the first try isn't asked again while it plays. Pause keeps the song; a new
+ * track or stop drops it, and an answer that comes back for a track no longer playing is dropped.
+ */
+export function bindStreamTitle(wp: Watched, read: (url: string) => Promise<string | null> = (u) => readSong(u), every = SONG_EVERY): void {
+  let track: (Track & { song?: string }) | undefined, busy = false, none = false, tm: ReturnType<typeof setTimeout> | 0 = 0;
+  const stop = () => { if (tm) clearTimeout(tm); tm = 0; };
+  const playing = () => !!track && wp.cur() === track && wp.state().state === 'playing';
+  const ask = async () => {
+    tm = 0;
+    const t = track;
+    if (!t || busy) return;
+    busy = true;
+    const got = await read(t.url).catch(() => null);
+    busy = false;
+    // the station changed meanwhile: this answer is for the old one; ask the one playing now
+    if (t !== track) { if (playing() && !tm && !none) void ask(); return; }
+    if (wp.state().state === 'idle') return;
+    if (got === null && t.song === undefined && !t.songSeen) { none = true; return; }
+    t.songSeen = true;
+    const s = got === null ? t.song || '' : cleanSong(got, t.title);
+    const changed = s !== (t.song || '');
+    t.song = s || undefined;
+    if (playing()) tm = setTimeout(ask, every);
+    if (changed) wp.emit();
+  };
+  wp.subs.add(() => {
+    const t = wp.cur();
+    const live = t?.live ? t : undefined;
+    if (live !== track) {
+      stop();
+      if (track) { track.song = undefined; track.songSeen = false; }
+      track = live; none = false;
+    }
+    if (!track) return;
+    const st = wp.state().state;
+    if (st === 'idle') { stop(); none = false; if (track.song !== undefined || track.songSeen) { track.song = undefined; track.songSeen = false; } return; }
+    if (st !== 'playing') { stop(); return; }
+    if (!tm && !busy && !none) void ask();
+  });
 }

@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { cleanSong, fromStatus, parseIcy, readSong } from '../../src/stream-title';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SONG_EVERY, bindStreamTitle, cleanSong, fromStatus, parseIcy, readSong } from '../../src/stream-title';
 
 const enc = (s: string) => new TextEncoder().encode(s);
 /** A metadata block as a station sends it: the text, padded with zeros to a multiple of 16. */
@@ -99,5 +99,105 @@ describe('readSong: asking the station', () => {
     const t0 = Date.now();
     expect(await readSong(URL1, f, 60)).toBeNull();
     expect(Date.now() - t0).toBeLessThan(1000);
+  });
+});
+
+describe('bindStreamTitle: watching the page player', () => {
+  /** A player with one track at a time, as the page player reports it. */
+  const player = () => {
+    const p: any = { t: undefined as any, st: 'playing', subs: new Set<() => void>(), emits: 0 };
+    p.cur = () => p.t;
+    p.state = () => ({ state: p.t ? p.st : 'idle', attributes: {} });
+    p.emit = () => { p.emits++; p.subs.forEach((f: () => void) => f()); };
+    p.play = (t: any) => { p.t = t; p.st = 'playing'; p.emit(); };
+    return p;
+  };
+  /** A reader whose answers the test gives one by one. */
+  const reader = () => {
+    const calls: { url: string; answer: (s: string | null) => void }[] = [];
+    const read = (url: string) => new Promise<string | null>((ok) => calls.push({ url, answer: ok }));
+    return { read, calls };
+  };
+  const station = (n = 1) => ({ url: `https://s${n}.example/live`, title: `Station ${n}`, artist: 'Live radio', live: true });
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); });
+  afterEach(() => { vi.useRealTimers(); });
+  const settle = async () => { await vi.advanceTimersByTimeAsync(0); };
+
+  it('reads the song of a live station as it starts, sets it and tells the cards', async () => {
+    const p = player(), r = reader(); bindStreamTitle(p, r.read);
+    p.play(station());
+    expect(r.calls.map((c) => c.url)).toEqual(['https://s1.example/live']);
+    const before = p.emits;
+    r.calls[0].answer('Sia - Chandelier'); await settle();
+    expect(p.t.song).toBe('Sia - Chandelier');
+    expect(p.emits).toBeGreaterThan(before);
+  });
+  it('reads again every 30 seconds, one read at a time', async () => {
+    const p = player(), r = reader(); bindStreamTitle(p, r.read);
+    p.play(station());
+    p.emit(); p.emit();
+    expect(r.calls.length).toBe(1);
+    r.calls[0].answer('A - 1'); await settle();
+    p.emit();
+    expect(r.calls.length).toBe(1);
+    await vi.advanceTimersByTimeAsync(SONG_EVERY - 10);
+    expect(r.calls.length).toBe(1);
+    await vi.advanceTimersByTimeAsync(20);
+    expect(r.calls.length).toBe(2);
+    r.calls[1].answer('B - 2'); await settle();
+    expect(p.t.song).toBe('B - 2');
+  });
+  it("does not read a track that isn't live, nor a paused station", async () => {
+    const p = player(), r = reader(); bindStreamTitle(p, r.read);
+    p.play({ url: 'http://ha.local/t.flac', title: 'T' });
+    p.t = station(); p.st = 'paused'; p.emit();
+    expect(r.calls.length).toBe(0);
+  });
+  it('a station that gives nothing on the first try is not asked again while it plays', async () => {
+    const p = player(), r = reader(); bindStreamTitle(p, r.read);
+    p.play(station());
+    r.calls[0].answer(null); await settle();
+    await vi.advanceTimersByTimeAsync(SONG_EVERY * 4); p.emit();
+    expect(r.calls.length).toBe(1);
+    expect(p.t.song).toBeUndefined();
+  });
+  it("hides the station's own name and an empty title", async () => {
+    const p = player(), r = reader(); bindStreamTitle(p, r.read);
+    p.play(station());
+    r.calls[0].answer('STATION 1'); await settle();
+    expect(p.t.song).toBeUndefined();
+  });
+  it("switching station drops the old song, and a late answer for the old one is not shown on the new one", async () => {
+    const p = player(), r = reader(); bindStreamTitle(p, r.read);
+    const a: any = station(1), b: any = station(2);
+    p.play(a);
+    r.calls[0].answer('Old - Song'); await settle();
+    await vi.advanceTimersByTimeAsync(SONG_EVERY);
+    expect(r.calls.length).toBe(2);
+    p.play(b);
+    expect(a.song).toBeUndefined();
+    r.calls[1].answer('Late - Answer'); await settle();
+    expect(b.song).toBeUndefined();
+    expect(r.calls[2].url).toBe('https://s2.example/live');
+    r.calls[2].answer('New - Song'); await settle();
+    expect(b.song).toBe('New - Song');
+  });
+  it('pause keeps the song and stops reading; play reads again', async () => {
+    const p = player(), r = reader(); bindStreamTitle(p, r.read);
+    p.play(station());
+    r.calls[0].answer('A - 1'); await settle();
+    p.st = 'paused'; p.emit();
+    await vi.advanceTimersByTimeAsync(SONG_EVERY * 2);
+    expect(r.calls.length).toBe(1);
+    expect(p.t.song).toBe('A - 1');
+    p.st = 'playing'; p.emit();
+    expect(r.calls.length).toBe(2);
+  });
+  it('stop drops the song', async () => {
+    const p = player(), r = reader(); bindStreamTitle(p, r.read);
+    p.play(station());
+    r.calls[0].answer('A - 1'); await settle();
+    p.st = 'idle'; p.emit();
+    expect(p.t.song).toBeUndefined();
   });
 });
