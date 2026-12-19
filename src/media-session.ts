@@ -18,11 +18,12 @@ export function bindMediaSession(wp: WebPlayerImpl, nav: Navigator | undefined =
   let shown = '', posAt = 0;
   wp.subs.add(() => {
     const t = wp.cur(), s = wp.state();
-    const key = t ? `${t.id || t.url}|${t.title}` : '';
+    const song = t?.live ? t.song : undefined;
+    const key = t ? `${t.id || t.url}|${t.title}|${song || ''}` : '';
     if (key !== shown) {
       shown = key;
       try {
-        ms.metadata = t ? new MediaMetadata({ title: t.title || '', artist: t.artist || '', album: t.album || '', artwork: t.art ? [{ src: abs(t.art) }] : [] }) : null;
+        ms.metadata = t ? new MediaMetadata({ title: song || t.title || '', artist: (song ? t.title : t.artist) || '', album: t.album || '', artwork: t.art ? [{ src: abs(t.art) }] : [] }) : null;
       } catch { /* no MediaMetadata */ }
     }
     ms.playbackState = s.state === 'playing' ? 'playing' : s.state === 'paused' ? 'paused' : 'none';

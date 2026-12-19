@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.0 — 2026-12-19
+
+- **The song a station sends, on This browser.** While a station plays in the browser, the card asks the station every 30 seconds for the song it is playing: from the stream itself, or else from the server's status page. The song becomes the title, with the station on the line under it; it also shows in radio mode, on the phone's lock screen and in the wall view. Only what the station sends is shown, never a guess; text that is just the station's name is left out. Many stations don't let a web page ask, so they keep showing only their name (in a test of 39 popular stations, about one in four gave the song). On speakers nothing changes: Music Assistant already reports the song.
+
 ## 1.9.0 — 2026-12-17
 
 - **Wall-tablet mode.** With `wall_mode: <minutes>`, a tablet on the wall shows what is playing full screen after that many minutes without a touch: the artwork in the middle, title and artist, the player's name, a clock, and five big keys (volume down, previous, play/pause, next, volume up). The keys act and the view stays; a tap anywhere else, or Escape, gives the dashboard back. It comes only while music plays, stays while paused, and goes when the player stops. Light mode takes its colours from your Home Assistant theme; the content moves a few pixels each minute so nothing burns into the screen.
