@@ -126,7 +126,8 @@ export function bindStreamTitle(wp: Watched, read: (url: string) => Promise<stri
     }
     if (!track) return;
     const st = wp.state().state;
-    if (st === 'idle') { stop(); none = false; if (track.song !== undefined || track.songSeen) { track.song = undefined; track.songSeen = false; } return; }
+    // stopped: the song goes at once, also from the lock screen (it may have read the state before this)
+    if (st === 'idle') { stop(); none = false; if (track.song !== undefined || track.songSeen) { const had = track.song !== undefined; track.song = undefined; track.songSeen = false; if (had) wp.emit(); } return; }
     if (st !== 'playing') { stop(); return; }
     if (!tm && !busy && !none) void ask();
   });

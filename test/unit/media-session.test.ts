@@ -36,6 +36,17 @@ describe('lock-screen and media-key controls', () => {
     expect(wp.state().attributes.hifi_song).toBe('Talking Heads - Psycho Killer');
   });
 
+  it("Stop takes the station's song off the lock screen at once", async () => {
+    const { bindStreamTitle } = await import('../../src/stream-title');
+    bindStreamTitle(wp, () => Promise.resolve('Sia - Chandelier'));
+    wp.load([{ url: 'https://s.example/live', title: 'Imagine 897', artist: 'Live radio', live: true, cross: true }]);
+    wp.cmd('play'); wp.emit();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(ms.metadata.title).toBe('Sia - Chandelier');
+    wp.cmd('stop');
+    expect(ms.metadata).toMatchObject({ title: 'Imagine 897', artist: 'Live radio' });
+  });
+
   it('a track that is not live reports no song', () => {
     wp.load(list(1)); wp.cur().song = 'X'; wp.emit();
     expect(wp.state().attributes.hifi_song).toBeUndefined();

@@ -499,7 +499,6 @@ export class WebPlayerImpl {
     if (t && this.restored) {
       return { state: 'paused', attributes: {
         media_title: t.title, media_artist: t.artist, media_content_id: t.id || t.url, hifi_format: t.fmt, media_album_name: t.album, entity_picture: t.art,
-        hifi_song: t.live ? t.song : undefined,
         media_duration: t.live ? 0 : t.dur, media_position: this.restoredPos, media_position_updated_at: new Date().toISOString(),
         volume_level: vol, is_volume_muted: this.pool.some((p) => p.el.muted), shuffle: this.shuffle, repeat: this.repeat,
       } };
@@ -591,7 +590,7 @@ export class WebPlayerImpl {
     const n = this.queue.length, done = this.idx >= n;
     const i = done ? 0 : Math.min(Math.max(0, this.idx), n - 1);
     const from = Math.max(0, Math.min(i - 50, n - SAVE_MAX));
-    const queue = this.queue.slice(from, from + SAVE_MAX).map(({ refresh, refreshed, cross, ...t }) => t);
+    const queue = this.queue.slice(from, from + SAVE_MAX).map(({ refresh, refreshed, cross, song, songSeen, ...t }) => t);
     const pos = done ? 0 : this.restored ? this.restoredPos : this.active && !this.cur()?.live ? this.active.currentTime || 0 : 0;
     try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, idx: i - from, pos, shuffle: this.shuffle, repeat: this.repeat, queue })); } catch { /* full or blocked */ }
   }

@@ -153,6 +153,17 @@ describe('the queue is kept over a reload', () => {
     expect(s.queue[0].refresh).toBeUndefined();
   });
 
+  it("a station's song is not kept over a reload", () => {
+    WP.load([{ url: 'https://s.example/live', title: 'Imagine 897', artist: 'Live radio', live: true, cross: true }], 0);
+    WP.cur().song = 'Talking Heads - Psycho Killer'; WP.cur().songSeen = true;
+    WP.saveNow();
+    expect(saved().queue[0].song).toBeUndefined();
+    expect(saved().queue[0].songSeen).toBeUndefined();
+    WP = new WebPlayerImpl();
+    expect(WP.cur().title).toBe('Imagine 897');
+    expect(WP.state().attributes.hifi_song).toBeUndefined();
+  });
+
   it('a new player restores it paused', () => {
     WP.jump(4); WP.media().currentTime = 33; WP.setRepeat('one'); WP.saveNow();
     const order = titles(), sets = FakeAudio.all.reduce((n, x) => n + x.srcSets, 0);
