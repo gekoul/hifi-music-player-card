@@ -33,8 +33,7 @@ of through Home Assistant.
 
 ### Library
 
-3. **Playlists from the card.** Save the queue as a playlist, add a track to a playlist from its row, reorder and
-   remove tracks. Where the source allows it (Music Assistant, Jellyfin).
+3. **Playlists from the card.** Built in 1.11.0 as **Liked tracks and mixtapes** (see Already built).
 
 ### Speakers and rooms
 
@@ -65,6 +64,9 @@ of through Home Assistant.
 
 These were on the list and are now in the card, so they are not in the vote:
 
+- **Liked tracks and mixtapes.** (1.11.0, idea 3) A ♡ on every track for your Liked list, and your own mixtapes of
+  tracks from any source, kept with your Home Assistant user. Saving into Music Assistant or Jellyfin playlists isn't
+  possible through Home Assistant, so the lists live in the card.
 - **Song title from the station's stream.** (1.10.0) On This browser, the song the station sends, where the station
   lets a web page ask (about one station in four).
 - **Wall-tablet mode.** (1.9.0) A full-screen "now playing" view for a tablet on the wall: large artwork, title, a clock
