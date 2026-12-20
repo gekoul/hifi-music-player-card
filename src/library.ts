@@ -13,6 +13,10 @@ import { THEMES } from './themes/registry';
 import { adoptCss, codeOf } from './themes/loader';
 import { needsFresh } from './signed';
 import { StationStore, findStation, initials, isOn, isStation, listed, stationKey, type SEntry } from './stations';
+import {
+  LIKED_KEY, TAPES_KEY, UserList, addToTape, canPlay, deleteTape, isLiked, moveInTape, newTape, removeFromTape, renameTape, tapeName, validLiked, validTapes, withLiked,
+  type Liked, type Tape, type Tapes, type TrackRef,
+} from './mixtapes';
 
 /** When this page last reconnected to Home Assistant (0 = not since it loaded): a restart invalidates signed addresses. */
 let JH_SINCE = 0;
@@ -30,7 +34,7 @@ interface Item {
   dur?: number;
   nav?: boolean;      // opens a column
   play?: boolean;     // can be played
-  src?: 'ms' | 'ma' | 'pb' | 'sec' | 'jh' | 'rec' | 'st' | 'queue' | 'wq' | 'mq';
+  src?: 'ms' | 'ma' | 'pb' | 'sec' | 'jh' | 'rec' | 'st' | 'queue' | 'wq' | 'mq' | 'lk' | 'tp';
   /** place in this browser's queue (Up next) */
   qi?: number;
   id?: string;        // media_content_id / MA uri / section key
@@ -71,6 +75,12 @@ interface Col {
   hist?: 'recent' | 'week' | 'month';
   /** the Stations column */
   st?: boolean;
+  /** the Liked column */
+  lk?: boolean;
+  /** the My mixtapes column */
+  tapes?: boolean;
+  /** a mixtape's column: its id */
+  tape?: string;
 }
 interface BrowseNode {
   title: string;
@@ -126,7 +136,7 @@ export class HifiLibrary extends LitElement {
   static override properties = {
     hass: { attribute: false }, cfg: { attribute: false }, output: { attribute: false }, caps: { attribute: false },
     t: { attribute: false }, theme: {}, outName: {}, storeKey: {}, now: { attribute: false }, quality: { type: Boolean }, alexa: { type: Boolean }, forceOpen: { type: Boolean }, light: { type: Boolean }, _echoNote: { state: true },
-    _open: { state: true }, _cols: { state: true }, _fold: { state: true }, _toast: { state: true }, _narrow: { state: true },
+    _open: { state: true }, _cols: { state: true }, _fold: { state: true }, _toast: { state: true }, _narrow: { state: true }, _naming: { state: true }, _menu: { state: true },
   };
   hass?: HomeAssistant;
   cfg!: LibraryConfig;
@@ -149,6 +159,19 @@ export class HifiLibrary extends LitElement {
   private _st = new StationStore<Saved>((m) => this.hass!.callWS(m), { get: (k) => LS.get(k), set: (k, v) => LS.set(k, v), del: (k) => { try { localStorage.removeItem(k); } catch { /* blocked */ } } });
   private _maFav: SEntry<Saved>[] = [];
   private _stP?: Promise<void>;
+  /** the user's liked tracks */
+  private _lk = new UserList<Liked>(LIKED_KEY, 'hifi_mpc_liked', validLiked, (m) => this.hass!.callWS(m), { get: (k) => LS.get(k), set: (k, v) => LS.set(k, v), del: (k) => { try { localStorage.removeItem(k); } catch { /* blocked */ } } });
+  private _lkP?: Promise<void>;
+  /** the user's mixtapes */
+  private _tp = new UserList<Tapes>(TAPES_KEY, 'hifi_mpc_mixtapes', validTapes, (m) => this.hass!.callWS(m), { get: (k) => LS.get(k), set: (k, v) => LS.set(k, v), del: (k) => { try { localStorage.removeItem(k); } catch { /* blocked */ } } });
+  private _tpP?: Promise<void>;
+  /** the name field in a column's head: a new mixtape (of `refs`) or renaming mixtape `id` */
+  private _naming?: { ci: number; kind: 'new' | 'rename'; id?: string; refs?: TrackRef[]; v?: string };
+  /** the add-to-mixtape list, open over column `ci` for track `r` */
+  private _menu?: { ci: number; r: TrackRef; title: string };
+  /** Delete mixtape asks once more until this time */
+  private _tDel = { id: '', until: 0 };
+  private _tDelT?: number;
   private _hView: 'recent' | 'week' | 'month' = 'recent';
   /** Clear history asks once more until this time */
   private _hClear = 0;
@@ -209,8 +232,13 @@ export class HifiLibrary extends LitElement {
     this._ro = new ResizeObserver(() => { this._narrow = this.clientWidth < 640; });
     this._ro.observe(this);
     window.addEventListener('hifi-stations-sync', this._onStSync);
+    window.addEventListener('hifi-liked-sync', this._onLkSync);
+    window.addEventListener('hifi-tapes-sync', this._onTpSync);
   }
-  override disconnectedCallback() { super.disconnectedCallback(); this._ro?.disconnect(); window.removeEventListener('hifi-stations-sync', this._onStSync); }
+  override disconnectedCallback() {
+    super.disconnectedCallback(); this._ro?.disconnect();
+    window.removeEventListener('hifi-stations-sync', this._onStSync); window.removeEventListener('hifi-liked-sync', this._onLkSync); window.removeEventListener('hifi-tapes-sync', this._onTpSync);
+  }
   /** A fresh address for a saved browser-player track whose address was refused (folder or Jellyfin item). */
   async lookUp(ref: NonNullable<Track['ref']>): Promise<string | undefined> {
     if (!this.hass) return undefined;
@@ -240,6 +268,8 @@ export class HifiLibrary extends LitElement {
     if (ch.has('output') && this._inited && this._cols.length) void this._here();
     // the user's stations are read once at the start, also while the drawer is closed: the player uses them
     if (this.hass && !this._stP) this._stP = this._stLoad().then(() => this._stChanged());
+    // Liked too: the player's ♡ shows it
+    if (this.hass && !this._lkP) this._lkP = this._lk.load().then(() => this._lkChanged(), () => undefined);
   }
   private _openSet = false;
   /** Opens or closes the drawer (also used by the Helm theme's LIBRARY key). */
@@ -725,6 +755,205 @@ export class HifiLibrary extends LitElement {
     void this._hist.clear().then(() => { const c0 = this._cols[0]; this._cols = [{ ...c0, items: c0.items.filter((x) => x.src !== 'rec'), sel: undefined }]; });
   }
 
+  // ── liked tracks ──
+  /**
+   * A track row as kept in a list (Liked, a mixtape): a playable track of a folder, Music Assistant, Jellyfin or a
+   * speaker's library, or a track in this browser's queue; null for folders, albums, stations and anything else.
+   * Artwork is kept as the row has it, as History does.
+   */
+  private _ref(it: Item): TrackRef | null {
+    if (!it || it.kind || it.nav || !it.play) return null;
+    if (it.src === 'wq') {
+      const tr = WebPlayer.queue[it.qi!], r = tr?.ref;
+      if (!r || tr.live) return null;
+      return { k: `${r.src}|${r.id}`, src: r.src, id: r.id, t: tr.title || it.t, s: tr.artist, album: tr.album, img: tr.art, dur: tr.dur, albumId: r.albumId };
+    }
+    if ((it.src !== 'ms' && it.src !== 'ma' && it.src !== 'jh' && it.src !== 'pb') || !it.id || it.ctype === 'radio' || isStation(it)) return null;
+    if (it.src === 'jh' && it.jk !== 'track') return null;
+    return { k: stationKey(it), src: it.src, id: it.id, t: it.t, s: it.s, album: it.album, img: it.img, dur: it.dur, ctype: it.ctype,
+      entity: it.src === 'pb' ? it.entity : undefined, albumId: it.src === 'jh' ? it.albumId : undefined };
+  }
+  /** A kept track as a row again. */
+  private _refItem(r: TrackRef): Item {
+    return { src: r.src, id: r.id, t: r.t, s: r.s, album: r.album, img: r.img, dur: r.dur, ctype: r.ctype, entity: r.entity, play: true, ic: 'mdi:music-note', mclass: 'music',
+      ...(r.src === 'jh' ? { jk: 'track' as const, albumId: r.albumId } : {}) };
+  }
+  private _lkRow(): Item { return { src: 'lk', t: this.t('liked'), ic: 'mdi:heart', nav: true }; }
+  private _likeBtn(it: Item, r: TrackRef) {
+    const on = isLiked(this._lk.data, r.k), t = this.t;
+    return html`<button type="button" class="fv lk" aria-pressed=${on ? 'true' : 'false'} title=${t('like')} aria-label="${t('like')} ${it.t}"
+      @click=${(e: Event) => { e.stopPropagation(); void this.setLiked(r, !on); }}>${on ? '♥' : '♡'}</button>`;
+  }
+  /** Adds a track to the user's Liked (`on`) or takes it off (the player's ♡ key too); other cards on the page follow. */
+  async setLiked(r: TrackRef, on: boolean) {
+    let dropped = false;
+    const ok = await this._lk.change((d) => { const x = withLiked(d, r, on, Date.now()); dropped = x.dropped; return x.d; }).then(() => true, () => false);
+    if (!ok) { this._say(this.t('not_saved'), false); return; }
+    const w = window as any;
+    if (dropped && !w.__hifiLikedFull) { w.__hifiLikedFull = true; this._say(this.t('liked_full'), true); }
+    this._lkChanged();
+    window.dispatchEvent(new CustomEvent('hifi-liked-sync', { detail: this }));
+  }
+  /** Another card changed the user's Liked: read it again. */
+  private _onLkSync = (e: Event) => { if ((e as CustomEvent).detail !== this) void this._lk.load().catch(() => null).then(() => this._lkChanged()); };
+  private _lkFill(c: Col) {
+    const l = this._lk.data.items;
+    c.items = l.length ? l.map((r) => this._refItem(r)) : [{ kind: 'msg', t: this.t('liked_empty') }];
+    c.playAll = l.length ? c.parent : undefined;
+  }
+  /** Liked changed: its row appears in Sources after Stations (or goes, unless its column is open); an open Liked column follows. */
+  private _lkChanged() {
+    const c0 = this._cols[0];
+    if (c0) {
+      const has = this._lk.data.items.length > 0, at = c0.items.findIndex((x) => x.src === 'lk');
+      let items = c0.items, sel = c0.sel;
+      if (has && at < 0) {
+        const after = Math.max(...(['queue', 'rec', 'st'] as const).map((s) => c0.items.findIndex((x) => x.src === s))) + 1;
+        items = [...items]; items.splice(after, 0, this._lkRow());
+        if (sel !== undefined && sel >= after) sel++;
+      } else if (!has && at >= 0 && !this._cols.some((c) => c.lk)) {
+        items = items.filter((x) => x.src !== 'lk');
+        if (sel !== undefined && sel > at) sel--;
+      }
+      const lc = this._cols.find((c) => c.lk);
+      if (lc) this._lkFill(lc);
+      this._cols = [{ ...c0, items, sel }, ...this._cols.slice(1)];
+    }
+    this.dispatchEvent(new CustomEvent('hifi-refresh', { bubbles: true, composed: true }));
+  }
+  /**
+   * The track playing, when the card knows it: on This browser the queue's track; on a speaker a track of the list it
+   * was last played from, or of Liked, that the speaker reports.
+   */
+  trackNow(): { k: string; it: TrackRef; on: boolean } | null {
+    const o = this.output;
+    if (!o) return null;
+    let r: TrackRef | null = null;
+    if (o.browser) {
+      const i = WebPlayer.idx;
+      if (i >= 0) r = this._ref({ src: 'wq', qi: i, t: '', play: true });
+    } else {
+      const l = this._last, cands = [...(l?.col?.items || []), ...(l ? [l.it] : []), ...this._lk.data.items.map((x) => this._refItem(x))];
+      const hit = cands.find((x) => this._isNow(x) && this._ref(x));
+      r = hit ? this._ref(hit) : null;
+    }
+    return r ? { k: r.k, it: r, on: isLiked(this._lk.data, r.k) } : null;
+  }
+
+  // ── mixtapes ──
+  private _tpRow(): Item { return { src: 'tp', t: this.t('my_mixtapes'), ic: 'mdi:cassette', nav: true }; }
+  /** A mixtape as a row of My mixtapes: name, tracks and time, the first track's artwork. */
+  private _tapeItem(x: Tape): Item {
+    const secs = x.items.reduce((n, r) => n + (r.dur || 0), 0);
+    return { src: 'tp', id: x.id, t: x.name, s: [this.t('tracks_n', { n: x.items.length }), secs ? fmt(secs) : ''].filter(Boolean).join(' · '),
+      img: x.items.find((r) => r.img)?.img, ic: 'mdi:cassette', nav: true, play: x.items.length > 0 };
+  }
+  private _tapeOf(id?: string) { return this._tp.data.tapes.find((x) => x.id === id); }
+  private _tpFill(c: Col) {
+    if (c.tapes) {
+      const l = this._tp.data.tapes;
+      c.items = l.length ? l.map((x) => this._tapeItem(x)) : [{ kind: 'msg', t: this.t('mixtapes_empty') }];
+      return;
+    }
+    const x = this._tapeOf(c.tape);
+    if (!x) return;
+    c.title = x.name;
+    c.items = x.items.length ? x.items.map((r) => this._refItem(r)) : [{ kind: 'msg', t: this.t('nothing_here') }];
+    c.playAll = x.items.length ? { ...this._tapeItem(x) } : undefined;
+  }
+  /** The mixtapes changed: open mixtape columns follow; a deleted mixtape's column closes. */
+  private _tpChanged() {
+    const gone = this._cols.findIndex((c) => c.tape && !this._tapeOf(c.tape));
+    const cols = gone > 0 ? this._cols.slice(0, gone) : this._cols;
+    cols.forEach((c) => { if (c.tapes || c.tape) this._tpFill(c); });
+    this._cols = [...cols];
+  }
+  private _onTpSync = (e: Event) => { if ((e as CustomEvent).detail !== this) void this._tp.load().catch(() => null).then(() => this._tpChanged()); };
+  /** One change to the mixtapes; other cards on the page follow. */
+  private async _tpDo(f: (d: Tapes) => Tapes) {
+    const ok = await this._tp.change(f).then(() => true, () => false);
+    if (!ok) { this._say(this.t('not_saved'), false); return; }
+    this._tpChanged();
+    window.dispatchEvent(new CustomEvent('hifi-tapes-sync', { detail: this }));
+  }
+  /** Opens the name field in column `ci`, and puts the cursor in it. */
+  private _askName(n: NonNullable<HifiLibrary['_naming']>) {
+    this._menu = undefined;
+    this._naming = n;
+    void this.updateComplete.then(() => (this.renderRoot.querySelector('.nm input') as HTMLInputElement | null)?.focus());
+  }
+  /** The name field was answered (null: cancelled). */
+  private async _nameDone(v: string | null) {
+    const n = this._naming;
+    this._naming = undefined;
+    if (!n || v === null) return;
+    const name = tapeName(v, Date.now(), this.t('lang_code'));
+    if (n.kind === 'rename') { await this._tpDo((d) => renameTape(d, n.id!, name, Date.now())); return; }
+    let id: string | null = null;
+    await this._tp.load().catch(() => null);
+    await this._tpDo((d) => { const r = newTape(d, name, n.refs || [], Date.now()); id = r.id; return r.d; });
+    this._say(id ? this.t('added_to', { name }) : this.t('mixtapes_full'), !!id);
+  }
+  private async _openMenu(ci: number, r: TrackRef, title: string) {
+    await this._tp.load().catch(() => null);
+    this._naming = undefined;
+    this._menu = { ci, r, title };
+  }
+  private async _addTo(id: string, r: TrackRef) {
+    this._menu = undefined;
+    let ok = false;
+    await this._tpDo((d) => { const x = addToTape(d, id, [r], Date.now()); ok = x.ok; return x.d; });
+    this._say(ok ? this.t('added_to', { name: this._tapeOf(id)?.name || '' }) : this.t('mixtapes_full'), ok);
+  }
+  /** First tap: ask once more (4 s). Second tap: the mixtape is deleted. */
+  private _tapeDelete(id: string) {
+    clearTimeout(this._tDelT);
+    if (this._tDel.id !== id || Date.now() >= this._tDel.until) {
+      this._tDel = { id, until: Date.now() + 4000 };
+      this._tDelT = window.setTimeout(() => this.requestUpdate(), 4050);
+      this.requestUpdate();
+      return;
+    }
+    this._tDel = { id: '', until: 0 };
+    void this._tpDo((d) => deleteTape(d, id, Date.now()));
+  }
+  /** This browser's queue as tracks for a mixtape. */
+  private _queueRefs(): TrackRef[] {
+    return WebPlayer.queue.map((_, i) => this._ref({ src: 'wq', qi: i, t: '', play: true })).filter((r): r is TrackRef => !!r);
+  }
+  /** The name field, the add-to-mixtape list, and the keys in a column's head. */
+  private _nameField(ci: number) {
+    const n = this._naming, t = this.t;
+    if (!n || n.ci !== ci) return nothing;
+    const done = (e: Event) => { void this._nameDone(((e.target as HTMLElement).closest('.nm')!.querySelector('input') as HTMLInputElement).value); };
+    return html`<span class="nm"><input type="text" maxlength="60" .value=${n.v || ''} aria-label=${t('mixtape_name')} placeholder=${t('mixtape_name')}
+      @keydown=${(e: KeyboardEvent) => { e.stopPropagation(); if (e.key === 'Enter') done(e); else if (e.key === 'Escape') void this._nameDone(null); }}>
+      <button type="button" class="pa" @click=${done}>${t('save').toLocaleUpperCase('el')}</button>
+      <button type="button" class="pa" @click=${() => { void this._nameDone(null); }}>${t('cancel').toLocaleUpperCase('el')}</button></span>`;
+  }
+  private _menuList(ci: number) {
+    const m = this._menu, t = this.t;
+    if (!m || m.ci !== ci) return nothing;
+    return html`<div class="mn" role="menu" aria-label="${t('add_mixtape')} ${m.title}">
+      <div class="mt">${t('add_mixtape')} · ${m.title}</div>
+      ${this._tp.data.tapes.map((x) => html`<button type="button" role="menuitem" @click=${() => { void this._addTo(x.id, m.r); }}>${x.name}</button>`)}
+      <button type="button" role="menuitem" @click=${() => this._askName({ ci, kind: 'new', refs: [m.r] })}>${t('new_mixtape')}</button>
+      <button type="button" class="mx" aria-label=${t('close')} @click=${() => { this._menu = undefined; }}>✕</button>
+    </div>`;
+  }
+  private _tapeKeys(c: Col, ci: number) {
+    const t = this.t;
+    if (c.tape) {
+      const x = this._tapeOf(c.tape), asking = this._tDel.id === c.tape && Date.now() < this._tDel.until;
+      return html`<button type="button" class="pa" @click=${() => this._askName({ ci, kind: 'rename', id: c.tape, v: x?.name })}>${t('rename').toLocaleUpperCase('el')}</button>
+        <button type="button" class="pa" @click=${() => this._tapeDelete(c.tape!)}>${(asking ? t('delete_mixtape_confirm') : t('delete_mixtape')).toLocaleUpperCase('el')}</button>`;
+    }
+    if (c.parent?.src === 'queue' && this.output?.browser && this._queueRefs().length) {
+      return html`<button type="button" class="pa" @click=${() => this._askName({ ci, kind: 'new', refs: this._queueRefs() })}>${t('save_mixtape').toLocaleUpperCase('el')}</button>`;
+    }
+    return nothing;
+  }
+
   // ── root column ──
   private _acted = false;
   private _pathReady = false;
@@ -745,6 +974,10 @@ export class HifiLibrary extends LitElement {
     if (hist.items.length) items.push(this._histRow());
     this._stP ??= this._stLoad().then(() => this._stChanged());
     if (this._stList().length) items.push(this._stRow());
+    this._lkP ??= this._lk.load().then(() => this._lkChanged(), () => undefined);
+    if (this._lk.data.items.length) items.push(this._lkRow());
+    this._tpP ??= this._tp.load().then(() => this._tpChanged(), () => undefined);
+    items.push(this._tpRow());
     const pins = (this.cfg.folders || []).filter((f) => f?.path);
     if (pins.length) {
       items.push({ kind: 'head', t: this.t('pinned') });
@@ -807,10 +1040,11 @@ export class HifiLibrary extends LitElement {
     if (!items.length) items.push({ kind: 'msg', t: this.t('nothing_here') });
     if (gen !== this._initGen) return;
     // the user may already have opened a pinned folder or searched while sources were being found: keep that
-    if (this._acted && this._cols.length > 1) { const sel = this._cols[0].sel, same = sel !== undefined && this._cols[0].items[sel]?.t === items[sel]?.t; this._cols = [{ ...this._cols[0], items, sel: same ? sel : undefined }, ...this._cols.slice(1)]; this._hereFor = undefined; void this._here(); this._stChanged(); return; }
+    if (this._acted && this._cols.length > 1) { const sel = this._cols[0].sel, same = sel !== undefined && this._cols[0].items[sel]?.t === items[sel]?.t; this._cols = [{ ...this._cols[0], items, sel: same ? sel : undefined }, ...this._cols.slice(1)]; this._hereFor = undefined; void this._here(); this._stChanged(); this._lkChanged(); return; }
     this._cols = [{ title: this.t('sources'), items }];
     this._hereFor = undefined; void this._here();
     this._stChanged();   // the stations may have been read meanwhile
+    this._lkChanged();
     if (this._acted) { this._pathReady = true; return; }
     // where the browser was last time (also after a reload), otherwise the start folder
     const path = this._load<Saved[]>(':path', []);
@@ -870,6 +1104,15 @@ export class HifiLibrary extends LitElement {
     } else if (it.src === 'st') {
       nc.st = true; nc.solo = true; nc.wide = true;
       this._stFill(nc);
+    } else if (it.src === 'lk') {
+      nc.lk = true; nc.wide = true;
+      await this._lk.load().catch(() => null);
+      this._lkFill(nc);
+    } else if (it.src === 'tp') {
+      nc.wide = true;
+      if (it.id) nc.tape = it.id; else nc.tapes = true;
+      await this._tp.load().catch(() => null);
+      this._tpFill(nc);
     } else if (it.src === 'rec') {
       nc.hist = this._hView; nc.solo = true; nc.wide = true;
       await this._hist.load().catch(() => null);
@@ -1007,6 +1250,20 @@ export class HifiLibrary extends LitElement {
     const out = this.output, t = this.t;
     if (!out || !this.hass) return;
     if (it.src === 'wq') { WebPlayer.jump(it.qi!); this._refreshQueue(); return; }
+    // Liked: the whole list (Play all, Shuffle), or from the row tapped
+    if (!enqueue && (it.src === 'lk' || (col?.lk && !it.nav))) {
+      this._last = { it, col, order };
+      const i = it.src === 'lk' ? 0 : Math.max(0, col!.items.indexOf(it));
+      await this._playList(this._lk.data.items, order, i, it.src === 'lk' ? it.t : col!.title);
+      return;
+    }
+    // a mixtape: the whole of it, or from the row tapped
+    if (!enqueue && ((it.src === 'tp' && it.id) || (col?.tape && !it.nav))) {
+      const x = this._tapeOf(it.src === 'tp' ? it.id : col!.tape);
+      this._last = { it, col, order };
+      if (x) await this._playList(x.items, order, it.src === 'tp' ? 0 : Math.max(0, col!.items.indexOf(it)), x.name);
+      return;
+    }
     // another speaker's preset, or a Music Assistant station on a speaker outside Music Assistant: the same station from Radio Browser
     if ((it.src === 'pb' && it.dev && it.entity !== out.entity) || (it.src === 'ma' && it.ctype === 'radio' && !out.ma && !out.browser)) {
       const f = await findStation(it.t, it.img, this._haRadio(), this._countries()).catch(() => null);
@@ -1106,6 +1363,73 @@ export class HifiLibrary extends LitElement {
     await this.hass!.callService('media_player', 'play_media', { entity_id: twin, media_content_id: `play ${it.t}`, media_content_type: 'custom' });
     this._sent(it.t, false, `${this.outName} (Alexa)`, twin);
   }
+  /** A JellyHA track for this browser's queue (its address is fetched again when it runs out). */
+  private _jhQ(x: Item): Track {
+    return { id: x.id, fmt: x.fmt, url: x.url!, title: x.t, artist: x.s, album: x.album, art: x.img, dur: x.dur,
+      refresh: x.albumId ? () => this._jhRefresh(x) : undefined, ref: x.albumId ? { src: 'jh', id: x.id!, albumId: x.albumId } : undefined };
+  }
+  /** A track of a list, ready for this browser's queue (null when it can't play here). */
+  private async _listTrack(x: Item): Promise<Track | null> {
+    if (x.src === 'ms') return this._resolve(x);
+    if (x.src !== 'jh') return null;
+    // a kept track has no address (it would have run out): it is fetched now
+    if (!x.url) await this._jhRefresh(x).catch(() => undefined); else await this._jhFreshen([x]);
+    return x.url ? this._jhQ(x) : null;
+  }
+  /**
+   * Plays one of the user's lists (Liked, a mixtape) from track `start`, in order or shuffled, on the chosen output.
+   * `title`: the list's name, for the messages.
+   */
+  private async _playList(refs: TrackRef[], order: 'shuffle' | 'inorder' | undefined, start: number, title: string) {
+    const out = this.output, t = this.t;
+    if (!out || !this.hass) return;
+    const items = refs.map((r) => this._refItem(r)), mix = order === 'shuffle';
+    const ok = items.map((x, i) => ({ x, i })).filter(({ i }) => canPlay(refs[i], out));
+    // nothing here can play: say so, and leave what is playing alone
+    if (!ok.length) { this._say(t('none_playable', { output: this.outName }), false); return; }
+    const skipped = items.length - ok.length;
+    const g = ++this._playGen, stale = () => g !== this._playGen;
+    if (out.browser) {
+      if (order) WebPlayer.setShuffle(mix);
+      let s = Math.max(0, ok.findIndex(({ i }) => i >= start));
+      if (mix) s = Math.floor(Math.random() * ok.length);
+      let first: Track | null = null;
+      while (!first && s < ok.length) { first = await this._listTrack(ok[s].x); if (stale()) return; if (!first) s++; }
+      if (!first) { this._say(t('cant_play', { output: this.outName, title, error: t('browser_cant') }), false); return; }
+      first.ord = ok[s].i;
+      const gen = WebPlayer.load([first]);
+      this._watch(gen, title);
+      const rest = ok.filter((_, j) => j !== s && (WebPlayer.shuffle || j > s));
+      void (async () => { for (const { x, i } of rest) { if (gen !== WebPlayer.gen) return; const tr = await this._listTrack(x); if (tr) WebPlayer.append(gen, { ...tr, ord: i }, true); } })();
+      this._say(skipped ? t('skipped_n', { n: skipped, output: this.outName }) : t(mix ? 'shuffling_on' : 'playing_on', { output: this.outName, title }), !skipped);
+      return;
+    }
+    // speakers: our order (shuffled here, or from the row tapped); the first replaces what plays, the rest are added
+    // when the speaker has a queue, each by its own route
+    let list = ok.map(({ x }) => x);
+    if (mix) list = shuffled(list);
+    else list = list.slice(Math.max(0, ok.findIndex(({ i }) => i >= start)));
+    const queue = !!this.caps?.enqueue || !!out.ma;
+    const send = async (x: Item, e: 'replace' | 'add') => {
+      if (x.src === 'ma') return this.hass!.callService('music_assistant', 'play_media', { media_id: x.id, media_type: x.ctype || 'track', enqueue: e }, { entity_id: out.entity });
+      if (x.src === 'jh' && e === 'replace') return this.hass!.callService('jellyha', 'play_music', { entity_id: out.entity, item_id: x.id });
+      if (e === 'add' && !this.caps?.enqueue) return;   // would replace what plays
+      let id = x.id;
+      if (x.src === 'jh') { const tr = await this._listTrack(x); if (!tr || stale()) return; id = tr.url; }
+      return this.hass!.callService('media_player', 'play_media', {
+        entity_id: out.entity, media_content_id: id, media_content_type: x.ctype || 'music', ...(this.caps?.enqueue ? { enqueue: e } : {}),
+      });
+    };
+    try {
+      if (this.caps?.shuffle && order) await this.hass.callService('media_player', 'shuffle_set', { entity_id: out.entity, shuffle: false }).catch(() => {});
+      await send(list[0], 'replace');
+      if (stale()) return;
+      this._say(skipped ? t('skipped_n', { n: skipped, output: this.outName }) : t(mix ? 'shuffling_on' : 'playing_on', { output: this.outName, title }), !skipped);
+      if (queue) for (const x of list.slice(1)) { if (stale()) break; await send(x, 'add').catch(() => undefined); }
+    } catch (e: any) {
+      this._say(t('cant_play', { output: this.outName, title, error: String(e?.message || e) }), false);
+    }
+  }
   private async _playJH(it: Item, enqueue: 'next' | 'add' | undefined, col?: Col, order?: 'shuffle' | 'inorder') {
     const out = this.output!, t = this.t, name = this.outName, mix = order === 'shuffle';
     let tracks: Item[] = [], start = 0;
@@ -1119,8 +1443,7 @@ export class HifiLibrary extends LitElement {
     }
     if (out.browser) {
       await this._jhFreshen(enqueue && it.jk === 'track' ? [it] : tracks);
-      const q = (x: Item): Track => ({ id: x.id, fmt: x.fmt, url: x.url!, title: x.t, artist: x.s, album: x.album, art: x.img, dur: x.dur,
-        refresh: x.albumId ? () => this._jhRefresh(x) : undefined, ref: x.albumId ? { src: 'jh', id: x.id!, albumId: x.albumId } : undefined });
+      const q = (x: Item) => this._jhQ(x);
       let list = tracks.filter((x) => x.url);
       if (!list.length) throw new Error(t('browser_cant'));
       if (enqueue) { WebPlayer.append(WebPlayer.gen, q(it.jk === 'track' ? it : list[0])); this._say(t('queued_on', { output: name, title: it.t }), true); return; }
@@ -1297,7 +1620,10 @@ export class HifiLibrary extends LitElement {
           <button type="button" class="pa" @click=${() => this._histClear()}>${(Date.now() < this._hClear ? t('clear_history_confirm') : t('clear_history')).toLocaleUpperCase('el')}</button>` : nothing}
         ${c.playAll ? html`<button type="button" class="pa" title=${t('play_all')} @click=${() => this._play(c.playAll!, undefined, c, 'inorder')}>▶ ${t('play_all').toLocaleUpperCase('el')}</button>
           <button type="button" class="pa" title=${t('shuffle_play')} aria-label="${t('shuffle_play')} ${c.title}" @click=${() => this._play(c.playAll!, undefined, c, 'shuffle')}>⇄ ${t('shuffle').toLocaleUpperCase('el')}</button>` : nothing}
+        ${ci ? this._tapeKeys(c, ci) : nothing}
+        ${this._nameField(ci)}
       </div>
+      ${this._menuList(ci)}
       <div class="rows" @scroll=${(e: Event) => { const r = e.target as HTMLElement; if (c.paged?.more && r.scrollTop + r.clientHeight > r.scrollHeight - 80) void this._more(c); }}>
         ${c.loading ? html`<div class="msg">${t('loading')}</div>` : c.err ? html`<div class="msg">${t('could_not_load', { error: c.err })}</div>`
           : !c.items.length ? html`<div class="msg">${t('nothing_here')}</div>`
@@ -1313,10 +1639,16 @@ export class HifiLibrary extends LitElement {
                   <button type="button" class="rq" title=${t('move_up')} aria-label="${t('move_up')} ${it.t}" ?disabled=${it.qi! <= WebPlayer.idx + 1} @click=${(e: Event) => this._qAct(e, () => WebPlayer.move(it.qi!, -1))}>↑</button>
                   <button type="button" class="rq" title=${t('move_down')} aria-label="${t('move_down')} ${it.t}" ?disabled=${it.qi! >= WebPlayer.queue.length - 1} @click=${(e: Event) => this._qAct(e, () => WebPlayer.move(it.qi!, 1))}>↓</button>`}
                   <button type="button" class="rq" title=${t('remove')} aria-label="${t('remove')} ${it.t}" @click=${(e: Event) => this._qAct(e, () => WebPlayer.remove(it.qi!))}>✕</button></span>`
+                : c.tape ? ((id: string, n: number, k: string) => html`<span class="acts qa"><button type="button" class="rp" title=${t('play')} aria-label="${t('play')} ${it.t}" @click=${(e: Event) => { e.stopPropagation(); void this._play(it, undefined, c); }}>▶</button>
+                  <button type="button" class="rq" title=${t('move_up')} aria-label="${t('move_up')} ${it.t}" ?disabled=${ri === 0} @click=${(e: Event) => { e.stopPropagation(); void this._tpDo((d) => moveInTape(d, id, ri, k, -1, Date.now())); }}>↑</button>
+                  <button type="button" class="rq" title=${t('move_down')} aria-label="${t('move_down')} ${it.t}" ?disabled=${ri >= n - 1} @click=${(e: Event) => { e.stopPropagation(); void this._tpDo((d) => moveInTape(d, id, ri, k, 1, Date.now())); }}>↓</button>
+                  <button type="button" class="rq" title=${t('remove')} aria-label="${t('remove')} ${it.t}" @click=${(e: Event) => { e.stopPropagation(); void this._tpDo((d) => removeFromTape(d, id, ri, k, Date.now())); }}>✕</button></span>`)(c.tape, c.items.length, this._ref(it)?.k || '')
                 : ci && it.play ? html`<span class="acts"><button type="button" class="rp" title=${t('play')} aria-label="${t('play')} ${it.t}" @click=${(e: Event) => { e.stopPropagation(); void this._play(it, undefined, c); }}>▶</button>
+                  ${((r) => (r ? html`<button type="button" class="rq" title=${t('add_mixtape')} aria-label="${t('add_mixtape')} ${it.t}" @click=${(e: Event) => { e.stopPropagation(); void this._openMenu(ci, r, it.t); }}><ha-icon icon="mdi:playlist-plus"></ha-icon></button>` : nothing))(this._isSt(it, c) ? null : this._ref(it))}
                   ${(it.src !== 'jh' && this.caps?.enqueue) || (it.src === 'ma' && this.output?.ma) || (it.src === 'jh' && this.output?.browser) ? html`<button type="button" class="rq" title=${t('play_next')} aria-label="${t('play_next')} ${it.t}" @click=${(e: Event) => { e.stopPropagation(); void this._play(it, 'next', c); }}>⤵</button>
                   <button type="button" class="rq" title=${t('add_queue')} aria-label="${t('add_queue')} ${it.t}" @click=${(e: Event) => { e.stopPropagation(); void this._play(it, 'add', c); }}>+</button>` : nothing}</span>` : nothing}
                 ${ci && this._isSt(it, c) ? this._heart(it) : nothing}
+                ${((r) => (r ? this._likeBtn(it, r) : nothing))(ci && !c.hist && !this._isSt(it, c) ? this._ref(it) : null)}
                 ${this.quality && it.fmt?.codec && !it.nav ? html`<span class="qt" title=${[it.fmt.codec, ...formatBadges(it.fmt)].join(' · ')}>${it.fmt.codec}${it.fmt.hires ? html`<b>HR</b>` : nothing}</span>` : nothing}
                 ${it.dur ? html`<span class="rd">${fmt(it.dur)}</span>` : it.nav ? html`<span class="rc">›</span>` : nothing}
               </div>`)}
@@ -1360,6 +1692,14 @@ button:focus-visible,.r:focus-visible,input:focus-visible{outline:2px solid #7dd
 .ct{flex:1;min-width:0;font-size:10px;letter-spacing:.12em;color:#8f8f8f;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cn{font-size:9px;color:#5f5f5f}
 .fv{font-size:15px;line-height:1;color:var(--acc);padding:2px 6px;flex:none}
+.rq ha-icon{--mdc-icon-size:14px;display:flex}
+.nm{display:flex;align-items:center;gap:6px;flex:1 1 180px;min-width:0}
+.nm input{flex:1;min-width:0;font:inherit;font-size:13px;color:inherit;background:transparent;border:1px solid color-mix(in srgb,currentColor 40%,transparent);border-radius:6px;padding:4px 8px}
+.mn{display:flex;flex-direction:column;gap:2px;margin:0 8px 6px;padding:6px;border-radius:10px;position:relative;box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 18%,transparent);background:color-mix(in srgb,currentColor 5%,transparent)}
+.mn .mt{font-size:11px;opacity:.7;padding:2px 26px 4px 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mn button{text-align:left;padding:7px 8px;border-radius:6px;font-size:13px}
+.mn button:hover,.mn button:focus-visible{background:color-mix(in srgb,currentColor 12%,transparent)}
+.mn .mx{position:absolute;top:4px;right:4px;padding:4px 7px;font-size:11px}
 .fv[aria-pressed="false"]{color:#8b949e}
 .lt .fv[aria-pressed="false"]{color:var(--secondary-text-color,#6b7280)}
 .pa{border:1px solid var(--acc);color:var(--acc);border-radius:12px;font-size:9px;letter-spacing:.1em;padding:3px 8px;white-space:nowrap}

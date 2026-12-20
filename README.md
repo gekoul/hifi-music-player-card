@@ -17,7 +17,7 @@ A Home Assistant dashboard card with eight hi-fi themes, automatic player discov
 - **Song on air**: a station playing on This browser shows the song it sends (where the station allows a web page to ask), as speakers already do.
 - **Radio mode**: when a live stream gives no real audio levels, the meters show real stream information instead of staying dark: buffer health, bitrate, station, clock and time on air.
 - **Echo speakers**: radio through Alexa when Music Assistant's Alexa skill isn't set up, with a clear notice about it.
-- **Speakers**: play on several speakers together, or move the music to another speaker. **Up next** shows the queue. **♡** adds the playing track to Music Assistant favourites, or the playing station to your **Stations**.
+- **Speakers**: play on several speakers together, or move the music to another speaker. **Up next** shows the queue. **♡** adds the playing track to your **Liked** (and Music Assistant favourites), or the playing station to your **Stations**. **My mixtapes**: your own lists of tracks from any source.
 - Lays itself out for any width: wide, compact (tablets) and mini (phones), with tap areas of at least 44 px on tablets and phones.
 - Dark and light colours in every theme. Visual editor with a **Basic** page. English, Greek, German, French, Spanish and Italian. Keyboard and screen-reader friendly.
 
@@ -210,6 +210,8 @@ YAML reference. All of it is also in the editor.
 
 - Open it with the **Library** bar under the player. It plays on the output shown on the right of the bar.
 - It opens where you left it, also after a reload. **History** at the top of Sources lists the albums, folders, playlists and stations you played: **Recent** (last played first), **This week** and **This month** (most played first), each with its number of plays and when it was last played. It is kept with your Home Assistant user, so it is the same on your phone, tablet and computer and on every card; another user has their own. Only what is started from the card counts (a track counts as its album or folder). When Home Assistant can't be reached, plays are kept in this browser and added later. **Clear history** empties it (tap twice). **Stations**, below it, lists your favourite stations from every source (Music Assistant, Radio Browser, a speaker's presets), each with its logo and where it came from; a ♡ on any station row adds or removes it. It is kept with your Home Assistant user too, and Music Assistant's own station favourites join it.
+- **Liked** lists the tracks you liked with the ♡ on a track row (folders, Jellyfin, Music Assistant, a speaker's library, search, Up next), newest first, up to 1,000. **My mixtapes** holds your own lists: **Save as mixtape** on This browser's Up next, or the add key on a track row (into a mixtape, or a new one). Inside a mixtape: ▶, ↑ ↓, ✕, **Rename** and **Delete** (tap twice). Up to 50 mixtapes and 3,000 tracks in all. Both are kept with your Home Assistant user, like History.
+- Play all, Shuffle or a row's ▶ in Liked or a mixtape play on the selected output what it can: This browser plays folder and Jellyfin tracks; a Music Assistant player also Music Assistant tracks; any speaker its own library. The rest are skipped, and the card says how many. Saving into Music Assistant or Jellyfin playlists isn't possible through Home Assistant, so mixtapes live in the card.
 - Fold away groups of Sources you don't use by clicking their heading; the card remembers it.
 - Click a folder, album or playlist to open it in the next column; click a track to play it.
 - Hover a row for **▶** (play), **⤵** (play next) and **+** (add to queue). Play next and the queue appear when the player supports them. On touch screens ▶ is always shown, also on album and folder rows, so they play without opening them.
@@ -232,7 +234,7 @@ The **⧉ Speakers** button next to the outputs (it shows only when there is som
 
 ## Favourites
 
-On Music Assistant players the card shows **♡** (a heart above the title in Streamer, a FAVOURITE / FAV key in VU Console, Helm and Reel Deck). It adds the playing track or station to Music Assistant's favourites, through the player's *Favorite current song* button, and turns into **♥**. For a station the card knows (played from the card, or in your Stations), on any speaker, ♡ adds it to or removes it from your **Stations** instead.
+On Music Assistant players the card shows **♡** (a heart above the title in Streamer, a FAVOURITE / FAV key in VU Console, Helm and Reel Deck). It adds the playing track or station to Music Assistant's favourites, through the player's *Favorite current song* button, and turns into **♥**. For a station the card knows (played from the card, or in your Stations), on any speaker, ♡ adds it to or removes it from your **Stations** instead. For a track the card knows (played from the card, or in Liked), ♡ adds it to your **Liked** and, on a Music Assistant player, to Music Assistant's favourites too; ♥ takes it off Liked only (Home Assistant can't remove a Music Assistant favourite).
 
 ### How it finds your music
 

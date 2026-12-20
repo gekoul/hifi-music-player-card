@@ -326,6 +326,14 @@ export class HifiMusicPlayerCard extends LitElement {
       // a station the card knows: added to or removed from the user's stations
       const stn = this._stationNow(o, a), lib = this._lib() as (HTMLElement & { setStation?(k: string, it: unknown, on: boolean): Promise<void> }) | null;
       if (stn && lib?.setStation) { void lib.setStation(stn.k, stn.it, !stn.on).then(() => { this._tick++; }); return; }
+      // a track the card knows: the user's Liked, and on a Music Assistant player also its favourites (which can't be taken back)
+      const trk = this._trackNow(o), ll = lib as (HTMLElement & { setLiked?(r: unknown, on: boolean): Promise<void> }) | null;
+      if (trk && ll?.setLiked) {
+        void ll.setLiked(trk.it, !trk.on).then(() => { this._tick++; });
+        const fb = this._favBtn(o);
+        if (!trk.on && fb) void this.hass!.callService('button', 'press', { entity_id: fb });
+        return;
+      }
       const b = this._favBtn(o); if (!b) return;
       void this.hass!.callService('button', 'press', { entity_id: b });
       this._favKey = `${o.entity}|${a.media_title}`; this._tick++;
@@ -469,6 +477,12 @@ export class HifiMusicPlayerCard extends LitElement {
     if (!o || this._dur || (this._state !== 'playing' && this._state !== 'paused')) return null;
     const lib = this._lib() as (HTMLElement & { stationNow?(texts: unknown[]): { k: string; it: unknown; on: boolean } | null }) | null;
     return lib?.stationNow?.([a.media_title, a.media_artist, a.media_album_name, a.media_channel, a.source]) ?? null;
+  }
+  /** The track playing on `o`, when the library knows it (played from the card, or in Liked). */
+  private _trackNow(o: Output | undefined): { k: string; it: unknown; on: boolean } | null {
+    if (!o || (this._state !== 'playing' && this._state !== 'paused')) return null;
+    const lib = this._lib() as (HTMLElement & { trackNow?(): { k: string; it: unknown; on: boolean } | null }) | null;
+    return lib?.trackNow?.() ?? null;
   }
   /** The logo of one of the user's stations, when it is the one playing. */
   private _stationLogo(a: Record<string, any>): string | undefined {
@@ -768,7 +782,8 @@ export class HifiMusicPlayerCard extends LitElement {
       chips, short: live ? t('live').toLocaleUpperCase('el') : o?.browser ? 'BROWSER' : (an.length > 9 ? an.split(/\s+/).map((w) => w[0]).join('') : an).toLocaleUpperCase('el'),
       ...this._phaseVM(o),
       speakers: this._spkAvail(o), openSpeakers: () => { this._spk = true; },
-      ...((stn) => (stn ? { fav: true, faved: stn.on } : { fav: !!this._favBtn(o), faved: !!o && this._favKey === `${o.entity}|${a.media_title}` }))(this._stationNow(o, a)),
+      ...((stn) => (stn ? { fav: true, faved: stn.on } : ((trk) => (trk ? { fav: true, faved: trk.on }
+        : { fav: !!this._favBtn(o), faved: !!o && this._favKey === `${o.entity}|${a.media_title}` }))(this._trackNow(o))))(this._stationNow(o, a)),
       caps: controlCaps(this._caps(o), a), shuffle: !!a.shuffle, repeat: String(a.repeat || 'off'), muted: !!a.is_volume_muted,
       light: this._light, brand: this._config.brand || '', model: this._config.model || '',
       show: this._show, themeSwitch: this._show('theme_switch'), theme: this._theme, skip: this._skip(),

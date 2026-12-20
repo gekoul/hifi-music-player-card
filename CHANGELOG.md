@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.11.0 — 2026-12-20
+
+- **Liked.** A ♡ on every track row (folders, Jellyfin, Music Assistant, a speaker's library, search, Up next) adds the track to **Liked**, at the top of the library; tap ♥ to take it off. Newest first, up to 1,000 tracks (the oldest drops off, and the card says so once).
+- **The player's ♡ for a track the card knows** (played from the card, or in Liked): it adds the track to Liked and, on a Music Assistant player, also to Music Assistant's favourites; ♥ takes it off Liked only (Home Assistant can't remove a Music Assistant favourite). The heart shows whether the track is in Liked. Stations work as before; for a track the card doesn't know, ♡ adds it to Music Assistant's favourites, as before.
+- **My mixtapes.** Your own lists of tracks from any source: **Save as mixtape** on This browser's Up next, or the add key on a track row (into a mixtape, or a new one). Inside a mixtape: ▶, ↑ ↓, ✕, **Rename** and **Delete** (tap twice). Each mixtape row shows its tracks, time and the first track's artwork. Up to 50 mixtapes and 3,000 tracks in all; a name is cut to 60 characters, and an empty one becomes the date and time.
+- **Playing a list.** Play all, Shuffle and a row's ▶ (from that row on) play on the selected output what it can: This browser plays folder and Jellyfin tracks, a Music Assistant player also Music Assistant tracks, a speaker its own library. The card says how many it skipped; when nothing can play it says so and the music playing goes on. Jellyfin addresses are fetched fresh before they play.
+- Liked and My mixtapes are kept with your Home Assistant user, like History and Stations, so each person has their own on every device (in this browser while Home Assistant can't be reached).
+
 ## 1.10.0 — 2026-12-19
 
 - **The song a station sends, on This browser.** While a station plays in the browser, the card asks the station every 30 seconds for the song it is playing: from the stream itself, or else from the server's status page. The song becomes the title, with the station on the line under it; it also shows in radio mode, on the phone's lock screen and in the wall view. Only what the station sends is shown, never a guess; text that is just the station's name is left out. Many stations don't let a web page ask, so they keep showing only their name (in a test of 39 popular stations, about one in four gave the song). On speakers nothing changes: Music Assistant already reports the song.
