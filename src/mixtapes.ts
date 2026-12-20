@@ -96,6 +96,17 @@ export const removeFromTape = (d: Tapes, id: string, i: number, now: number): Ta
 
 export const deleteTape = (d: Tapes, id: string, now: number): Tapes => ({ v: 1, t: now, tapes: d.tapes.filter((x) => x.id !== id) });
 
+/**
+ * Whether a kept track can play on an output: This browser plays folder and Jellyfin tracks; Music Assistant tracks
+ * need a Music Assistant player; a speaker's own library plays only on that speaker.
+ */
+export function canPlay(r: TrackRef, out: { browser?: boolean; ma?: boolean; entity?: string }): boolean {
+  if (out.browser) return r.src === 'ms' || r.src === 'jh';
+  if (r.src === 'ma') return !!out.ma;
+  if (r.src === 'pb') return !!r.entity && r.entity === out.entity;
+  return true;
+}
+
 type Ws = (m: Record<string, unknown>) => Promise<any>;
 interface Ls { get(k: string): string | null; set(k: string, v: string): void; del(k: string): void }
 

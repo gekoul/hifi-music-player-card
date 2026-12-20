@@ -105,3 +105,84 @@ test('past the limits nothing is added and the card says why', async ({ page }) 
   await expect.poll(() => toast(page)).toContain('Mixtapes are full');
   expect((await tapes(page))?.tapes?.length).toBe(50);
 });
+
+// ── playing a list ──
+const J = { k: 'jh|t1', src: 'jh', id: 't1', t: 'So Far Away', albumId: 'a3' };
+const M = { k: 'ma|library://track/9', src: 'ma', id: 'library://track/9', t: 'Romeo and Juliet', ctype: 'track' };
+const output = (page: Page, name: string) => page.evaluate((n) => [...(window as any).el.shadowRoot.querySelectorAll('.ob')].find((b: any) => b.textContent.includes(n)).click(), name);
+const sent = (page: Page) => page.evaluate(() => (window as any).calls.filter((c: any[]) => c[0] !== 'ws' && ['play_media', 'play_music'].includes(c[1]))
+  .map((c: any[]) => [`${c[0]}.${c[1]}`, c[2].media_id || c[2].media_content_id || c[2].item_id, c[2].enqueue ?? null]));
+const queue = (page: Page) => page.evaluate(() => (window as any).__hifiWebPlayer.queue.map((x: any) => x.url));
+async function playTape(page: Page, items: unknown[], speaker: string, key: RegExp = /play all/i, cfg: Record<string, unknown> = {}) {
+  await seed(page, [tape('m1', 'Mixed', items)]);
+  await load(page, cfg);
+  await output(page, speaker);
+  await openLibrary(page);
+  await clickRow(page, 0, 'My mixtapes');
+  await clickRow(page, 1, 'Mixed');
+  await page.evaluate(() => { (window as any).calls.length = 0; });
+  expect(await press(page, key)).toBe('ok');
+}
+
+test('on This browser a list plays what it can and says how many it skipped', async ({ page }) => {
+  await playTape(page, [A, B, J, M], 'browser');
+  await expect.poll(() => queue(page)).toEqual([expect.stringMatching(/\/media\/local\/x\.mp3$/), expect.stringMatching(/\/media\/local\/x\.mp3$/), expect.stringMatching(/\/api\/jellyha\/stream\/x\/t1$/)]);
+  await expect.poll(() => toast(page)).toContain("1 tracks can't play on This browser");
+});
+
+test('a Jellyfin track kept without a working address gets a fresh one before it plays', async ({ page }) => {
+  await playTape(page, [{ ...J, img: undefined }], 'browser');
+  await expect.poll(() => queue(page)).toEqual([expect.stringMatching(/\/api\/jellyha\/stream\/x\/t1$/)]);
+  expect(await page.evaluate(() => (window as any).calls.some((c: any[]) => c[0] === 'ws' && c[2]?.domain === 'jellyha' && c[2]?.service_data?.parent_id === 'a3'))).toBe(true);
+});
+
+test('on a Music Assistant speaker: the first replaces, the rest are added, each by its own route', async ({ page }) => {
+  await playTape(page, [A, B, J, M], 'WiiM Attic');
+  await expect.poll(() => sent(page)).toEqual([
+    ['media_player.play_media', 'ms/ds/1', 'replace'],
+    ['media_player.play_media', 'ms/ds/2', 'add'],
+    ['media_player.play_media', expect.stringMatching(/\/api\/jellyha\/stream\/x\/t1$/), 'add'],
+    ['music_assistant.play_media', 'library://track/9', 'add'],
+  ]);
+});
+
+test('a Jellyfin track first on a speaker plays through JellyHA', async ({ page }) => {
+  await playTape(page, [J, A], 'WiiM Attic');
+  await expect.poll(() => sent(page)).toEqual([['jellyha.play_music', 't1', null], ['media_player.play_media', 'ms/ds/1', 'add']]);
+});
+
+test('a speaker without a queue gets only the first track it can play', async ({ page }) => {
+  await playTape(page, [M, A, B], 'Plex', /play all/i, { discovery: { also: ['media_player.plex_office'] } });
+  await expect.poll(() => sent(page)).toEqual([['media_player.play_media', 'ms/ds/1', null]]);
+  await expect.poll(() => toast(page)).toContain("1 tracks can't play on Plex");
+});
+
+test('Shuffle on a speaker sends every track, in a shuffled order', async ({ page }) => {
+  await page.addInitScript(() => { let s = 7; Math.random = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; });
+  const many = Array.from({ length: 8 }, (_, i) => ref(i + 1, `Track ${i + 1}`));
+  await playTape(page, many, 'WiiM Attic', /^⇄/);
+  await expect.poll(async () => (await sent(page)).length).toBe(8);
+  const ids = (await sent(page)).map((c: any[]) => c[1]);
+  expect([...ids].sort()).toEqual(many.map((x) => x.id).sort());
+  expect(ids).not.toEqual(many.map((x) => x.id));
+  expect((await sent(page)).map((c: any[]) => c[2])).toEqual(['replace', ...Array(7).fill('add')]);
+});
+
+test('a list where nothing can play says so, and the music playing goes on', async ({ page }) => {
+  await page.goto('/test/harness.html');
+  await playTape(page, [M], 'browser');
+  await expect.poll(() => toast(page)).toContain("None of these tracks can play on This browser");
+  expect(await sent(page)).toEqual([]);
+  expect(await page.evaluate(() => (window as any).calls.filter((c: any[]) => /stop|clear/.test(c[1])).length)).toBe(0);
+});
+
+test("a row's play key starts the list from that row", async ({ page }) => {
+  await seed(page, [tape('m1', 'Mixed', [A, B, C])]);
+  await load(page);
+  await openLibrary(page);
+  await clickRow(page, 0, 'My mixtapes');
+  await clickRow(page, 1, 'Mixed');
+  await page.evaluate(() => { (window as any).calls.length = 0; });
+  expect(await rowKey(page, 2, 'Walk of Life', 'Play')).toBe('ok');
+  await expect.poll(() => sent(page)).toEqual([['media_player.play_media', 'ms/ds/2', 'replace'], ['media_player.play_media', 'ms/ds/3', 'add']]);
+});

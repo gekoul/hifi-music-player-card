@@ -14,7 +14,7 @@ import { adoptCss, codeOf } from './themes/loader';
 import { needsFresh } from './signed';
 import { StationStore, findStation, initials, isOn, isStation, listed, stationKey, type SEntry } from './stations';
 import {
-  LIKED_KEY, TAPES_KEY, UserList, addToTape, deleteTape, isLiked, moveInTape, newTape, removeFromTape, renameTape, tapeName, validLiked, validTapes, withLiked,
+  LIKED_KEY, TAPES_KEY, UserList, addToTape, canPlay, deleteTape, isLiked, moveInTape, newTape, removeFromTape, renameTape, tapeName, validLiked, validTapes, withLiked,
   type Liked, type Tape, type Tapes, type TrackRef,
 } from './mixtapes';
 
@@ -1366,7 +1366,8 @@ export class HifiLibrary extends LitElement {
   private async _listTrack(x: Item): Promise<Track | null> {
     if (x.src === 'ms') return this._resolve(x);
     if (x.src !== 'jh') return null;
-    await this._jhFreshen([x]);
+    // a kept track has no address (it would have run out): it is fetched now
+    if (!x.url) await this._jhRefresh(x).catch(() => undefined); else await this._jhFreshen([x]);
     return x.url ? this._jhQ(x) : null;
   }
   /**
@@ -1377,10 +1378,12 @@ export class HifiLibrary extends LitElement {
     const out = this.output, t = this.t;
     if (!out || !this.hass) return;
     const items = refs.map((r) => this._refItem(r)), mix = order === 'shuffle';
+    const ok = items.map((x, i) => ({ x, i })).filter(({ i }) => canPlay(refs[i], out));
+    // nothing here can play: say so, and leave what is playing alone
+    if (!ok.length) { this._say(t('none_playable', { output: this.outName }), false); return; }
+    const skipped = items.length - ok.length;
     this._playGen++;
     if (out.browser) {
-      const ok = items.map((x, i) => ({ x, i })).filter(({ x }) => x.src === 'ms' || x.src === 'jh');
-      if (!ok.length) { this._say(t('none_playable', { output: this.outName }), false); return; }
       if (order) WebPlayer.setShuffle(mix);
       let s = Math.max(0, ok.findIndex(({ i }) => i >= start));
       if (mix) s = Math.floor(Math.random() * ok.length);
@@ -1392,13 +1395,35 @@ export class HifiLibrary extends LitElement {
       this._watch(gen, title);
       const rest = ok.filter((_, j) => j !== s && (WebPlayer.shuffle || j > s));
       void (async () => { for (const { x, i } of rest) { if (gen !== WebPlayer.gen) return; const tr = await this._listTrack(x); if (tr) WebPlayer.append(gen, { ...tr, ord: i }, true); } })();
-      const skipped = items.length - ok.length;
       this._say(skipped ? t('skipped_n', { n: skipped, output: this.outName }) : t(mix ? 'shuffling_on' : 'playing_on', { output: this.outName, title }), !skipped);
       return;
     }
-    // speakers: the first track the speaker can play, as a single row
-    const first = items.find((x) => x.src !== 'pb' || x.entity === out.entity);
-    if (first) await this._play(first);
+    // speakers: our order (shuffled here, or from the row tapped); the first replaces what plays, the rest are added
+    // when the speaker has a queue, each by its own route
+    let list = ok.map(({ x }) => x);
+    if (mix) list = shuffled(list);
+    else list = list.slice(Math.max(0, ok.findIndex(({ i }) => i >= start)));
+    const queue = !!this.caps?.enqueue || !!out.ma;
+    this._last = { it: list[0], col: { title, items: list } as Col };
+    const send = async (x: Item, e: 'replace' | 'add') => {
+      if (x.src === 'ma') return this.hass!.callService('music_assistant', 'play_media', { media_id: x.id, media_type: x.ctype || 'track', enqueue: e }, { entity_id: out.entity });
+      if (x.src === 'jh' && e === 'replace') return this.hass!.callService('jellyha', 'play_music', { entity_id: out.entity, item_id: x.id });
+      if (e === 'add' && !this.caps?.enqueue) return;   // would replace what plays
+      let id = x.id;
+      if (x.src === 'jh') { const tr = await this._listTrack(x); if (!tr) return; id = tr.url; }
+      return this.hass!.callService('media_player', 'play_media', {
+        entity_id: out.entity, media_content_id: id, media_content_type: x.ctype || 'music', ...(this.caps?.enqueue ? { enqueue: e } : {}),
+      });
+    };
+    try {
+      if (this.caps?.shuffle && order) await this.hass.callService('media_player', 'shuffle_set', { entity_id: out.entity, shuffle: false }).catch(() => {});
+      await send(list[0], 'replace');
+      this._say(skipped ? t('skipped_n', { n: skipped, output: this.outName }) : t(mix ? 'shuffling_on' : 'playing_on', { output: this.outName, title }), !skipped);
+      const pg = this._playGen;
+      if (queue) for (const x of list.slice(1)) { if (pg !== this._playGen) break; await send(x, 'add').catch(() => undefined); }
+    } catch (e: any) {
+      this._say(t('cant_play', { output: this.outName, title, error: String(e?.message || e) }), false);
+    }
   }
   private async _playJH(it: Item, enqueue: 'next' | 'add' | undefined, col?: Col, order?: 'shuffle' | 'inorder') {
     const out = this.output!, t = this.t, name = this.outName, mix = order === 'shuffle';

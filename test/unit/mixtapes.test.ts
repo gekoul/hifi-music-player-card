@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  LIKED_KEY, LIKED_MAX, NAME_MAX, TAPES_KEY, TAPES_MAX, TAPE_TRACKS_MAX, UserList, addToTape, deleteTape, isLiked, moveInTape, newTape,
+  LIKED_KEY, LIKED_MAX, NAME_MAX, canPlay, TAPES_KEY, TAPES_MAX, TAPE_TRACKS_MAX, UserList, addToTape, deleteTape, isLiked, moveInTape, newTape,
   removeFromTape, renameTape, tapeName, validLiked, validTapes, withLiked, type Liked, type TrackRef,
 } from '../../src/mixtapes';
 
@@ -159,5 +159,23 @@ describe('UserList', () => {
     const s = new UserList(TAPES_KEY, 'hifi_mpc_mixtapes', validTapes, h.ws, l);
     await s.change((d) => newTape(d, 'A', [tr('a')], NOW).d);
     expect((h.data[TAPES_KEY] as any).tapes[0].name).toBe('A');
+  });
+});
+
+describe('canPlay', () => {
+  const r = (src: TrackRef['src'], entity?: string): TrackRef => ({ k: `${src}|x`, src, id: 'x', t: 'x', ...(entity ? { entity } : {}) });
+  const browser = { browser: true }, ma = { ma: true, entity: 'media_player.ma' }, spk = { entity: 'media_player.spk' };
+  it('This browser plays folder and Jellyfin tracks only', () => {
+    expect(['ms', 'jh', 'ma', 'pb'].map((s) => canPlay(r(s as TrackRef['src'], 'media_player.spk'), browser))).toEqual([true, true, false, false]);
+  });
+  it('a Music Assistant player plays everything but another speaker\'s library', () => {
+    expect(['ms', 'jh', 'ma'].map((s) => canPlay(r(s as TrackRef['src']), ma))).toEqual([true, true, true]);
+    expect(canPlay(r('pb', 'media_player.spk'), ma)).toBe(false);
+    expect(canPlay(r('pb', 'media_player.ma'), ma)).toBe(true);
+  });
+  it('another speaker plays no Music Assistant tracks', () => {
+    expect(['ms', 'jh', 'ma'].map((s) => canPlay(r(s as TrackRef['src']), spk))).toEqual([true, true, false]);
+    expect(canPlay(r('pb', 'media_player.spk'), spk)).toBe(true);
+    expect(canPlay(r('pb', 'media_player.other'), spk)).toBe(false);
   });
 });
