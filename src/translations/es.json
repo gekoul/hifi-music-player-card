@@ -191,5 +191,6 @@
   "mixtapes_full": "Las mixtapes están llenas (50 mixtapes, 3.000 canciones).",
   "tracks_n": "{n} canciones",
   "save": "Guardar",
-  "cancel": "Cancelar"
+  "cancel": "Cancelar",
+  "not_saved": "No se ha guardado: aún no hay conexión. Inténtalo de nuevo en un momento."
 }

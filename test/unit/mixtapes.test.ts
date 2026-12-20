@@ -109,18 +109,29 @@ describe('mixtapes', () => {
     expect(id).toBeTruthy();
     d = addToTape(d, tid, [tr('a')], NOW + 1).d;
     expect(names(d.tapes[0].items)).toEqual(['a', 'b', 'a']);
-    d = moveInTape(d, tid, 2, -1, NOW + 2);
+    d = moveInTape(d, tid, 2, tr('a').k, -1, NOW + 2);
     expect(names(d.tapes[0].items)).toEqual(['a', 'a', 'b']);
-    const top = moveInTape(d, tid, 0, -1, NOW + 3), end = moveInTape(d, tid, 2, 1, NOW + 3);
+    const top = moveInTape(d, tid, 0, tr('a').k, -1, NOW + 3), end = moveInTape(d, tid, 2, tr('b').k, 1, NOW + 3);
     expect(names(top.tapes[0].items)).toEqual(['a', 'a', 'b']);
     expect(names(end.tapes[0].items)).toEqual(['a', 'a', 'b']);
-    d = removeFromTape(d, tid, 0, NOW + 4);
+    d = removeFromTape(d, tid, 0, tr('a').k, NOW + 4);
     expect(names(d.tapes[0].items)).toEqual(['a', 'b']);
     d = renameTape(d, tid, tapeName('  Sunday   ', NOW, 'en'), NOW + 5);
     expect(d.tapes[0].name).toBe('Sunday');
     expect(d.t).toBe(NOW + 5);
     d = deleteTape(d, tid, NOW + 6);
     expect(d.tapes).toEqual([]);
+  });
+  it('a row edit made from an older view acts on that track, wherever it is now, or not at all', () => {
+    let d = newTape(validTapes(null), 'A', ['a', 'b', 'c', 'd', 'e'].map((x) => tr(x)), NOW).d;
+    const id = d.tapes[0].id, k = (x: string) => tr(x).k;
+    // another device removed "b": the view still shows "e" as row 4, now row 3
+    d = removeFromTape(d, id, 1, k('b'), NOW + 1);
+    expect(names(removeFromTape(d, id, 4, k('e'), NOW + 2).tapes[0].items)).toEqual(['a', 'c', 'd']);
+    expect(names(moveInTape(d, id, 4, k('e'), -1, NOW + 2).tapes[0].items)).toEqual(['a', 'c', 'e', 'd']);
+    // a track no longer there: nothing changes
+    expect(removeFromTape(d, id, 1, k('b'), NOW + 2)).toBe(d);
+    expect(moveInTape(d, id, 1, k('b'), 1, NOW + 2)).toBe(d);
   });
 });
 
@@ -137,6 +148,7 @@ describe('UserList', () => {
   });
   it('keeps a change in this browser when Home Assistant cannot be reached, and writes it there later when newer', async () => {
     const h = fakeWs(), l = fakeLs(), a = mk(h, l);
+    await a.load();
     h.failNext(1);
     await a.change((d) => withLiked(d, tr('a'), true, NOW).d);
     expect(h.data[LIKED_KEY]).toBeUndefined();
@@ -145,6 +157,15 @@ describe('UserList', () => {
     expect(names(d.items)).toEqual(['a']);
     expect(names((h.data[LIKED_KEY] as Liked).items)).toEqual(['a']);
     expect(l.m.has('hifi_mpc_liked')).toBe(false);
+  });
+  it('refuses a change while the list was never read, so a near-empty copy never replaces the real list', async () => {
+    const h = fakeWs(), l = fakeLs();
+    h.data[LIKED_KEY] = { v: 1, t: NOW, items: [tr('x'), tr('y')] };
+    const a = mk(h, l);
+    h.failNext(1);
+    await expect(a.change((d) => withLiked(d, tr('a'), true, NOW + 5).d)).rejects.toThrow();
+    expect(l.m.has('hifi_mpc_liked')).toBe(false);
+    expect(names((await mk(h, l).load()).items)).toEqual(['x', 'y']);
   });
   it('drops an older copy in this browser instead of writing it', async () => {
     const h = fakeWs(), l = fakeLs();

@@ -85,14 +85,29 @@ export function addToTape(d: Tapes, id: string, add: TrackRef[], now: number): {
 
 export const renameTape = (d: Tapes, id: string, name: string, now: number): Tapes => edit(d, id, now, (x) => ({ ...x, name }));
 
-export function moveInTape(d: Tapes, id: string, i: number, by: -1 | 1, now: number): Tapes {
-  const x = d.tapes.find((y) => y.id === id), j = i + by;
-  if (!x || i < 0 || i >= x.items.length || j < 0 || j >= x.items.length) return d;
+/**
+ * Where track `k`, shown as row `i`, is now: `i` when it is still there, else the nearest row holding it (another
+ * device may have changed the mixtape since the row was drawn); -1 when it is gone.
+ */
+function at(items: TrackRef[], i: number, k: string): number {
+  if (items[i]?.k === k) return i;
+  let best = -1;
+  items.forEach((x, j) => { if (x.k === k && (best < 0 || Math.abs(j - i) < Math.abs(best - i))) best = j; });
+  return best;
+}
+
+export function moveInTape(d: Tapes, id: string, row: number, k: string, by: -1 | 1, now: number): Tapes {
+  const x = d.tapes.find((y) => y.id === id);
+  const i = x ? at(x.items, row, k) : -1, j = i + by;
+  if (!x || i < 0 || j < 0 || j >= x.items.length) return d;
   return edit(d, id, now, (y) => { const items = [...y.items]; [items[i], items[j]] = [items[j], items[i]]; return { ...y, items }; });
 }
 
-export const removeFromTape = (d: Tapes, id: string, i: number, now: number): Tapes =>
-  edit(d, id, now, (x) => ({ ...x, items: x.items.filter((_, k) => k !== i) }));
+export function removeFromTape(d: Tapes, id: string, row: number, k: string, now: number): Tapes {
+  const x = d.tapes.find((y) => y.id === id), i = x ? at(x.items, row, k) : -1;
+  if (i < 0) return d;
+  return edit(d, id, now, (y) => ({ ...y, items: y.items.filter((_, n) => n !== i) }));
+}
 
 export const deleteTape = (d: Tapes, id: string, now: number): Tapes => ({ v: 1, t: now, tapes: d.tapes.filter((x) => x.id !== id) });
 
@@ -114,6 +129,8 @@ interface Ls { get(k: string): string | null; set(k: string, v: string): void; d
 export class UserList<D extends { t: number }> {
   /** the last value read or written */
   data: D;
+  /** the list was read from Home Assistant (or from this browser's copy of it) on this page */
+  private loaded = false;
   constructor(private key: string, private localKey: string, private valid: (x: unknown) => D, private ws: Ws, private ls: Ls) { this.data = valid(null); }
   /** calls of every list on the page (every card) run one after another, so none writes over another's change */
   private static q: Promise<unknown> = Promise.resolve();
@@ -128,10 +145,11 @@ export class UserList<D extends { t: number }> {
     return this.run(async () => {
       const loc = this.local();
       let u: D;
-      try { u = await this.read(); } catch { return (this.data = loc ?? this.data); }
+      try { u = await this.read(); } catch { if (loc) this.loaded = true; return (this.data = loc ?? this.data); }
       if (loc) {
         try { if (loc.t > u.t) { await this.write(loc); u = loc; } this.ls.del(this.localKey); } catch { /* stays in this browser */ }
       }
+      this.loaded = true;
       return (this.data = u);
     });
   }
@@ -146,7 +164,10 @@ export class UserList<D extends { t: number }> {
         d = f(loc && loc.t > u.t ? loc : u);
         await this.write(d);
         if (loc) this.ls.del(this.localKey);
-      } catch {
+        this.loaded = true;
+      } catch (e) {
+        // never read: a change now would be kept as the whole list and later replace the real one
+        if (!this.loaded && !loc) throw e;
         d = f(loc && loc.t > this.data.t ? loc : this.data);
         try { this.ls.set(this.localKey, JSON.stringify(d)); } catch { /* full or blocked */ }
       }

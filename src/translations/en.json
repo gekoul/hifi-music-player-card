@@ -191,5 +191,6 @@
   "mixtapes_full": "Mixtapes are full (50 mixtapes, 3,000 tracks).",
   "tracks_n": "{n} tracks",
   "save": "Save",
-  "cancel": "Cancel"
+  "cancel": "Cancel",
+  "not_saved": "Not saved: no connection yet. Try again in a moment."
 }

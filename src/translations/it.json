@@ -191,5 +191,6 @@
   "mixtapes_full": "Le compilation sono piene (50 compilation, 3.000 brani).",
   "tracks_n": "{n} brani",
   "save": "Salva",
-  "cancel": "Annulla"
+  "cancel": "Annulla",
+  "not_saved": "Non salvato: ancora nessuna connessione. Riprova tra un momento."
 }

@@ -186,3 +186,62 @@ test("a row's play key starts the list from that row", async ({ page }) => {
   expect(await rowKey(page, 2, 'Walk of Life', 'Play')).toBe('ok');
   await expect.poll(() => sent(page)).toEqual([['media_player.play_media', 'ms/ds/2', 'replace'], ['media_player.play_media', 'ms/ds/3', 'add']]);
 });
+
+// ── review fixes ──
+const L = `window.el.shadowRoot.querySelector('hifi-library')`;
+test('the player ♡ shows ♥ for a liked track while the library is closed', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('__user_data', JSON.stringify({ hifi_music_player_liked: { v: 1, t: 1, items: [{ k: 'ms|ms/ds/1', src: 'ms', id: 'ms/ds/1', t: '01 Money for Nothing.mp3' }] } })));
+  await load(page);
+  await output(page, 'browser');
+  await page.evaluate(() => (window as any).__hifiWebPlayer.load([{ url: '/media/1.wav', title: 'Money', ref: { src: 'ms', id: 'ms/ds/1' } }]));
+  await expect.poll(() => page.evaluate(() => (window as any).el.shadowRoot.querySelector('.fav')?.getAttribute('aria-pressed'))).toBe('true');
+});
+
+test('on a speaker, a newer play stops the list being added', async ({ page }) => {
+  await seed(page, [tape('m1', 'Mixed', [A, B, C])]);
+  await load(page);
+  await openLibrary(page);
+  await clickRow(page, 0, 'My mixtapes');
+  await clickRow(page, 1, 'Mixed');
+  await page.evaluate(() => { const w = window as any, cs = w.hass.callService; w.calls.length = 0;
+    w.hass.callService = (d: string, s: string, data: any, t: any) => (data?.enqueue === 'replace' && !w.held ? (w.held = true, new Promise((r) => { w.release = () => r(cs(d, s, data, t)); })) : cs(d, s, data, t)); });
+  await press(page, /play all/i);
+  await page.waitForFunction(() => !!(window as any).release);
+  await page.evaluate(`${L}._play({ src: 'ms', id: 'ms/other', t: 'Other', play: true, ctype: 'music' })`);
+  await page.evaluate(() => (window as any).release());
+  await page.waitForTimeout(500);
+  expect((await sent(page)).filter((c: any[]) => c[2] === 'add')).toEqual([]);
+});
+
+test('on This browser, a newer play is not replaced by a list still looking up its first track', async ({ page }) => {
+  await seed(page, [tape('m1', 'Mixed', [J, A])]);
+  await load(page);
+  await output(page, 'browser');
+  await openLibrary(page);
+  await clickRow(page, 0, 'My mixtapes');
+  await clickRow(page, 1, 'Mixed');
+  await page.evaluate(() => { const w = window as any, ws = w.hass.callWS;
+    w.hass.callWS = (m: any) => (m.domain === 'jellyha' && !w.held ? (w.held = true, new Promise((r) => { w.release = () => r(ws(m)); })) : ws(m)); });
+  await press(page, /play all/i);
+  await page.waitForFunction(() => !!(window as any).release);
+  await page.evaluate(`${L}._play({ src: 'ms', id: 'ms/ds/3', t: 'Other', play: true, ctype: 'music' })`);
+  await expect.poll(() => page.evaluate(() => (window as any).__hifiWebPlayer.queue.map((x: any) => x.title))).toEqual(['Other']);
+  await page.evaluate(() => (window as any).release());
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => (window as any).__hifiWebPlayer.queue.map((x: any) => x.title))).toEqual(['Other']);
+});
+
+test('Retry after a list play plays that list again', async ({ page }) => {
+  await seed(page, [tape('m1', 'Mixed', [A, B])]);
+  await load(page);
+  await output(page, 'browser');
+  await openLibrary(page);
+  await page.evaluate(`${L}._play({ src: 'ms', id: 'ms/ds/3', t: 'Other', play: true, ctype: 'music' })`);
+  await clickRow(page, 0, 'My mixtapes');
+  await clickRow(page, 1, 'Mixed');
+  await press(page, /play all/i);
+  await expect.poll(() => page.evaluate(() => (window as any).__hifiWebPlayer.queue.length)).toBe(2);
+  await page.evaluate(() => (window as any).__hifiWebPlayer.load([]));
+  await page.evaluate(`${L}.replay()`);
+  await expect.poll(() => page.evaluate(() => (window as any).__hifiWebPlayer.queue.map((x: any) => x.title))).toEqual([A.t, B.t]);
+});
