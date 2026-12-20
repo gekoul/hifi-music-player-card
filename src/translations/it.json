@@ -177,5 +177,19 @@
   "like": "Mi piace",
   "liked_full": "I preferiti tengono 1.000 brani: il più vecchio è stato tolto.",
   "none_playable": "Nessuno di questi brani può suonare su {output}",
-  "skipped_n": "{n} brani non possono suonare su {output}"
+  "skipped_n": "{n} brani non possono suonare su {output}",
+  "my_mixtapes": "Le mie compilation",
+  "mixtapes_empty": "Ancora nessuna compilation: salva «A seguire» come compilation, o aggiungi un brano dalla sua riga.",
+  "save_mixtape": "Salva come compilation",
+  "add_mixtape": "Aggiungi a compilation",
+  "new_mixtape": "Nuova compilation…",
+  "mixtape_name": "Nome della compilation",
+  "rename": "Rinomina",
+  "delete_mixtape": "Elimina",
+  "delete_mixtape_confirm": "Tocca ancora per eliminare",
+  "added_to": "Aggiunto a {name}",
+  "mixtapes_full": "Le compilation sono piene (50 compilation, 3.000 brani).",
+  "tracks_n": "{n} brani",
+  "save": "Salva",
+  "cancel": "Annulla"
 }

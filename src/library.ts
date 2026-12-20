@@ -13,7 +13,10 @@ import { THEMES } from './themes/registry';
 import { adoptCss, codeOf } from './themes/loader';
 import { needsFresh } from './signed';
 import { StationStore, findStation, initials, isOn, isStation, listed, stationKey, type SEntry } from './stations';
-import { LIKED_KEY, UserList, isLiked, validLiked, withLiked, type Liked, type TrackRef } from './mixtapes';
+import {
+  LIKED_KEY, TAPES_KEY, UserList, addToTape, deleteTape, isLiked, moveInTape, newTape, removeFromTape, renameTape, tapeName, validLiked, validTapes, withLiked,
+  type Liked, type Tape, type Tapes, type TrackRef,
+} from './mixtapes';
 
 /** When this page last reconnected to Home Assistant (0 = not since it loaded): a restart invalidates signed addresses. */
 let JH_SINCE = 0;
@@ -74,6 +77,10 @@ interface Col {
   st?: boolean;
   /** the Liked column */
   lk?: boolean;
+  /** the My mixtapes column */
+  tapes?: boolean;
+  /** a mixtape's column: its id */
+  tape?: string;
 }
 interface BrowseNode {
   title: string;
@@ -129,7 +136,7 @@ export class HifiLibrary extends LitElement {
   static override properties = {
     hass: { attribute: false }, cfg: { attribute: false }, output: { attribute: false }, caps: { attribute: false },
     t: { attribute: false }, theme: {}, outName: {}, storeKey: {}, now: { attribute: false }, quality: { type: Boolean }, alexa: { type: Boolean }, forceOpen: { type: Boolean }, light: { type: Boolean }, _echoNote: { state: true },
-    _open: { state: true }, _cols: { state: true }, _fold: { state: true }, _toast: { state: true }, _narrow: { state: true },
+    _open: { state: true }, _cols: { state: true }, _fold: { state: true }, _toast: { state: true }, _narrow: { state: true }, _naming: { state: true }, _menu: { state: true },
   };
   hass?: HomeAssistant;
   cfg!: LibraryConfig;
@@ -155,6 +162,16 @@ export class HifiLibrary extends LitElement {
   /** the user's liked tracks */
   private _lk = new UserList<Liked>(LIKED_KEY, 'hifi_mpc_liked', validLiked, (m) => this.hass!.callWS(m), { get: (k) => LS.get(k), set: (k, v) => LS.set(k, v), del: (k) => { try { localStorage.removeItem(k); } catch { /* blocked */ } } });
   private _lkP?: Promise<void>;
+  /** the user's mixtapes */
+  private _tp = new UserList<Tapes>(TAPES_KEY, 'hifi_mpc_mixtapes', validTapes, (m) => this.hass!.callWS(m), { get: (k) => LS.get(k), set: (k, v) => LS.set(k, v), del: (k) => { try { localStorage.removeItem(k); } catch { /* blocked */ } } });
+  private _tpP?: Promise<void>;
+  /** the name field in a column's head: a new mixtape (of `refs`) or renaming mixtape `id` */
+  private _naming?: { ci: number; kind: 'new' | 'rename'; id?: string; refs?: TrackRef[]; v?: string };
+  /** the add-to-mixtape list, open over column `ci` for track `r` */
+  private _menu?: { ci: number; r: TrackRef; title: string };
+  /** Delete mixtape asks once more until this time */
+  private _tDel = { id: '', until: 0 };
+  private _tDelT?: number;
   private _hView: 'recent' | 'week' | 'month' = 'recent';
   /** Clear history asks once more until this time */
   private _hClear = 0;
@@ -216,8 +233,12 @@ export class HifiLibrary extends LitElement {
     this._ro.observe(this);
     window.addEventListener('hifi-stations-sync', this._onStSync);
     window.addEventListener('hifi-liked-sync', this._onLkSync);
+    window.addEventListener('hifi-tapes-sync', this._onTpSync);
   }
-  override disconnectedCallback() { super.disconnectedCallback(); this._ro?.disconnect(); window.removeEventListener('hifi-stations-sync', this._onStSync); window.removeEventListener('hifi-liked-sync', this._onLkSync); }
+  override disconnectedCallback() {
+    super.disconnectedCallback(); this._ro?.disconnect();
+    window.removeEventListener('hifi-stations-sync', this._onStSync); window.removeEventListener('hifi-liked-sync', this._onLkSync); window.removeEventListener('hifi-tapes-sync', this._onTpSync);
+  }
   /** A fresh address for a saved browser-player track whose address was refused (folder or Jellyfin item). */
   async lookUp(ref: NonNullable<Track['ref']>): Promise<string | undefined> {
     if (!this.hass) return undefined;
@@ -816,6 +837,119 @@ export class HifiLibrary extends LitElement {
     return r ? { k: r.k, it: r, on: isLiked(this._lk.data, r.k) } : null;
   }
 
+  // ── mixtapes ──
+  private _tpRow(): Item { return { src: 'tp', t: this.t('my_mixtapes'), ic: 'mdi:cassette', nav: true }; }
+  /** A mixtape as a row of My mixtapes: name, tracks and time, the first track's artwork. */
+  private _tapeItem(x: Tape): Item {
+    const secs = x.items.reduce((n, r) => n + (r.dur || 0), 0);
+    return { src: 'tp', id: x.id, t: x.name, s: [this.t('tracks_n', { n: x.items.length }), secs ? fmt(secs) : ''].filter(Boolean).join(' · '),
+      img: x.items.find((r) => r.img)?.img, ic: 'mdi:cassette', nav: true, play: x.items.length > 0 };
+  }
+  private _tapeOf(id?: string) { return this._tp.data.tapes.find((x) => x.id === id); }
+  private _tpFill(c: Col) {
+    if (c.tapes) {
+      const l = this._tp.data.tapes;
+      c.items = l.length ? l.map((x) => this._tapeItem(x)) : [{ kind: 'msg', t: this.t('mixtapes_empty') }];
+      return;
+    }
+    const x = this._tapeOf(c.tape);
+    if (!x) return;
+    c.title = x.name;
+    c.items = x.items.length ? x.items.map((r) => this._refItem(r)) : [{ kind: 'msg', t: this.t('nothing_here') }];
+    c.playAll = x.items.length ? { ...this._tapeItem(x) } : undefined;
+  }
+  /** The mixtapes changed: open mixtape columns follow; a deleted mixtape's column closes. */
+  private _tpChanged() {
+    const gone = this._cols.findIndex((c) => c.tape && !this._tapeOf(c.tape));
+    const cols = gone > 0 ? this._cols.slice(0, gone) : this._cols;
+    cols.forEach((c) => { if (c.tapes || c.tape) this._tpFill(c); });
+    this._cols = [...cols];
+  }
+  private _onTpSync = (e: Event) => { if ((e as CustomEvent).detail !== this) void this._tp.load().catch(() => null).then(() => this._tpChanged()); };
+  /** One change to the mixtapes; other cards on the page follow. */
+  private async _tpDo(f: (d: Tapes) => Tapes) {
+    await this._tp.change(f).catch(() => null);
+    this._tpChanged();
+    window.dispatchEvent(new CustomEvent('hifi-tapes-sync', { detail: this }));
+  }
+  /** Opens the name field in column `ci`, and puts the cursor in it. */
+  private _askName(n: NonNullable<HifiLibrary['_naming']>) {
+    this._menu = undefined;
+    this._naming = n;
+    void this.updateComplete.then(() => (this.renderRoot.querySelector('.nm input') as HTMLInputElement | null)?.focus());
+  }
+  /** The name field was answered (null: cancelled). */
+  private async _nameDone(v: string | null) {
+    const n = this._naming;
+    this._naming = undefined;
+    if (!n || v === null) return;
+    const name = tapeName(v, Date.now(), this.t('lang_code'));
+    if (n.kind === 'rename') { await this._tpDo((d) => renameTape(d, n.id!, name, Date.now())); return; }
+    let id: string | null = null;
+    await this._tp.load().catch(() => null);
+    await this._tpDo((d) => { const r = newTape(d, name, n.refs || [], Date.now()); id = r.id; return r.d; });
+    this._say(id ? this.t('added_to', { name }) : this.t('mixtapes_full'), !!id);
+  }
+  private async _openMenu(ci: number, r: TrackRef, title: string) {
+    await this._tp.load().catch(() => null);
+    this._naming = undefined;
+    this._menu = { ci, r, title };
+  }
+  private async _addTo(id: string, r: TrackRef) {
+    this._menu = undefined;
+    let ok = false;
+    await this._tpDo((d) => { const x = addToTape(d, id, [r], Date.now()); ok = x.ok; return x.d; });
+    this._say(ok ? this.t('added_to', { name: this._tapeOf(id)?.name || '' }) : this.t('mixtapes_full'), ok);
+  }
+  /** First tap: ask once more (4 s). Second tap: the mixtape is deleted. */
+  private _tapeDelete(id: string) {
+    clearTimeout(this._tDelT);
+    if (this._tDel.id !== id || Date.now() >= this._tDel.until) {
+      this._tDel = { id, until: Date.now() + 4000 };
+      this._tDelT = window.setTimeout(() => this.requestUpdate(), 4050);
+      this.requestUpdate();
+      return;
+    }
+    this._tDel = { id: '', until: 0 };
+    void this._tpDo((d) => deleteTape(d, id, Date.now()));
+  }
+  /** This browser's queue as tracks for a mixtape. */
+  private _queueRefs(): TrackRef[] {
+    return WebPlayer.queue.map((_, i) => this._ref({ src: 'wq', qi: i, t: '', play: true })).filter((r): r is TrackRef => !!r);
+  }
+  /** The name field, the add-to-mixtape list, and the keys in a column's head. */
+  private _nameField(ci: number) {
+    const n = this._naming, t = this.t;
+    if (!n || n.ci !== ci) return nothing;
+    const done = (e: Event) => { void this._nameDone(((e.target as HTMLElement).closest('.nm')!.querySelector('input') as HTMLInputElement).value); };
+    return html`<span class="nm"><input type="text" maxlength="60" .value=${n.v || ''} aria-label=${t('mixtape_name')} placeholder=${t('mixtape_name')}
+      @keydown=${(e: KeyboardEvent) => { e.stopPropagation(); if (e.key === 'Enter') done(e); else if (e.key === 'Escape') void this._nameDone(null); }}>
+      <button type="button" class="pa" @click=${done}>${t('save').toLocaleUpperCase('el')}</button>
+      <button type="button" class="pa" @click=${() => { void this._nameDone(null); }}>${t('cancel').toLocaleUpperCase('el')}</button></span>`;
+  }
+  private _menuList(ci: number) {
+    const m = this._menu, t = this.t;
+    if (!m || m.ci !== ci) return nothing;
+    return html`<div class="mn" role="menu" aria-label="${t('add_mixtape')} ${m.title}">
+      <div class="mt">${t('add_mixtape')} · ${m.title}</div>
+      ${this._tp.data.tapes.map((x) => html`<button type="button" role="menuitem" @click=${() => { void this._addTo(x.id, m.r); }}>${x.name}</button>`)}
+      <button type="button" role="menuitem" @click=${() => this._askName({ ci, kind: 'new', refs: [m.r] })}>${t('new_mixtape')}</button>
+      <button type="button" class="mx" aria-label=${t('close')} @click=${() => { this._menu = undefined; }}>✕</button>
+    </div>`;
+  }
+  private _tapeKeys(c: Col, ci: number) {
+    const t = this.t;
+    if (c.tape) {
+      const x = this._tapeOf(c.tape), asking = this._tDel.id === c.tape && Date.now() < this._tDel.until;
+      return html`<button type="button" class="pa" @click=${() => this._askName({ ci, kind: 'rename', id: c.tape, v: x?.name })}>${t('rename').toLocaleUpperCase('el')}</button>
+        <button type="button" class="pa" @click=${() => this._tapeDelete(c.tape!)}>${(asking ? t('delete_mixtape_confirm') : t('delete_mixtape')).toLocaleUpperCase('el')}</button>`;
+    }
+    if (c.parent?.src === 'queue' && this.output?.browser && this._queueRefs().length) {
+      return html`<button type="button" class="pa" @click=${() => this._askName({ ci, kind: 'new', refs: this._queueRefs() })}>${t('save_mixtape').toLocaleUpperCase('el')}</button>`;
+    }
+    return nothing;
+  }
+
   // ── root column ──
   private _acted = false;
   private _pathReady = false;
@@ -838,6 +972,8 @@ export class HifiLibrary extends LitElement {
     if (this._stList().length) items.push(this._stRow());
     this._lkP ??= this._lk.load().then(() => this._lkChanged(), () => undefined);
     if (this._lk.data.items.length) items.push(this._lkRow());
+    this._tpP ??= this._tp.load().then(() => this._tpChanged(), () => undefined);
+    items.push(this._tpRow());
     const pins = (this.cfg.folders || []).filter((f) => f?.path);
     if (pins.length) {
       items.push({ kind: 'head', t: this.t('pinned') });
@@ -968,6 +1104,11 @@ export class HifiLibrary extends LitElement {
       nc.lk = true; nc.wide = true;
       await this._lk.load().catch(() => null);
       this._lkFill(nc);
+    } else if (it.src === 'tp') {
+      nc.wide = true;
+      if (it.id) nc.tape = it.id; else nc.tapes = true;
+      await this._tp.load().catch(() => null);
+      this._tpFill(nc);
     } else if (it.src === 'rec') {
       nc.hist = this._hView; nc.solo = true; nc.wide = true;
       await this._hist.load().catch(() => null);
@@ -1109,6 +1250,12 @@ export class HifiLibrary extends LitElement {
     if (!enqueue && (it.src === 'lk' || (col?.lk && !it.nav))) {
       const i = it.src === 'lk' ? 0 : Math.max(0, col!.items.indexOf(it));
       await this._playList(this._lk.data.items, order, i, it.src === 'lk' ? it.t : col!.title);
+      return;
+    }
+    // a mixtape: the whole of it, or from the row tapped
+    if (!enqueue && ((it.src === 'tp' && it.id) || (col?.tape && !it.nav))) {
+      const x = this._tapeOf(it.src === 'tp' ? it.id : col!.tape);
+      if (x) await this._playList(x.items, order, it.src === 'tp' ? 0 : Math.max(0, col!.items.indexOf(it)), x.name);
       return;
     }
     // another speaker's preset, or a Music Assistant station on a speaker outside Music Assistant: the same station from Radio Browser
@@ -1443,7 +1590,10 @@ export class HifiLibrary extends LitElement {
           <button type="button" class="pa" @click=${() => this._histClear()}>${(Date.now() < this._hClear ? t('clear_history_confirm') : t('clear_history')).toLocaleUpperCase('el')}</button>` : nothing}
         ${c.playAll ? html`<button type="button" class="pa" title=${t('play_all')} @click=${() => this._play(c.playAll!, undefined, c, 'inorder')}>▶ ${t('play_all').toLocaleUpperCase('el')}</button>
           <button type="button" class="pa" title=${t('shuffle_play')} aria-label="${t('shuffle_play')} ${c.title}" @click=${() => this._play(c.playAll!, undefined, c, 'shuffle')}>⇄ ${t('shuffle').toLocaleUpperCase('el')}</button>` : nothing}
+        ${ci ? this._tapeKeys(c, ci) : nothing}
+        ${this._nameField(ci)}
       </div>
+      ${this._menuList(ci)}
       <div class="rows" @scroll=${(e: Event) => { const r = e.target as HTMLElement; if (c.paged?.more && r.scrollTop + r.clientHeight > r.scrollHeight - 80) void this._more(c); }}>
         ${c.loading ? html`<div class="msg">${t('loading')}</div>` : c.err ? html`<div class="msg">${t('could_not_load', { error: c.err })}</div>`
           : !c.items.length ? html`<div class="msg">${t('nothing_here')}</div>`
@@ -1459,7 +1609,12 @@ export class HifiLibrary extends LitElement {
                   <button type="button" class="rq" title=${t('move_up')} aria-label="${t('move_up')} ${it.t}" ?disabled=${it.qi! <= WebPlayer.idx + 1} @click=${(e: Event) => this._qAct(e, () => WebPlayer.move(it.qi!, -1))}>↑</button>
                   <button type="button" class="rq" title=${t('move_down')} aria-label="${t('move_down')} ${it.t}" ?disabled=${it.qi! >= WebPlayer.queue.length - 1} @click=${(e: Event) => this._qAct(e, () => WebPlayer.move(it.qi!, 1))}>↓</button>`}
                   <button type="button" class="rq" title=${t('remove')} aria-label="${t('remove')} ${it.t}" @click=${(e: Event) => this._qAct(e, () => WebPlayer.remove(it.qi!))}>✕</button></span>`
+                : c.tape ? ((id: string, n: number) => html`<span class="acts qa"><button type="button" class="rp" title=${t('play')} aria-label="${t('play')} ${it.t}" @click=${(e: Event) => { e.stopPropagation(); void this._play(it, undefined, c); }}>▶</button>
+                  <button type="button" class="rq" title=${t('move_up')} aria-label="${t('move_up')} ${it.t}" ?disabled=${ri === 0} @click=${(e: Event) => { e.stopPropagation(); void this._tpDo((d) => moveInTape(d, id, ri, -1, Date.now())); }}>↑</button>
+                  <button type="button" class="rq" title=${t('move_down')} aria-label="${t('move_down')} ${it.t}" ?disabled=${ri >= n - 1} @click=${(e: Event) => { e.stopPropagation(); void this._tpDo((d) => moveInTape(d, id, ri, 1, Date.now())); }}>↓</button>
+                  <button type="button" class="rq" title=${t('remove')} aria-label="${t('remove')} ${it.t}" @click=${(e: Event) => { e.stopPropagation(); void this._tpDo((d) => removeFromTape(d, id, ri, Date.now())); }}>✕</button></span>`)(c.tape, c.items.length)
                 : ci && it.play ? html`<span class="acts"><button type="button" class="rp" title=${t('play')} aria-label="${t('play')} ${it.t}" @click=${(e: Event) => { e.stopPropagation(); void this._play(it, undefined, c); }}>▶</button>
+                  ${((r) => (r ? html`<button type="button" class="rq" title=${t('add_mixtape')} aria-label="${t('add_mixtape')} ${it.t}" @click=${(e: Event) => { e.stopPropagation(); void this._openMenu(ci, r, it.t); }}><ha-icon icon="mdi:playlist-plus"></ha-icon></button>` : nothing))(this._isSt(it, c) ? null : this._ref(it))}
                   ${(it.src !== 'jh' && this.caps?.enqueue) || (it.src === 'ma' && this.output?.ma) || (it.src === 'jh' && this.output?.browser) ? html`<button type="button" class="rq" title=${t('play_next')} aria-label="${t('play_next')} ${it.t}" @click=${(e: Event) => { e.stopPropagation(); void this._play(it, 'next', c); }}>⤵</button>
                   <button type="button" class="rq" title=${t('add_queue')} aria-label="${t('add_queue')} ${it.t}" @click=${(e: Event) => { e.stopPropagation(); void this._play(it, 'add', c); }}>+</button>` : nothing}</span>` : nothing}
                 ${ci && this._isSt(it, c) ? this._heart(it) : nothing}
@@ -1507,6 +1662,14 @@ button:focus-visible,.r:focus-visible,input:focus-visible{outline:2px solid #7dd
 .ct{flex:1;min-width:0;font-size:10px;letter-spacing:.12em;color:#8f8f8f;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cn{font-size:9px;color:#5f5f5f}
 .fv{font-size:15px;line-height:1;color:var(--acc);padding:2px 6px;flex:none}
+.rq ha-icon{--mdc-icon-size:14px;display:flex}
+.nm{display:flex;align-items:center;gap:6px;flex:1 1 180px;min-width:0}
+.nm input{flex:1;min-width:0;font:inherit;font-size:13px;color:inherit;background:transparent;border:1px solid color-mix(in srgb,currentColor 40%,transparent);border-radius:6px;padding:4px 8px}
+.mn{display:flex;flex-direction:column;gap:2px;margin:0 8px 6px;padding:6px;border-radius:10px;position:relative;box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 18%,transparent);background:color-mix(in srgb,currentColor 5%,transparent)}
+.mn .mt{font-size:11px;opacity:.7;padding:2px 26px 4px 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mn button{text-align:left;padding:7px 8px;border-radius:6px;font-size:13px}
+.mn button:hover,.mn button:focus-visible{background:color-mix(in srgb,currentColor 12%,transparent)}
+.mn .mx{position:absolute;top:4px;right:4px;padding:4px 7px;font-size:11px}
 .fv[aria-pressed="false"]{color:#8b949e}
 .lt .fv[aria-pressed="false"]{color:var(--secondary-text-color,#6b7280)}
 .pa{border:1px solid var(--acc);color:var(--acc);border-radius:12px;font-size:9px;letter-spacing:.1em;padding:3px 8px;white-space:nowrap}

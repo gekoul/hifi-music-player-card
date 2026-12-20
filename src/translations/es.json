@@ -177,5 +177,19 @@
   "like": "Me gusta",
   "liked_full": "Me gusta guarda 1.000 canciones: se quitó la más antigua.",
   "none_playable": "Ninguna de estas canciones puede sonar en {output}",
-  "skipped_n": "{n} canciones no pueden sonar en {output}"
+  "skipped_n": "{n} canciones no pueden sonar en {output}",
+  "my_mixtapes": "Mis mixtapes",
+  "mixtapes_empty": "Aún no hay mixtapes: guarda «A continuación» como mixtape, o añade una canción desde su fila.",
+  "save_mixtape": "Guardar como mixtape",
+  "add_mixtape": "Añadir a mixtape",
+  "new_mixtape": "Nueva mixtape…",
+  "mixtape_name": "Nombre de la mixtape",
+  "rename": "Cambiar nombre",
+  "delete_mixtape": "Eliminar",
+  "delete_mixtape_confirm": "Toca otra vez para eliminar",
+  "added_to": "Añadida a {name}",
+  "mixtapes_full": "Las mixtapes están llenas (50 mixtapes, 3.000 canciones).",
+  "tracks_n": "{n} canciones",
+  "save": "Guardar",
+  "cancel": "Cancelar"
 }
