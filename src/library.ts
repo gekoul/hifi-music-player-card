@@ -13,6 +13,7 @@ import { THEMES } from './themes/registry';
 import { adoptCss, codeOf } from './themes/loader';
 import { needsFresh } from './signed';
 import { StationStore, findStation, initials, isOn, isStation, listed, stationKey, type SEntry } from './stations';
+import { LIKED_KEY, UserList, isLiked, validLiked, withLiked, type Liked, type TrackRef } from './mixtapes';
 
 /** When this page last reconnected to Home Assistant (0 = not since it loaded): a restart invalidates signed addresses. */
 let JH_SINCE = 0;
@@ -30,7 +31,7 @@ interface Item {
   dur?: number;
   nav?: boolean;      // opens a column
   play?: boolean;     // can be played
-  src?: 'ms' | 'ma' | 'pb' | 'sec' | 'jh' | 'rec' | 'st' | 'queue' | 'wq' | 'mq';
+  src?: 'ms' | 'ma' | 'pb' | 'sec' | 'jh' | 'rec' | 'st' | 'queue' | 'wq' | 'mq' | 'lk' | 'tp';
   /** place in this browser's queue (Up next) */
   qi?: number;
   id?: string;        // media_content_id / MA uri / section key
@@ -71,6 +72,8 @@ interface Col {
   hist?: 'recent' | 'week' | 'month';
   /** the Stations column */
   st?: boolean;
+  /** the Liked column */
+  lk?: boolean;
 }
 interface BrowseNode {
   title: string;
@@ -149,6 +152,9 @@ export class HifiLibrary extends LitElement {
   private _st = new StationStore<Saved>((m) => this.hass!.callWS(m), { get: (k) => LS.get(k), set: (k, v) => LS.set(k, v), del: (k) => { try { localStorage.removeItem(k); } catch { /* blocked */ } } });
   private _maFav: SEntry<Saved>[] = [];
   private _stP?: Promise<void>;
+  /** the user's liked tracks */
+  private _lk = new UserList<Liked>(LIKED_KEY, 'hifi_mpc_liked', validLiked, (m) => this.hass!.callWS(m), { get: (k) => LS.get(k), set: (k, v) => LS.set(k, v), del: (k) => { try { localStorage.removeItem(k); } catch { /* blocked */ } } });
+  private _lkP?: Promise<void>;
   private _hView: 'recent' | 'week' | 'month' = 'recent';
   /** Clear history asks once more until this time */
   private _hClear = 0;
@@ -209,8 +215,9 @@ export class HifiLibrary extends LitElement {
     this._ro = new ResizeObserver(() => { this._narrow = this.clientWidth < 640; });
     this._ro.observe(this);
     window.addEventListener('hifi-stations-sync', this._onStSync);
+    window.addEventListener('hifi-liked-sync', this._onLkSync);
   }
-  override disconnectedCallback() { super.disconnectedCallback(); this._ro?.disconnect(); window.removeEventListener('hifi-stations-sync', this._onStSync); }
+  override disconnectedCallback() { super.disconnectedCallback(); this._ro?.disconnect(); window.removeEventListener('hifi-stations-sync', this._onStSync); window.removeEventListener('hifi-liked-sync', this._onLkSync); }
   /** A fresh address for a saved browser-player track whose address was refused (folder or Jellyfin item). */
   async lookUp(ref: NonNullable<Track['ref']>): Promise<string | undefined> {
     if (!this.hass) return undefined;
@@ -725,6 +732,90 @@ export class HifiLibrary extends LitElement {
     void this._hist.clear().then(() => { const c0 = this._cols[0]; this._cols = [{ ...c0, items: c0.items.filter((x) => x.src !== 'rec'), sel: undefined }]; });
   }
 
+  // ── liked tracks ──
+  /**
+   * A track row as kept in a list (Liked, a mixtape): a playable track of a folder, Music Assistant, Jellyfin or a
+   * speaker's library, or a track in this browser's queue; null for folders, albums, stations and anything else.
+   * Artwork is kept as the row has it, as History does.
+   */
+  private _ref(it: Item): TrackRef | null {
+    if (!it || it.kind || it.nav || !it.play) return null;
+    if (it.src === 'wq') {
+      const tr = WebPlayer.queue[it.qi!], r = tr?.ref;
+      if (!r || tr.live) return null;
+      return { k: `${r.src}|${r.id}`, src: r.src, id: r.id, t: tr.title || it.t, s: tr.artist, album: tr.album, img: tr.art, dur: tr.dur, albumId: r.albumId };
+    }
+    if ((it.src !== 'ms' && it.src !== 'ma' && it.src !== 'jh' && it.src !== 'pb') || !it.id || it.ctype === 'radio' || isStation(it)) return null;
+    if (it.src === 'jh' && it.jk !== 'track') return null;
+    return { k: stationKey(it), src: it.src, id: it.id, t: it.t, s: it.s, album: it.album, img: it.img, dur: it.dur, ctype: it.ctype,
+      entity: it.src === 'pb' ? it.entity : undefined, albumId: it.src === 'jh' ? it.albumId : undefined };
+  }
+  /** A kept track as a row again. */
+  private _refItem(r: TrackRef): Item {
+    return { src: r.src, id: r.id, t: r.t, s: r.s, album: r.album, img: r.img, dur: r.dur, ctype: r.ctype, entity: r.entity, play: true, ic: 'mdi:music-note', mclass: 'music',
+      ...(r.src === 'jh' ? { jk: 'track' as const, albumId: r.albumId } : {}) };
+  }
+  private _lkRow(): Item { return { src: 'lk', t: this.t('liked'), ic: 'mdi:heart', nav: true }; }
+  private _likeBtn(it: Item, r: TrackRef) {
+    const on = isLiked(this._lk.data, r.k), t = this.t;
+    return html`<button type="button" class="fv lk" aria-pressed=${on ? 'true' : 'false'} title=${t('like')} aria-label="${t('like')} ${it.t}"
+      @click=${(e: Event) => { e.stopPropagation(); void this.setLiked(r, !on); }}>${on ? '♥' : '♡'}</button>`;
+  }
+  /** Adds a track to the user's Liked (`on`) or takes it off (the player's ♡ key too); other cards on the page follow. */
+  async setLiked(r: TrackRef, on: boolean) {
+    let dropped = false;
+    await this._lk.change((d) => { const x = withLiked(d, r, on, Date.now()); dropped = x.dropped; return x.d; }).catch(() => null);
+    const w = window as any;
+    if (dropped && !w.__hifiLikedFull) { w.__hifiLikedFull = true; this._say(this.t('liked_full'), true); }
+    this._lkChanged();
+    window.dispatchEvent(new CustomEvent('hifi-liked-sync', { detail: this }));
+  }
+  /** Another card changed the user's Liked: read it again. */
+  private _onLkSync = (e: Event) => { if ((e as CustomEvent).detail !== this) void this._lk.load().catch(() => null).then(() => this._lkChanged()); };
+  private _lkFill(c: Col) {
+    const l = this._lk.data.items;
+    c.items = l.length ? l.map((r) => this._refItem(r)) : [{ kind: 'msg', t: this.t('liked_empty') }];
+    c.playAll = l.length ? c.parent : undefined;
+  }
+  /** Liked changed: its row appears in Sources after Stations (or goes, unless its column is open); an open Liked column follows. */
+  private _lkChanged() {
+    const c0 = this._cols[0];
+    if (c0) {
+      const has = this._lk.data.items.length > 0, at = c0.items.findIndex((x) => x.src === 'lk');
+      let items = c0.items, sel = c0.sel;
+      if (has && at < 0) {
+        const after = Math.max(...(['queue', 'rec', 'st'] as const).map((s) => c0.items.findIndex((x) => x.src === s))) + 1;
+        items = [...items]; items.splice(after, 0, this._lkRow());
+        if (sel !== undefined && sel >= after) sel++;
+      } else if (!has && at >= 0 && !this._cols.some((c) => c.lk)) {
+        items = items.filter((x) => x.src !== 'lk');
+        if (sel !== undefined && sel > at) sel--;
+      }
+      const lc = this._cols.find((c) => c.lk);
+      if (lc) this._lkFill(lc);
+      this._cols = [{ ...c0, items, sel }, ...this._cols.slice(1)];
+    }
+    this.dispatchEvent(new CustomEvent('hifi-refresh', { bubbles: true, composed: true }));
+  }
+  /**
+   * The track playing, when the card knows it: on This browser the queue's track; on a speaker a track of the list it
+   * was last played from, or of Liked, that the speaker reports.
+   */
+  trackNow(): { k: string; it: TrackRef; on: boolean } | null {
+    const o = this.output;
+    if (!o) return null;
+    let r: TrackRef | null = null;
+    if (o.browser) {
+      const i = WebPlayer.idx;
+      if (i >= 0) r = this._ref({ src: 'wq', qi: i, t: '', play: true });
+    } else {
+      const l = this._last, cands = [...(l?.col?.items || []), ...(l ? [l.it] : []), ...this._lk.data.items.map((x) => this._refItem(x))];
+      const hit = cands.find((x) => this._isNow(x) && this._ref(x));
+      r = hit ? this._ref(hit) : null;
+    }
+    return r ? { k: r.k, it: r, on: isLiked(this._lk.data, r.k) } : null;
+  }
+
   // ── root column ──
   private _acted = false;
   private _pathReady = false;
@@ -745,6 +836,8 @@ export class HifiLibrary extends LitElement {
     if (hist.items.length) items.push(this._histRow());
     this._stP ??= this._stLoad().then(() => this._stChanged());
     if (this._stList().length) items.push(this._stRow());
+    this._lkP ??= this._lk.load().then(() => this._lkChanged(), () => undefined);
+    if (this._lk.data.items.length) items.push(this._lkRow());
     const pins = (this.cfg.folders || []).filter((f) => f?.path);
     if (pins.length) {
       items.push({ kind: 'head', t: this.t('pinned') });
@@ -807,10 +900,11 @@ export class HifiLibrary extends LitElement {
     if (!items.length) items.push({ kind: 'msg', t: this.t('nothing_here') });
     if (gen !== this._initGen) return;
     // the user may already have opened a pinned folder or searched while sources were being found: keep that
-    if (this._acted && this._cols.length > 1) { const sel = this._cols[0].sel, same = sel !== undefined && this._cols[0].items[sel]?.t === items[sel]?.t; this._cols = [{ ...this._cols[0], items, sel: same ? sel : undefined }, ...this._cols.slice(1)]; this._hereFor = undefined; void this._here(); this._stChanged(); return; }
+    if (this._acted && this._cols.length > 1) { const sel = this._cols[0].sel, same = sel !== undefined && this._cols[0].items[sel]?.t === items[sel]?.t; this._cols = [{ ...this._cols[0], items, sel: same ? sel : undefined }, ...this._cols.slice(1)]; this._hereFor = undefined; void this._here(); this._stChanged(); this._lkChanged(); return; }
     this._cols = [{ title: this.t('sources'), items }];
     this._hereFor = undefined; void this._here();
     this._stChanged();   // the stations may have been read meanwhile
+    this._lkChanged();
     if (this._acted) { this._pathReady = true; return; }
     // where the browser was last time (also after a reload), otherwise the start folder
     const path = this._load<Saved[]>(':path', []);
@@ -870,6 +964,10 @@ export class HifiLibrary extends LitElement {
     } else if (it.src === 'st') {
       nc.st = true; nc.solo = true; nc.wide = true;
       this._stFill(nc);
+    } else if (it.src === 'lk') {
+      nc.lk = true; nc.wide = true;
+      await this._lk.load().catch(() => null);
+      this._lkFill(nc);
     } else if (it.src === 'rec') {
       nc.hist = this._hView; nc.solo = true; nc.wide = true;
       await this._hist.load().catch(() => null);
@@ -1007,6 +1105,12 @@ export class HifiLibrary extends LitElement {
     const out = this.output, t = this.t;
     if (!out || !this.hass) return;
     if (it.src === 'wq') { WebPlayer.jump(it.qi!); this._refreshQueue(); return; }
+    // Liked: the whole list (Play all, Shuffle), or from the row tapped
+    if (!enqueue && (it.src === 'lk' || (col?.lk && !it.nav))) {
+      const i = it.src === 'lk' ? 0 : Math.max(0, col!.items.indexOf(it));
+      await this._playList(this._lk.data.items, order, i, it.src === 'lk' ? it.t : col!.title);
+      return;
+    }
     // another speaker's preset, or a Music Assistant station on a speaker outside Music Assistant: the same station from Radio Browser
     if ((it.src === 'pb' && it.dev && it.entity !== out.entity) || (it.src === 'ma' && it.ctype === 'radio' && !out.ma && !out.browser)) {
       const f = await findStation(it.t, it.img, this._haRadio(), this._countries()).catch(() => null);
@@ -1106,6 +1210,49 @@ export class HifiLibrary extends LitElement {
     await this.hass!.callService('media_player', 'play_media', { entity_id: twin, media_content_id: `play ${it.t}`, media_content_type: 'custom' });
     this._sent(it.t, false, `${this.outName} (Alexa)`, twin);
   }
+  /** A JellyHA track for this browser's queue (its address is fetched again when it runs out). */
+  private _jhQ(x: Item): Track {
+    return { id: x.id, fmt: x.fmt, url: x.url!, title: x.t, artist: x.s, album: x.album, art: x.img, dur: x.dur,
+      refresh: x.albumId ? () => this._jhRefresh(x) : undefined, ref: x.albumId ? { src: 'jh', id: x.id!, albumId: x.albumId } : undefined };
+  }
+  /** A track of a list, ready for this browser's queue (null when it can't play here). */
+  private async _listTrack(x: Item): Promise<Track | null> {
+    if (x.src === 'ms') return this._resolve(x);
+    if (x.src !== 'jh') return null;
+    await this._jhFreshen([x]);
+    return x.url ? this._jhQ(x) : null;
+  }
+  /**
+   * Plays one of the user's lists (Liked, a mixtape) from track `start`, in order or shuffled, on the chosen output.
+   * `title`: the list's name, for the messages.
+   */
+  private async _playList(refs: TrackRef[], order: 'shuffle' | 'inorder' | undefined, start: number, title: string) {
+    const out = this.output, t = this.t;
+    if (!out || !this.hass) return;
+    const items = refs.map((r) => this._refItem(r)), mix = order === 'shuffle';
+    this._playGen++;
+    if (out.browser) {
+      const ok = items.map((x, i) => ({ x, i })).filter(({ x }) => x.src === 'ms' || x.src === 'jh');
+      if (!ok.length) { this._say(t('none_playable', { output: this.outName }), false); return; }
+      if (order) WebPlayer.setShuffle(mix);
+      let s = Math.max(0, ok.findIndex(({ i }) => i >= start));
+      if (mix) s = Math.floor(Math.random() * ok.length);
+      let first: Track | null = null;
+      while (!first && s < ok.length) { first = await this._listTrack(ok[s].x); if (!first) s++; }
+      if (!first) { this._say(t('cant_play', { output: this.outName, title, error: t('browser_cant') }), false); return; }
+      first.ord = ok[s].i;
+      const gen = WebPlayer.load([first]);
+      this._watch(gen, title);
+      const rest = ok.filter((_, j) => j !== s && (WebPlayer.shuffle || j > s));
+      void (async () => { for (const { x, i } of rest) { if (gen !== WebPlayer.gen) return; const tr = await this._listTrack(x); if (tr) WebPlayer.append(gen, { ...tr, ord: i }, true); } })();
+      const skipped = items.length - ok.length;
+      this._say(skipped ? t('skipped_n', { n: skipped, output: this.outName }) : t(mix ? 'shuffling_on' : 'playing_on', { output: this.outName, title }), !skipped);
+      return;
+    }
+    // speakers: the first track the speaker can play, as a single row
+    const first = items.find((x) => x.src !== 'pb' || x.entity === out.entity);
+    if (first) await this._play(first);
+  }
   private async _playJH(it: Item, enqueue: 'next' | 'add' | undefined, col?: Col, order?: 'shuffle' | 'inorder') {
     const out = this.output!, t = this.t, name = this.outName, mix = order === 'shuffle';
     let tracks: Item[] = [], start = 0;
@@ -1119,8 +1266,7 @@ export class HifiLibrary extends LitElement {
     }
     if (out.browser) {
       await this._jhFreshen(enqueue && it.jk === 'track' ? [it] : tracks);
-      const q = (x: Item): Track => ({ id: x.id, fmt: x.fmt, url: x.url!, title: x.t, artist: x.s, album: x.album, art: x.img, dur: x.dur,
-        refresh: x.albumId ? () => this._jhRefresh(x) : undefined, ref: x.albumId ? { src: 'jh', id: x.id!, albumId: x.albumId } : undefined });
+      const q = (x: Item) => this._jhQ(x);
       let list = tracks.filter((x) => x.url);
       if (!list.length) throw new Error(t('browser_cant'));
       if (enqueue) { WebPlayer.append(WebPlayer.gen, q(it.jk === 'track' ? it : list[0])); this._say(t('queued_on', { output: name, title: it.t }), true); return; }
@@ -1317,6 +1463,7 @@ export class HifiLibrary extends LitElement {
                   ${(it.src !== 'jh' && this.caps?.enqueue) || (it.src === 'ma' && this.output?.ma) || (it.src === 'jh' && this.output?.browser) ? html`<button type="button" class="rq" title=${t('play_next')} aria-label="${t('play_next')} ${it.t}" @click=${(e: Event) => { e.stopPropagation(); void this._play(it, 'next', c); }}>⤵</button>
                   <button type="button" class="rq" title=${t('add_queue')} aria-label="${t('add_queue')} ${it.t}" @click=${(e: Event) => { e.stopPropagation(); void this._play(it, 'add', c); }}>+</button>` : nothing}</span>` : nothing}
                 ${ci && this._isSt(it, c) ? this._heart(it) : nothing}
+                ${((r) => (r ? this._likeBtn(it, r) : nothing))(ci && !c.hist && !this._isSt(it, c) ? this._ref(it) : null)}
                 ${this.quality && it.fmt?.codec && !it.nav ? html`<span class="qt" title=${[it.fmt.codec, ...formatBadges(it.fmt)].join(' · ')}>${it.fmt.codec}${it.fmt.hires ? html`<b>HR</b>` : nothing}</span>` : nothing}
                 ${it.dur ? html`<span class="rd">${fmt(it.dur)}</span>` : it.nav ? html`<span class="rc">›</span>` : nothing}
               </div>`)}

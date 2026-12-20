@@ -171,5 +171,11 @@
   "vol_up": "Lauter",
   "clear_history": "Verlauf löschen",
   "clear_history_confirm": "Zum Löschen erneut tippen",
-  "lang_code": "de"
+  "lang_code": "de",
+  "liked": "Lieblingstitel",
+  "liked_empty": "Noch keine Lieblingstitel: bei einem Titel auf ♡ tippen, um ihn hier hinzuzufügen.",
+  "like": "Gefällt mir",
+  "liked_full": "Lieblingstitel behalten 1.000 Titel: der älteste wurde entfernt.",
+  "none_playable": "Keiner dieser Titel kann auf {output} spielen",
+  "skipped_n": "{n} Titel können auf {output} nicht spielen"
 }

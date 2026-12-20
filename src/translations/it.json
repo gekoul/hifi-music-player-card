@@ -171,5 +171,11 @@
   "vol_up": "Alza il volume",
   "clear_history": "Cancella cronologia",
   "clear_history_confirm": "Tocca di nuovo per cancellare",
-  "lang_code": "it"
+  "lang_code": "it",
+  "liked": "Brani preferiti",
+  "liked_empty": "Ancora nessun brano preferito: tocca ♡ su un brano per aggiungerlo qui.",
+  "like": "Mi piace",
+  "liked_full": "I preferiti tengono 1.000 brani: il più vecchio è stato tolto.",
+  "none_playable": "Nessuno di questi brani può suonare su {output}",
+  "skipped_n": "{n} brani non possono suonare su {output}"
 }

@@ -171,5 +171,11 @@
   "vol_up": "Monter le volume",
   "clear_history": "Effacer l’historique",
   "clear_history_confirm": "Touchez encore pour effacer",
-  "lang_code": "fr"
+  "lang_code": "fr",
+  "liked": "Titres aimés",
+  "liked_empty": "Aucun titre aimé pour l’instant : touchez ♡ sur un titre pour l’ajouter ici.",
+  "like": "J’aime",
+  "liked_full": "Les titres aimés en gardent 1 000 : le plus ancien a été retiré.",
+  "none_playable": "Aucun de ces titres ne peut être lu sur {output}",
+  "skipped_n": "{n} titres ne peuvent pas être lus sur {output}"
 }

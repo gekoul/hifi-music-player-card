@@ -171,5 +171,11 @@
   "vol_up": "Volume up",
   "clear_history": "Clear history",
   "clear_history_confirm": "Tap again to clear",
-  "lang_code": "en"
+  "lang_code": "en",
+  "liked": "Liked",
+  "liked_empty": "No liked tracks yet: tap ♡ on a track to add it here.",
+  "like": "Like",
+  "liked_full": "Liked keeps 1,000 tracks: the oldest was taken off.",
+  "none_playable": "None of these tracks can play on {output}",
+  "skipped_n": "{n} tracks can't play on {output}"
 }

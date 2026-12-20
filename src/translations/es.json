@@ -171,5 +171,11 @@
   "vol_up": "Subir volumen",
   "clear_history": "Borrar historial",
   "clear_history_confirm": "Toca otra vez para borrar",
-  "lang_code": "es"
+  "lang_code": "es",
+  "liked": "Me gusta",
+  "liked_empty": "Aún no hay canciones que te gusten: toca ♡ en una canción para añadirla aquí.",
+  "like": "Me gusta",
+  "liked_full": "Me gusta guarda 1.000 canciones: se quitó la más antigua.",
+  "none_playable": "Ninguna de estas canciones puede sonar en {output}",
+  "skipped_n": "{n} canciones no pueden sonar en {output}"
 }
