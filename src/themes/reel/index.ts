@@ -127,14 +127,17 @@ function reelFrame({ root, p, secs, state }: FrameCtx) {
   const tl = reelTangent(REEL.L, l, REEL.gL, -1), tr = reelTangent(REEL.R, r, REEL.gR, 1);
   root.querySelectorAll<SVGLineElement>('[data-tape]').forEach((e) => { const q = e.dataset.tape === 'L' ? tl : tr; e.setAttribute('x1', q[0].toFixed(1)); e.setAttribute('y1', q[1].toFixed(1)); });
 }
-/** Reel: both reels turn while playing; the one with less tape on it turns faster (the tape moves at one speed). */
+/**
+ * Reel: both reels turn anticlockwise while playing, so the tape runs from the left reel onto the right one (it hangs
+ * on their outer sides); the one with less tape on it turns faster (the tape moves at one speed).
+ */
 function reelTick({ root, moving, state }: TickCtx) {
   const ang = (state.ang ||= { L: 0, R: 0, t: 0 }), packs: [number, number] = state.packs || [REEL.full, REEL.hub];
   const now = performance.now(), dt = ang.t ? Math.min(0.2, (now - ang.t) / 1000) : 0;
   ang.t = now;
   if (!moving || !dt) return;
   const v = 260; // tape speed in deck units a second
-  ang.L += (v / packs[0]) * dt * 57.3; ang.R += (v / packs[1]) * dt * 57.3;
+  ang.L -= (v / packs[0]) * dt * 57.3; ang.R -= (v / packs[1]) * dt * 57.3;
   root.querySelectorAll<SVGGElement>('[data-reel]').forEach((g) => {
     g.setAttribute('transform', `rotate(${(ang[g.dataset.reel as 'L' | 'R'] % 360).toFixed(1)} ${g.dataset.c})`);
   });
