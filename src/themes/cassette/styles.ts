@@ -50,7 +50,7 @@ export const styles = css`
 .ca-reel{position:absolute;border-radius:50%;background:repeating-conic-gradient(#4a4a4a 0 12deg,#181818 12deg 24deg);box-shadow:inset 0 0 0 8px #222,inset 0 0 10px #000,0 1px 2px #000;z-index:3}
 .ca-reel::after{content:'';position:absolute;inset:38%;border-radius:50%;background:#050505;box-shadow:0 0 0 2px #666}
 .ca-reel.spinning{animation:ca-spin 2s linear infinite}
-@keyframes ca-spin{to{transform:rotate(360deg)}}
+@keyframes ca-spin{to{transform:rotate(-360deg)}}
 .ca-ribbon{position:absolute;top:47px;height:7px;border-radius:4px;background:linear-gradient(#4a3a1a,#1a1005);box-shadow:inset 0 1px #ffc88c33}
 .ca-head{position:absolute;left:50%;top:34px;width:20px;height:30px;transform:translateX(-50%);z-index:4;border-radius:3px;background:linear-gradient(#ccc,#555);box-shadow:0 2px 4px #000}
 .ca-head::after{content:'';position:absolute;inset:11px 6px;border-radius:50%;background:#300}

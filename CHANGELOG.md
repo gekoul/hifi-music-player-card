@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Reel Deck and Cassette Deck: the reels turn the right way.** They turned clockwise, against the tape; now they turn anticlockwise, as on a real deck, and on the Reel Deck the right reel winds up the tape as it fills.
+
 ## 1.11.0 — 2026-12-20
 
 - **Liked.** A ♡ on every track row (folders, Jellyfin, Music Assistant, a speaker's library, search, Up next) adds the track to **Liked**, at the top of the library; tap ♥ to take it off. Newest first, up to 1,000 tracks (the oldest drops off, and the card says so once).

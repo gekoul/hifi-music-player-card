@@ -88,11 +88,19 @@ test('Reel: lever keys, tape counter, packs follow the position and the reels tu
   // part way through: more tape on the left reel than on the right
   const packs = await sr(page, `(R) => [...R.querySelectorAll('.st [data-pack]')].map((c) => +c.getAttribute('r'))`);
   expect(packs[0]).toBeGreaterThan(packs[1]);
-  // the reels turn while playing; the right one (less tape) faster
-  const ang = () => sr(page, `(R) => [...R.querySelectorAll('.st [data-reel]')].map((g) => parseFloat(((g.getAttribute('transform') || 'rotate(0').split('(')[1])))`);
-  const a0 = await ang(); await page.waitForTimeout(400); const a1 = await ang();
-  expect(a1[0]).not.toBe(a0[0]);
-  expect(((a1[1] - a0[1] + 360) % 360)).toBeGreaterThan(((a1[0] - a0[0] + 360) % 360));
+  // the reels turn anticlockwise while playing, so the tape winds onto the right one; that one (less tape) turns faster
+  const turned = await sr(page, `(R) => new Promise((done) => {
+    const at = () => [...R.querySelectorAll('.st [data-reel]')].map((g) => parseFloat((g.getAttribute('transform') || 'rotate(0').split('(')[1]));
+    let last = at(), n = 0; const sum = [0, 0];
+    const iv = setInterval(() => {
+      const now = at();
+      now.forEach((v, i) => { sum[i] += ((v - last[i] + 540) % 360 + 360) % 360 - 180; });
+      last = now;
+      if (++n === 20) { clearInterval(iv); done(sum); }
+    }, 30);
+  })`);
+  expect(turned[0]).toBeLessThan(0);
+  expect(turned[1]).toBeLessThan(turned[0]);
   await clearCalls(page);
   await sr(page, `(R) => [...R.querySelectorAll('.ck.rk')].find((b) => b.textContent.includes('NEXT')).click()`);
   await expect.poll(() => calls(page)).toEqual([['media_player', 'media_next_track', { entity_id: 'media_player.wiim_pro_6a20' }]]);
@@ -103,6 +111,17 @@ test('Reel: the reels stand still with reduced motion', async ({ page }) => {
   await load(page, { theme: 'reel', remember_theme: false, reduced_motion: true });
   await page.waitForTimeout(400);
   expect(await sr(page, `(R) => [...R.querySelectorAll('[data-reel]')].every((g) => !g.getAttribute('transform'))`)).toBe(true);
+});
+
+test('Cassette: both reels turn anticlockwise while playing', async ({ page }) => {
+  await load(page, { theme: 'cassette', remember_theme: false });
+  await expect.poll(() => sr(page, `(R) => R.querySelectorAll('.ca-reel.spinning').length`)).toBe(2);
+  // a quarter of the way into a turn: rotate(-90deg)
+  const m = await sr(page, `(R) => [...R.querySelectorAll('.ca-reel.spinning')].map((e) => {
+    const an = e.getAnimations()[0]; an.pause(); an.currentTime = an.effect.getComputedTiming().duration / 4;
+    return Math.round(new DOMMatrix(getComputedStyle(e).transform).b);
+  })`);
+  expect(m).toEqual([-1, -1]);
 });
 
 for (const [w, sel] of [[720, '.cp.reel .cp-reels [data-reel]'], [400, '.mn.reel .mn-reels [data-reel]']] as const) {
