@@ -1,7 +1,11 @@
 # Changelog
 
-## Unreleased
+## 1.12.0 — 2026-12-22
 
+- **Cassette Deck, redrawn.** The cassette sits behind a metal lid with one wide window: you see the hubs turn and the tape wind from the left one to the right one, with the tape heads below. Next to it, two slim vertical level bars (amber, red above 0); for live radio they show the signal and the bit rate.
+- **New keys on the Cassette Deck.** A small lamp at the top of each key and a bar at the bottom light when the key is pressed or selected: green for Play, amber for the others. Separate Play and Pause keys, a vertical volume slider with Mute below it, and an eject key that opens the library. A stream that is connecting or has failed now shows its message on this theme too, with Try again.
+- **Tablet and phone** versions of the same deck: the window, the level bars instead of the spectrum strip (tablet), the same keys. In light mode the deck is silver, and its text and face follow Home Assistant's theme when that is light.
+- The Cassette Deck's default accent colour is now amber (`#f2a33a`); set `accent: "#ff6b35"` for the old orange.
 - **Reel Deck and Cassette Deck: the reels turn the right way.** They turned clockwise, against the tape; now they turn anticlockwise, as on a real deck, and on the Reel Deck the right reel winds up the tape as it fills.
 
 ## 1.11.0 — 2026-12-20

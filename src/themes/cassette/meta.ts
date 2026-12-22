@@ -3,7 +3,7 @@ import type { ThemeMeta } from '../types';
 /** cassette: what the theme menu, the editor and the catalogue need, without the theme's code. */
 export const meta: ThemeMeta = {
   id: 'cassette',
-  swatch: ['#2b2d31', '#ff6b35', '#f3ead2'],
-  accent: '#ff6b35',
+  swatch: ['#1c1d20', '#f2a33a', '#5fe08a'],
+  accent: '#f2a33a',
   tags: ['retro', 'skeuomorphic'],
 };

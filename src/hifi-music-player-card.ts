@@ -536,7 +536,8 @@ export class HifiMusicPlayerCard extends LitElement {
       const sc = this._layout === 'wide' ? this._scale : 1;
       if (this._stepOnly()) { acc += (y0 - pe.clientY); y0 = pe.clientY; while (Math.abs(acc) > 24) { this._keyAction(acc > 0 ? 'volup' : 'voldown'); acc -= Math.sign(acc) * 24; } return; }
       if (el.dataset.vk === 'h') { this._vol = this._barLevel(el, pe.clientX); this._paintKnob(); return; }
-      this._vol = clamp(v0 + (y0 - pe.clientY) / (180 * sc) * this._maxVol(), 0, this._maxVol()); this._paintKnob();
+      // a vertical slider moves as far as the pointer; a knob turns fully over 180 px
+      this._vol = clamp(v0 + (y0 - pe.clientY) / ((el.dataset.vk === 'v' ? el.clientHeight : 180) * sc) * this._maxVol(), 0, this._maxVol()); this._paintKnob();
     });
     const end = () => { if (!el) return; el = null; if (!this._drag) return; this._drag = false; this._sendVol(this._vol ?? 0); };
     root.addEventListener('pointerup', end); root.addEventListener('pointercancel', end);
@@ -572,6 +573,7 @@ export class HifiMusicPlayerCard extends LitElement {
     const acc = this._accent();
     this.renderRoot.querySelectorAll<HTMLElement>('[data-vk]').forEach((k) => {
       const ki = k.querySelector<HTMLElement>('.ki'); if (ki) ki.style.transform = `rotate(${-135 + 270 * f}deg)`;
+      if (k.dataset.vk === 'v') k.style.setProperty('--vf', f.toFixed(4));
       k.classList.toggle('kpend', pend && !step); k.classList.toggle('kstep', step);
       k.setAttribute('aria-valuenow', String(Math.round((v ?? 0) * 100)));
     });
@@ -706,12 +708,21 @@ export class HifiMusicPlayerCard extends LitElement {
         g.globalAlpha = 1; if (pk > 0.02) { g.fillStyle = '#fff'; g.fillRect(Math.min(N - 1, Math.round(pk * N)) * (sw + gap), y, sw, 10); }
       });
     });
+    this._bars(m.l, m.r);
     if (this._def.needles) {
       m.nl += (m.l - m.nl) * 0.18; m.nr += (m.r - m.nr) * 0.18;
       ([['L', m.nl], ['R', m.nr]] as const).forEach(([c, lv]) => root.querySelectorAll<SVGLineElement>(`[data-ndl="${c}"]`).forEach((n) => {
         n.setAttribute('transform', `rotate(${(-48 + lv * 90).toFixed(1)} ${n.getAttribute('x1')} ${n.getAttribute('y1')})`);
       }));
     }
+  }
+
+  /** Level bars of 26 segments (`data-lvl`): shows as many as the level, from the bottom. */
+  private _bars(l: number, r: number) {
+    this.renderRoot.querySelectorAll<HTMLElement>('[data-lvl]').forEach((e) => {
+      const n = Math.round(clamp(e.dataset.lvl === 'L' ? l : r, 0, 1) * 26), clip = `inset(${(100 - n / 26 * 100).toFixed(2)}% 0 0 0)`;
+      if (e.dataset.n !== String(n) || !e.style.clipPath) { e.dataset.n = String(n); e.style.clipPath = clip; }
+    });
   }
 
   // ── track change animation ──
@@ -890,6 +901,7 @@ export class HifiMusicPlayerCard extends LitElement {
       const b = bf.kind === 'buf' ? (bf.stall ? t('stalled') : t('ahead', { s: (bf.s || 0).toFixed(1) })) : bf.f > 0.5 ? t('link_ok') : t('link_weak');
       e.textContent = `KB ${kb ? `${Math.round(kb)} kbps` : t('kbps_unknown')}   ·   BF ${b}${low != null && bf.kind === 'buf' ? `   ·   ▮ ${t('lowest_60')}` : ''}`;
     });
+    if (full) this._bars(bf.f, kb ? Math.min(1, kb / 320) : 0);
     const m = this._m;
     m.nl += (bf.f - m.nl) * 0.18; m.nr += (kbpsFrac(kb) - m.nr) * 0.18;
     ([['L', m.nl], ['R', m.nr]] as const).forEach(([c, lv]) => root.querySelectorAll<SVGLineElement>(`[data-ndl="${c}"]`).forEach((n) => {
@@ -910,7 +922,7 @@ export class HifiMusicPlayerCard extends LitElement {
     const acc = this._accent();
     const bg = this._config.background || 'theme';
     const walling = this._wall && wallKeep(this._raw());
-    const cls = `${this._mode() === 'light' ? 'light' : ''} bg-${bg}${walling ? ' walling' : ''}`;
+    const cls = `${this._mode() === 'light' ? `light${this.hass.themes?.darkMode === false ? ' ha-light' : ''}` : ''} bg-${bg}${walling ? ' walling' : ''}`;
     const style = `--acc:${acc};--acc-ink:${ink(acc)}`;
     if (!this._outputs.length) return html`<ha-card class=${cls} style=${style}><div class="empty">${this._t('no_players')}</div></ha-card>`;
     const lib = this._libCfg(), t = this._t;
