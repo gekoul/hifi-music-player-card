@@ -94,7 +94,7 @@ Everything can be set in the visual editor (edit the dashboard, click the card, 
 | **Reel Deck** | An open-reel tape deck: two metal reels that turn while it plays (the reel with less tape turns faster), tape packs that move from the left reel to the right as the track plays, a hand-written masking-tape label, a tape counter (seconds played), two VU meters and lever keys. The reels stand still with reduced motion. |
 | **Winamp** | A retro desktop player with green text and classic transport controls. |
 | **Turntable** | A vinyl player with a record and tonearm. |
-| **Cassette Deck** | A cassette player with a tape window and transport controls. |
+| **Cassette Deck** | A cassette deck: the tape winding behind a metal lid, vertical level bars, keys with lamps and a volume slider. |
 | **Aura** | A glass-style player with cyan and pink accents. |
 
 Every theme has dark and light colours: `mode: light`, or `mode: auto` to follow Home Assistant's dark / light setting (the light VU Console has a silver face, the light Helm a warm paper background, the light Reel Deck a silver face). The media browser follows.

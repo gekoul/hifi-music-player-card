@@ -96,6 +96,16 @@ position bar, with `data-w` its width), `"rcap"` (radio mode line); canvases `da
 | `frame(ctx)`, `tick(ctx)` | Per-frame drawing: things that follow the position (tape counters) or move on their own (reels). See the Reel Deck. |
 | `libStyles` | CSS for the media browser drawer in this theme, if it needs its own. |
 
+**Elements the card fills in** (besides the template's `data-k` fields):
+
+| Attribute | What the card does |
+| --- | --- |
+| `data-vk` | Volume: drag, wheel and arrow keys. Empty: a knob (`.ki` inside is turned); `"h"`: a horizontal bar of `data-vseg` segments; `"v"`: a vertical slider that moves as far as the pointer, with the level (0 to 1) in `--vf`. |
+| `data-lvl="L"`, `"R"` | A level bar of 26 segments: the card clips the lit layer from the top. For live radio: signal and bit rate. |
+
+In light mode the card also has the class `ha-light` when Home Assistant's own theme is light: only then use its text and
+background colours. See the Cassette Deck.
+
 ## 3. The CSS (`styles.ts`)
 
 - **Scope every rule** to the theme, or it changes other themes: `.tubeamp …` for the wide layout (the stage has the

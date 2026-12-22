@@ -27,7 +27,7 @@ const GAPS: Partial<Record<Theme, Check[]>> = {
   helm: ['mute'],                                   // no Mute key
   winamp: ['favourite'],                            // no ♥
   vinyl: ['switches', 'favourite', 'failed'],       // no Shuffle/Repeat, no ♥, no error box
-  cassette: ['switches', 'favourite', 'failed'],    // no Shuffle/Repeat, no ♥, no error box
+  cassette: ['switches', 'favourite'],              // no Shuffle/Repeat, no ♥ at full width
   aura: ['switches', 'favourite'],                  // no Shuffle/Repeat, no ♥
 };
 

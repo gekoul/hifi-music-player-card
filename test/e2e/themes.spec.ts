@@ -113,17 +113,6 @@ test('Reel: the reels stand still with reduced motion', async ({ page }) => {
   expect(await sr(page, `(R) => [...R.querySelectorAll('[data-reel]')].every((g) => !g.getAttribute('transform'))`)).toBe(true);
 });
 
-test('Cassette: both reels turn anticlockwise while playing', async ({ page }) => {
-  await load(page, { theme: 'cassette', remember_theme: false });
-  await expect.poll(() => sr(page, `(R) => R.querySelectorAll('.ca-reel.spinning').length`)).toBe(2);
-  // a quarter of the way into a turn: rotate(-90deg)
-  const m = await sr(page, `(R) => [...R.querySelectorAll('.ca-reel.spinning')].map((e) => {
-    const an = e.getAnimations()[0]; an.pause(); an.currentTime = an.effect.getComputedTiming().duration / 4;
-    return Math.round(new DOMMatrix(getComputedStyle(e).transform).b);
-  })`);
-  expect(m).toEqual([-1, -1]);
-});
-
 for (const [w, sel] of [[720, '.cp.reel .cp-reels [data-reel]'], [400, '.mn.reel .mn-reels [data-reel]']] as const) {
   test(`Reel at ${w}px uses its own compact style with small reels`, async ({ page }) => {
     const errors = await load(page, { theme: 'reel', remember_theme: false }, w);
