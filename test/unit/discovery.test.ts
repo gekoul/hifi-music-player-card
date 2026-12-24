@@ -72,4 +72,34 @@ describe('discovery: review fixes', () => {
     const h = hass([['media_player.ma', 'music_assistant', { friendly_name: 'MA' }], ['media_player.sonos', 'sonos', { friendly_name: 'Sonos' }]]);
     expect(buildOutputs(h, { type: 'x', discovery: { include: ['media_player.sonos'] } }).map((o) => o.id)).toEqual(['media_player.sonos']);
   });
+
+  describe('an Echo without the Alexa skill', () => {
+    const echo = (ma: string, own: Record<string, any> = {}) => hass([
+      ['media_player.wiim_ma', 'music_assistant', { friendly_name: 'WiiM Attic' }],
+      ['media_player.echo_pop_2', 'music_assistant', { friendly_name: 'Echo Pop' }, ma],
+      ['media_player.echo_pop', 'alexa_devices', { friendly_name: 'Echo Pop', ...own }],
+    ]);
+    const ids = (h: HomeAssistant, c: Record<string, any> = {}) => buildOutputs(h, { type: 'x', ...c }).map((o) => o.id).filter((x) => x.includes('echo'));
+    const OWN = ['media_player.echo_pop'], THEIRS = ['media_player.echo_pop_2'];
+    it('is listed with its own player', () => {
+      expect(ids(echo('unavailable'))).toEqual(OWN);
+      expect(ids(echo('unavailable'), { discovery: { show_unavailable: true } })).toEqual(OWN);
+      expect(ids(echo('unavailable'), { discovery: { source: 'speakers' } })).toEqual(OWN);
+    });
+    it("is Music Assistant's player while that works", () => { expect(ids(echo('idle'))).toEqual(THEIRS); });
+    it('is not listed with the fallback off', () => { expect(ids(echo('unavailable'), { alexa_fallback: false })).toEqual([]); });
+    it('is not listed when it takes no play requests', () => { expect(ids(echo('unavailable', { supported_features: 5132 }))).toEqual([]); });
+    it('follows what was chosen for either player', () => {
+      expect(ids(echo('unavailable'), { discovery: { exclude: THEIRS } })).toEqual([]);
+      expect(ids(echo('unavailable'), { discovery: { exclude: OWN } })).toEqual([]);
+      expect(ids(echo('unavailable'), { discovery: { include: THEIRS } })).toEqual(OWN);
+      expect(ids(echo('unavailable'), { discovery: { overrides: { [THEIRS[0]]: { hidden: true } } } })).toEqual([]);
+      expect(ids(echo('unavailable'), { discovery: { overrides: { [THEIRS[0]]: { hidden: true }, [OWN[0]]: { hidden: false } } } })).toEqual(OWN);
+      expect(buildOutputs(echo('unavailable'), { type: 'x', discovery: { overrides: { [THEIRS[0]]: { name: 'Pop' } } } }).find((o) => o.id === OWN[0])?.name).toBe('Pop');
+    });
+    it('does not put an Echo in the place of another speaker with the same name', () => {
+      const h = hass([['media_player.kitchen_2', 'music_assistant', { friendly_name: 'Kitchen' }, 'unavailable'], ['media_player.kitchen', 'alexa_devices', { friendly_name: 'Kitchen' }]]);
+      expect(buildOutputs(h, { type: 'x' })).toEqual([]);
+    });
+  });
 });

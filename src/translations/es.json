@@ -95,7 +95,7 @@
   "radio_tag": "RADIO",
   "echo_needs_skill": "este Echo necesita la skill de Alexa de Music Assistant",
   "echo_radio_only": "sin la skill de Alexa de Music Assistant este Echo solo puede reproducir emisoras de radio",
-  "echo_no_amp": "este Echo no puede reproducir desde Home Assistant: instala la skill de Alexa de Music Assistant (o Alexa Media Player para la radio)",
+  "echo_no_amp": "este Echo no puede reproducir desde Home Assistant: añade la integración Alexa Devices o la skill de Alexa de Music Assistant",
   "echo_note_radio": "{output} solo puede reproducir emisoras de radio: Music Assistant necesita su skill de Alexa para reproducirlo todo en un Echo. La radio suena a través de Alexa.",
   "echo_note_none": "{output} no puede reproducir desde Home Assistant: Music Assistant necesita su skill de Alexa para reproducir en un Echo.",
   "how_to": "Cómo configurarlo",
@@ -192,5 +192,11 @@
   "tracks_n": "{n} canciones",
   "save": "Guardar",
   "cancel": "Cancelar",
-  "not_saved": "No se ha guardado: aún no hay conexión. Inténtalo de nuevo en un momento."
+  "not_saved": "No se ha guardado: aún no hay conexión. Inténtalo de nuevo en un momento.",
+  "mix_like": "Mezcla similar",
+  "mix_on": "{output} reproduce una mezcla: {title}",
+  "other_station": "Has pedido {title}. Alexa está reproduciendo {playing}.",
+  "echo_no_list": "sin la skill de Alexa de Music Assistant un Echo solo reproduce emisoras de radio, o una mezcla similar a una canción, un álbum o un artista",
+  "echo_service": "Alexa no puede usar {service}. Vincúlalo en la aplicación Alexa o elige otro servicio de música en los ajustes de la tarjeta.",
+  "echo_note_mix": "{output} suena a través de Alexa: emisoras de radio, o una mezcla similar a una canción, un álbum o un artista. Para reproducirlo todo, Music Assistant necesita su skill de Alexa."
 }

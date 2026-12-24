@@ -140,8 +140,10 @@ export interface CardConfig {
   language?: string;
 
   library?: boolean | LibraryConfig;
-  /** Echo speakers without Music Assistant's Alexa skill: play radio through Alexa Media Player (default true) */
+  /** Echo speakers without Music Assistant's Alexa skill: play stations and mixes through Alexa (default true) */
   alexa_fallback?: boolean;
+  /** the music service Alexa takes a mix from, as Alexa names it (default SPOTIFY); none: no mixes */
+  alexa_music?: string;
   /** seconds a stream may take to start before the card says it failed (default 20) */
   connect_timeout?: number;
   /** This browser: seconds the next track overlaps the end of the last, 0 (off, default) to 12 */
@@ -159,6 +161,7 @@ export interface Output {
   group?: string;
   ma?: boolean;        // provided by Music Assistant
   na?: boolean;        // currently unavailable
+  alt?: string;        // an Echo's own player: Music Assistant's (offline) player that it stands in for
 }
 
 export interface PlayerView {

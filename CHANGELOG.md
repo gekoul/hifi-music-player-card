@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.13.0 — 2026-12-24
+
+- **Echo speakers through Home Assistant's own Alexa Devices integration**, as well as Alexa Media Player. An Echo whose Music Assistant player is offline (no Alexa skill) now appears in the output list with its own player.
+- **Mix like this.** On an Echo that plays through Alexa, tracks, albums and artists have a **Mix like this** key: Alexa plays music like it from a service linked in your Alexa app. Spotify by default; new option `alexa_music` for another one, or `none` for radio only.
+- **Stations by name and place.** Alexa is asked for a station with its country (and, for your own country, the city of Home Assistant's time zone), so that it finds the right one among stations with similar names.
+- **What Alexa really started.** The card waits for the Echo's answer and names it, also when it is another station than the one you picked. A change of volume no longer counts as an answer.
+- An Echo no longer offers Play next and Add to queue when it can't do them, and the card says why a folder, a playlist or a mixtape can't play there.
+
 ## 1.12.0 — 2026-12-22
 
 - **Cassette Deck, redrawn.** The cassette sits behind a metal lid with one wide window: you see the hubs turn and the tape wind from the left one to the right one, with the tape heads below. Next to it, two slim vertical level bars (amber, red above 0); for live radio they show the signal and the bit rate.

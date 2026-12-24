@@ -32,7 +32,7 @@ One ES module, `dist/hifi-music-player-card.js`, built by Rollup from `src/` (Ty
 | `radio-mode.ts` | Pure logic and canvas drawing for radio mode: `radioOn`, buffer/link state, KBPS scale, presets, `drawHealth`, `drawDial`. |
 | `connect.ts` | Stream phases (connecting, buffering, playing, stalled, failed) and failure causes with what to tell the user. |
 | `quality.ts` | `AudioFormat`: from JellyHA item details, file extensions, This browser tracks; `formatLine/Short/Badges`. |
-| `alexa.ts` | Echo detection and the Alexa Media Player radio fallback. |
+| `alexa.ts` | Echo detection, an Echo's own player (Alexa Devices or Alexa Media Player), what Alexa is asked for (station and mix phrases) and whether the station it started is the right one. |
 | `editor.ts` | Visual editor (`ha-form` schemas): Basic page and five tabs. The Basic page's theme dropdown lists the catalogue. The Look tab's theme picker (`_themePicker()`) is a strip of the pinned themes (`themes`, reorder, unpin) and a gallery of the catalogue (`galleryMatches`, English texts): a tap writes `theme`, the pin key `themes` (an empty list removes the key). |
 | `localize.ts`, `translations/*.json` | `t(key, vars)`; language from HA user or `language:`; English fallback. |
 | `types.ts` | Card config and minimal HA types. |

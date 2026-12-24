@@ -11,6 +11,7 @@ The card works with any Home Assistant `media_player`: it shows only the control
 | Jellyfin through JellyHA | ✓ | ✓ | — | — | — | Tested |
 | This browser | ✓ | ✓ | full queue | — | — | Tested |
 | Echo through Music Assistant, without the Alexa skill | radio only | radio only (through Alexa Media Player) | — | — | — | Tested |
+| Echo Pop through Alexa Devices, without the Alexa skill | mixes only (Spotify, free plan) | by name | — | — | — | The requests to Alexa tested by hand (December 2026); the card itself not yet on a real Echo |
 | Sonos | | | | | | Not yet tested |
 | Google Cast | | | | | | Not yet tested |
 | DLNA / UPnP (native) | | | | | | Not yet tested |
