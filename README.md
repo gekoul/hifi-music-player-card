@@ -16,7 +16,7 @@ A Home Assistant dashboard card with eight hi-fi themes, automatic player discov
 - **This browser** output: plays on the device showing the dashboard, with real level meters and spectrum, a queue, Shuffle and Repeat, gapless playback and optional crossfade, and controls on the lock screen and media keys. The queue is still there after a reload. Radio stations included.
 - **Song on air**: a station playing on This browser shows the song it sends (where the station allows a web page to ask), as speakers already do.
 - **Radio mode**: when a live stream gives no real audio levels, the meters show real stream information instead of staying dark: buffer health, bitrate, station, clock and time on air.
-- **Echo speakers**: radio through Alexa when Music Assistant's Alexa skill isn't set up, with a clear notice about it.
+- **Echo speakers**: radio stations, and a mix like a song, album or artist, through Alexa when Music Assistant's Alexa skill isn't set up. The card tells you what Alexa really started.
 - **Speakers**: play on several speakers together, or move the music to another speaker. **Up next** shows the queue. **♡** adds the playing track to your **Liked** (and Music Assistant favourites), or the playing station to your **Stations**. **My mixtapes**: your own lists of tracks from any source.
 - Lays itself out for any width: wide, compact (tablets) and mini (phones), with tap areas of at least 44 px on tablets and phones.
 - Dark and light colours in every theme. Visual editor with a **Basic** page. English, Greek, German, French, Spanish and Italian. Keyboard and screen-reader friendly.
@@ -79,7 +79,7 @@ Everything can be set in the visual editor (edit the dashboard, click the card, 
 
 - theme and accent colour (colour picker, with a **Default** button);
 - players: find them automatically or choose them by hand; rename, hide and reorder each one; add "This browser";
-- the Echo radio switch, when one of your players is an Echo;
+- the Echo switch and the music service for its mixes, when one of your players is an Echo;
 - the media browser on or off, and its pinned folders (add, rename, reorder, remove).
 
 **All settings** shows every option in five tabs: Players, Library, Look, Layout and Controls. The editor remembers which view you used last. On **Look**, the card's themes are chosen in a gallery like the card's own: tap a tile to make it the default theme, use its pin key to pin it to the top of the theme menu, and reorder or unpin the pinned themes in the strip above.
@@ -141,7 +141,8 @@ YAML reference. All of it is also in the editor.
 | `remember_output` | `true` | Remember the chosen output in this browser |
 | `output_helper` | — | Keep the chosen output in an `input_select` (option names = output names) |
 | `unavailable` | `dim` | `dim` or `hide` offline outputs |
-| `alexa_fallback` | `true` | Echo speakers without Music Assistant's Alexa skill play radio through Alexa Media Player (see [Echo speakers](#echo-speakers)) |
+| `alexa_fallback` | `true` | Echo speakers without Music Assistant's Alexa skill play stations and mixes through Alexa (see [Echo speakers](#echo-speakers)) |
+| `alexa_music` | `SPOTIFY` | The music service Alexa takes a mix from, by its id in Alexa. It must be linked in the Alexa app. `none`: radio only |
 
 ### Look
 
@@ -318,14 +319,19 @@ Turn it off with `radio_mode: off`.
 
 ## Echo speakers
 
-Music Assistant plays on an Echo only through its own Alexa skill, which you set up yourself. The skill needs an https address Amazon can reach from the internet (see the [Music Assistant guide](https://beta.music-assistant.io/player-support/alexa)). Without it, Music Assistant's Echo players refuse every command. The card then:
+Music Assistant plays on an Echo only through its own Alexa skill, which you set up yourself. The skill needs an https address Amazon can reach from the internet (see the [Music Assistant guide](https://beta.music-assistant.io/player-support/alexa)). Without it, Music Assistant's Echo players are offline or refuse every command.
 
-- plays **radio** on the Echo through [Alexa Media Player](https://github.com/alandtse/alexa_media_player), when it is installed, by asking Alexa to play the station by name. Alexa uses its own radio service, so not every station is there;
-- explains that music needs the skill when you pick an album or track;
-- shows a notice in the media browser with a **How to set it up** link (once per browser, with **Don't show again**), and a **RADIO** tag on that Echo in the output list;
-- remembers this per Echo and checks again after a day, so once the skill is set up the Echo plays everything.
+The card then uses the Echo's own player, from Home Assistant's [Alexa Devices](https://www.home-assistant.io/integrations/alexa_devices/) integration or from [Alexa Media Player](https://github.com/alandtse/alexa_media_player). Amazon lets nobody send sound to an Echo; Alexa can only be asked for something by name. So the card:
 
-Turn this off with `alexa_fallback: false` (or the switch in the editor). Without Alexa Media Player, the card says that the Echo can't play from Home Assistant.
+- plays **radio stations**: it asks Alexa for the station by name, with its country, and for a station of your own country also the city of Home Assistant's time zone. Alexa uses its own radio service, so not every station is there: some, several Greek ones among them, can't be found by any name. Play those on another speaker;
+- offers **Mix like this** on a track, an album or an artist: Alexa plays music like it from a music service linked in your Alexa app (Spotify, unless you set `alexa_music`). Which songs you hear, and whether the one you picked is among them, depends on the service and your plan;
+- **says what came up**: when Alexa starts another station than the one you picked, the card names it. It doesn't stop it or try again;
+- says so when something can't play there: folders, playlists, mixtapes, Play next and the queue;
+- shows a notice in the media browser with a **How to set it up** link (once per browser, with **Don't show again**).
+
+An Echo whose Music Assistant player is offline appears in the output list with its own player. When Music Assistant doesn't know the Echo at all, add its player under **Also show these players** (`discovery.also`). A speaker group is listed only if it accepts play requests; those of Alexa Devices don't. An Echo that refuses Music Assistant gets an **ALEXA** tag (**RADIO** without a music service) and is checked again after a day; once the skill works, the Echo plays everything.
+
+Turn all of this off with `alexa_fallback: false` (or the switch in the editor).
 
 ## The "This browser" output
 
@@ -348,7 +354,10 @@ Turn this off with `alexa_fallback: false` (or the switch in the editor). Withou
 | A player you expected isn't listed | Add it with `discovery.also` or in the editor; check `discovery.source` |
 | "can't play … the stream did not start in this browser" | The station is offline or streams only over plain http. Play it on a speaker instead |
 | "… hasn't started …" | The speaker accepted the command but didn't start within 20 seconds: check that it is on and reachable |
-| "this Echo can only play radio stations" | Set up Music Assistant's Alexa skill to play everything on the Echo |
+| "an Echo plays only radio stations, or a mix…" | Set up Music Assistant's Alexa skill to play everything on the Echo |
+| "Alexa is playing … instead" | Alexa's radio service found another station by that name, or doesn't have yours. Say the station's name to the Echo to hear what Alexa finds |
+| "Alexa may not have this station" | Nothing started within 20 seconds. Alexa's radio service probably doesn't have the station: play it on another speaker |
+| "Alexa can't use …" | Link the music service in the Alexa app, or set another one in `alexa_music` |
 | An error message from a player | The card shows the player's own message; the Home Assistant log has the details |
 
 ## Player compatibility
@@ -358,7 +367,7 @@ Turn this off with `alexa_fallback: false` (or the switch in the editor). Withou
 | Music Assistant (AirPlay, Cast, Squeezebox, DLNA, Snapcast…) | Tested |
 | WiiM / LinkPlay | Tested |
 | Jellyfin through JellyHA (library and streams) | Tested |
-| Echo through Music Assistant without the Alexa skill | Radio through Alexa Media Player |
+| Echo without Music Assistant's Alexa skill | Stations and mixes, through Alexa Devices or Alexa Media Player |
 | Sonos, Google Cast, DLNA, HEOS, MusicCast, Bluesound, Spotify, Apple TV, Kodi, Plex | Not yet tested — reports welcome |
 
 What works per feature, and how to test and report your player: [COMPATIBILITY.md](COMPATIBILITY.md). Use the **Player compatibility** issue form to add yours.

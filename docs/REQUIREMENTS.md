@@ -47,7 +47,7 @@ A Home Assistant dashboard card for playing music that looks and works like prem
 - Let the user include/exclude by entity, area and integration, rename/hide/reorder (editor writes `discovery.overrides`), and keep the selection per browser or in an `input_select`.
 - Show only the controls a player supports (`supported_features`); no dead buttons.
 - "This browser" plays in the dashboard tab with real levels where the stream allows it, with a queue, Shuffle and Repeat, gapless playback and optional crossfade, lock-screen and media-key controls, and a queue kept over a reload.
-- Echo speakers without Music Assistant's Alexa skill: radio through Alexa Media Player, with honest notices.
+- Echo speakers without Music Assistant's Alexa skill: stations and mixes by name through Alexa Devices or Alexa Media Player; the card says what Alexa really started, and what can't play.
 - Speakers panel: group speakers, move the music to another Music Assistant player.
 
 ### Display

@@ -95,7 +95,7 @@
   "radio_tag": "ΡΑΔΙΟ",
   "echo_needs_skill": "αυτό το Echo χρειάζεται το Alexa skill του Music Assistant",
   "echo_radio_only": "χωρίς το Alexa skill του Music Assistant αυτό το Echo παίζει μόνο ραδιοφωνικούς σταθμούς",
-  "echo_no_amp": "αυτό το Echo δεν παίζει από το Home Assistant: εγκαταστήστε το Alexa skill του Music Assistant (ή το Alexa Media Player για ραδιόφωνο)",
+  "echo_no_amp": "αυτό το Echo δεν παίζει από το Home Assistant: προσθέστε την ενσωμάτωση Alexa Devices ή το Alexa skill του Music Assistant",
   "echo_note_radio": "Το {output} παίζει μόνο ραδιόφωνο: το Music Assistant χρειάζεται το Alexa skill του για να παίζει τα πάντα σε Echo. Το ραδιόφωνο παίζει μέσω Alexa.",
   "echo_note_none": "Το {output} δεν παίζει από το Home Assistant: το Music Assistant χρειάζεται το Alexa skill του για να παίζει σε Echo.",
   "how_to": "Οδηγίες",
@@ -105,7 +105,6 @@
   "player": "Έλεγχος",
   "close": "Κλείσιμο",
   "sent_to": "Στάλθηκε στο {output}: {title}",
-  "not_started": "Το {output} δεν ξεκίνησε το \"{title}\". Ελέγξτε ότι είναι αναμμένο και συνδεδεμένο.",
   "position": "Θέση",
   "signal": "Σήμα",
   "bitrate": "Ρυθμός bit",
@@ -192,5 +191,12 @@
   "tracks_n": "{n} κομμάτια",
   "save": "Αποθήκευση",
   "cancel": "Άκυρο",
-  "not_saved": "Δεν αποθηκεύτηκε: δεν υπάρχει ακόμη σύνδεση. Δοκιμάστε ξανά σε λίγο."
+  "not_saved": "Δεν αποθηκεύτηκε: δεν υπάρχει ακόμη σύνδεση. Δοκιμάστε ξανά σε λίγο.",
+  "mix_like": "Παρόμοιο μιξ",
+  "mix_on": "Το {output} παίζει ένα μιξ: {title}",
+  "other_station": "Ζητήσατε {title}. Η Alexa παίζει {playing}.",
+  "echo_maybe": "Ίσως η Alexa δεν τον έχει: δοκιμάστε άλλο ηχείο.",
+  "echo_no_list": "χωρίς το Alexa skill του Music Assistant ένα Echo παίζει μόνο ραδιοφωνικούς σταθμούς ή ένα μιξ παρόμοιο με ένα τραγούδι, άλμπουμ ή καλλιτέχνη",
+  "echo_service": "Η Alexa δεν μπορεί να χρησιμοποιήσει το {service}. Συνδέστε το στην εφαρμογή Alexa ή επιλέξτε άλλη υπηρεσία μουσικής στις ρυθμίσεις της κάρτας.",
+  "echo_note_mix": "Το {output} παίζει μέσω Alexa: ραδιοφωνικούς σταθμούς ή ένα μιξ παρόμοιο με τραγούδι, άλμπουμ ή καλλιτέχνη. Για να παίζει τα πάντα, το Music Assistant χρειάζεται το Alexa skill του."
 }

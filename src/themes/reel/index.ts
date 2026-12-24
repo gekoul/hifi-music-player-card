@@ -133,7 +133,8 @@ function reelFrame({ root, p, secs, state }: FrameCtx) {
  */
 function reelTick({ root, moving, state }: TickCtx) {
   const ang = (state.ang ||= { L: 0, R: 0, t: 0 }), packs: [number, number] = state.packs || [REEL.full, REEL.hub];
-  const now = performance.now(), dt = ang.t ? Math.min(0.2, (now - ang.t) / 1000) : 0;
+  // a slow device takes smaller steps: a big one would be seen as a turn the other way
+  const now = performance.now(), dt = ang.t ? Math.min(0.08, (now - ang.t) / 1000) : 0;
   ang.t = now;
   if (!moving || !dt) return;
   const v = 260; // tape speed in deck units a second

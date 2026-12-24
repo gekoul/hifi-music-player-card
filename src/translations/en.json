@@ -95,7 +95,7 @@
   "radio_tag": "RADIO",
   "echo_needs_skill": "this Echo needs Music Assistant's Alexa skill",
   "echo_radio_only": "without Music Assistant's Alexa skill this Echo can only play radio stations",
-  "echo_no_amp": "this Echo can't play from Home Assistant: install Music Assistant's Alexa skill (or Alexa Media Player for radio)",
+  "echo_no_amp": "this Echo can't play from Home Assistant: add the Alexa Devices integration, or Music Assistant's Alexa skill",
   "echo_note_radio": "{output} can only play radio stations: Music Assistant needs its Alexa skill to play everything on an Echo. Radio plays through Alexa.",
   "echo_note_none": "{output} can't play from Home Assistant: Music Assistant needs its Alexa skill to play on an Echo.",
   "how_to": "How to set it up",
@@ -105,7 +105,6 @@
   "player": "Player",
   "close": "Close",
   "sent_to": "Sent to {output}: {title}",
-  "not_started": "{output} hasn't started \"{title}\". Check that it is on and reachable.",
   "position": "Position",
   "signal": "Signal",
   "bitrate": "Bitrate",
@@ -192,5 +191,12 @@
   "tracks_n": "{n} tracks",
   "save": "Save",
   "cancel": "Cancel",
-  "not_saved": "Not saved: no connection yet. Try again in a moment."
+  "not_saved": "Not saved: no connection yet. Try again in a moment.",
+  "mix_like": "Mix like this",
+  "mix_on": "{output} is playing a mix: {title}",
+  "other_station": "You asked for {title}. Alexa is playing {playing} instead.",
+  "echo_maybe": "Alexa may not have this station: try another speaker.",
+  "echo_no_list": "without Music Assistant's Alexa skill an Echo plays only radio stations, or a mix like one song, album or artist",
+  "echo_service": "Alexa can't use {service}. Link it in the Alexa app, or choose another music service in the card's settings.",
+  "echo_note_mix": "{output} plays through Alexa: radio stations, or a mix like a song, album or artist. To play everything, Music Assistant needs its Alexa skill."
 }

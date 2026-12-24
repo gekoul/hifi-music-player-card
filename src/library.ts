@@ -6,7 +6,7 @@ import type { HomeAssistant, LibraryConfig, Output } from './types';
 import { LS, fixText, fmt } from './ui';
 import { WebPlayer, shuffled, type Track } from './web-player';
 import type { Phase } from './connect';
-import { SKILL_HELP, ampTwin, dismissNotice, isEcho, knownRadioOnly, markRadioOnly, noticeDismissed, radioOnly, refused } from './alexa';
+import { SKILL_HELP, cleanTitle, directVia, dismissNotice, echoTwin, isEcho, knownRadioOnly, markRadioOnly, mixPhrase, noService, noticeDismissed, radioOnly, refused, sameStation, stationPhrase } from './alexa';
 import { forgetStation, normStation, radioCandidates, radioStreams, type HaRadio } from './radio';
 import { formatBadges, fromJellyHA, fromPath, type AudioFormat } from './quality';
 import { THEMES } from './themes/registry';
@@ -135,7 +135,7 @@ const START_NAMES = /^(multimedia|music|μουσική|musik|musique|música)$/i
 export class HifiLibrary extends LitElement {
   static override properties = {
     hass: { attribute: false }, cfg: { attribute: false }, output: { attribute: false }, caps: { attribute: false },
-    t: { attribute: false }, theme: {}, outName: {}, storeKey: {}, now: { attribute: false }, quality: { type: Boolean }, alexa: { type: Boolean }, forceOpen: { type: Boolean }, light: { type: Boolean }, _echoNote: { state: true },
+    t: { attribute: false }, theme: {}, outName: {}, storeKey: {}, now: { attribute: false }, quality: { type: Boolean }, alexa: { type: Boolean }, alexaMusic: {}, forceOpen: { type: Boolean }, light: { type: Boolean }, _echoNote: { state: true },
     _open: { state: true }, _cols: { state: true }, _fold: { state: true }, _toast: { state: true }, _narrow: { state: true }, _naming: { state: true }, _menu: { state: true },
   };
   hass?: HomeAssistant;
@@ -145,8 +145,10 @@ export class HifiLibrary extends LitElement {
   t!: Localize;
   theme = 'streamer';
   outName = '';
-  /** Echo without Music Assistant's Alexa skill: radio through Alexa Media Player */
+  /** Echo without Music Assistant's Alexa skill: stations and mixes through Alexa */
   alexa = true;
+  /** the music service of a mix, as Alexa names it; none: no mixes */
+  alexaMusic = 'SPOTIFY';
   /** always open, without the open/close bar button (phone view) */
   forceOpen = false;
   /** light colours */
@@ -1250,6 +1252,12 @@ export class HifiLibrary extends LitElement {
     const out = this.output, t = this.t;
     if (!out || !this.hass) return;
     if (it.src === 'wq') { WebPlayer.jump(it.qi!); this._refreshQueue(); return; }
+    // an Echo that plays by request: Alexa gets a name instead of the music
+    if (this._byName()) {
+      this._last = { it, col, order };
+      try { if (await this._echoPlay(it, col, !!enqueue || !!order)) this._remember(it, col); } catch (e: any) { this._echoFail(it, e); }
+      return;
+    }
     // Liked: the whole list (Play all, Shuffle), or from the row tapped
     if (!enqueue && (it.src === 'lk' || (col?.lk && !it.nav))) {
       this._last = { it, col, order };
@@ -1308,7 +1316,6 @@ export class HifiLibrary extends LitElement {
         this._say(t(mix ? 'shuffling_on' : 'playing_on', { output: name, title: it.t }), true);
         return;
       }
-      if (echo && radioOnly(out.entity!)) { await this._echoFallback(it, enqueue); return; }
       if (it.src === 'ma') {
         if (!out.ma) throw new Error('needs a Music Assistant player');
         await setShuffle(mix);
@@ -1343,25 +1350,75 @@ export class HifiLibrary extends LitElement {
       if (enqueue) this._say(t('queued_on', { output: name, title: it.t }), true);
       else this._sent(it.t, mix);
     } catch (e: any) {
-      // an Echo that refuses Music Assistant: no Alexa skill. Remember it and fall back to radio through Alexa
+      // an Echo that refuses Music Assistant: no Alexa skill. Remember it and ask Alexa for a station
       if (echo && !e?.echo && refused(e)) {
         markRadioOnly(out.entity!); this._echoNote++; this.dispatchEvent(new CustomEvent('hifi-refresh', { bubbles: true, composed: true }));
-        try { await this._echoFallback(it, enqueue); return; } catch (e2: any) { e = e2; }
+        // (music is not turned into a mix unasked: the card says what this Echo can play, and the rows offer the mix from now on)
+        try { await this._echoPlay(it, col, !!enqueue || !!order || !this._isSt(it, col || ({} as Col))); } catch (e2: any) { this._echoFail(it, e2); }
+        return;
       }
       this._say(t('cant_play', { output: name, title: it.t, error: String(e?.message || e) }), false);
     }
   }
-  /** Radio on an Echo through Alexa Media Player: Alexa is asked to play the station by name. */
-  private async _echoFallback(it: Item, enqueue?: string) {
-    const t = this.t, out = this.output!;
-    const fail = (k: string) => Object.assign(new Error(t(k as any)), { echo: true });
+  /** The chosen output is an Echo that plays what Alexa is asked for by name: its own player, or one whose Alexa skill is missing. */
+  private _byName(): boolean {
+    const o = this.output;
+    return this.alexa && !!o?.entity && !o.browser && (!!directVia(this.hass, o.entity) || (isEcho(this.hass, o.entity) && radioOnly(o.entity)));
+  }
+  private get _mixes() { return this.alexaMusic.toLowerCase() !== 'none'; }
+  /** What Alexa can be asked for by a row's name: the station itself, a mix like it, or nothing (folders, playlists, lists). */
+  private _askFor(it: Item, col?: Col): 'station' | 'mix' | undefined {
+    if (this._isSt(it, col || ({} as Col))) return 'station';
+    const album = it.ctype === 'album' || it.ctype === 'artist' || it.mclass === 'album' || it.mclass === 'artist' || it.jk === 'album';
+    return this._mixes && (this._ref(it) || (album && it.id)) ? 'mix' : undefined;
+  }
+  /** The country a station is listed in: the list it was picked from, else the first country with a station of that name (4 s at most). */
+  private async _stLand(it: Item, col?: Col): Promise<string | undefined> {
+    const from = /radio_browser\/country\/(\w\w)$/.exec(col?.parent?.id || '');
+    if (from) return from[1];
+    const ccs = [...new Set(this._countries())], ha = this._haRadio();
+    if (!ha) return undefined;
+    const look = Promise.all(ccs.map((cc) => ha.country(cc).catch(() => []))).then((ls) => ccs[ls.findIndex((l) => l.some((x) => sameStation(it.t, x.title)))]);
+    return Promise.race([look, new Promise<undefined>((ok) => setTimeout(() => ok(undefined), 4000))]);
+  }
+  /** Asks Alexa for a station, or a mix like a track, album or artist. False when another play took over meanwhile. `list`: more than one thing was asked for. */
+  private async _echoPlay(it: Item, col?: Col, list = false): Promise<boolean> {
+    const fail = (k: string) => Object.assign(new Error(this.t(k as any)), { echo: true });
     if (!this.alexa) throw fail('echo_needs_skill');
-    const radio = it.ctype === 'radio' || /^media-source:\/\/radio_browser\//.test(it.id || '');
-    if (!radio || enqueue) throw fail('echo_radio_only');
-    const twin = ampTwin(this.hass, out.entity);
+    const twin = echoTwin(this.hass, this.output!.entity), what = list ? undefined : this._askFor(it, col);
     if (!twin) throw fail('echo_no_amp');
-    await this.hass!.callService('media_player', 'play_media', { entity_id: twin, media_content_id: `play ${it.t}`, media_content_type: 'custom' });
-    this._sent(it.t, false, `${this.outName} (Alexa)`, twin);
+    if (!what) throw fail(this._mixes ? 'echo_no_list' : 'echo_radio_only');
+    const g = ++this._playGen, name = twin.entity === this.output!.entity ? this.outName : `${this.outName} (Alexa)`;
+    const out = this.output!.id;
+    let id: string, type: string, phrase = it.t;
+    if (what === 'station') {
+      const c = (this.hass as any).config;
+      this._phaseOut({ kind: 'connecting', t0: Date.now(), title: it.t });   // the country may take a moment
+      id = phrase = stationPhrase(it.t, { country: await this._stLand(it, col), home: c?.country, zone: c?.time_zone });
+      if (g !== this._playGen) return false;
+      if (this.output?.id !== out) { this._phaseOut(null); return false; }
+      type = 'TUNEIN';
+      if (twin.via === 'alexa_media') { id = `play ${id}`; type = 'custom'; }
+    } else {
+      // a track's second line is "artist · album"; an artist's own name is enough
+      id = mixPhrase(it.t, it.ctype === 'artist' || it.mclass === 'artist' ? undefined : it.s?.split(' · ')[0]);
+      type = this.alexaMusic;
+    }
+    // what plays now is read before the request, so the answer can't be missed
+    this._sent(it.t, false, name, twin.entity, what);
+    const p = this._pending!;
+    p.phrase = phrase;
+    try {
+      await this.hass!.callService('media_player', 'play_media', { entity_id: twin.entity, media_content_id: id, media_content_type: type });
+    } catch (e) {
+      if (p === this._pending) this._drop();
+      throw noService(e) ? Object.assign(new Error(this.t('echo_service', { service: type })), { echo: true, whole: true }) : e;
+    }
+    return true;
+  }
+  private _echoFail(it: Item, e: any) {
+    const error = String(e?.message || e);
+    this._say(e?.whole ? error : this.t('cant_play', { output: this.outName, title: it.t, error }), false);
   }
   /** A JellyHA track for this browser's queue (its address is fetched again when it runs out). */
   private _jhQ(x: Item): Track {
@@ -1506,36 +1563,67 @@ export class HifiLibrary extends LitElement {
    * A speaker was asked to play: say "Sent to …" now, and "Playing on …" once the speaker reports it plays.
    * If nothing changes on the speaker for a while, say so (the command was accepted but nothing started).
    */
-  private _pending?: { title: string; before: string; out: string; name: string; mix: boolean; tm: number; watch?: string };
-  /** `watch`: the entity that actually plays when it isn't the selected output (an Echo playing through Alexa Media Player). */
-  private _sent(title: string, mix: boolean, name = this.outName, watch?: string) {
-    const n = this.now, ws = watch ? this.hass?.states[watch] : undefined;
-    const before = watch ? `${ws?.state}|${ws?.attributes?.media_title || ''}|${ws?.last_updated || ''}` : n ? `${n.id || ''}|${n.title || ''}` : '';
-    if (this._pending) clearTimeout(this._pending.tm);
+  private _pending?: { title: string; before: string; out: string; name: string; mix: boolean; tm: number; watch?: string; ask?: 'station' | 'mix'; again?: boolean; settle?: number; heard?: string; phrase?: string };
+  /** What an Echo plays, as Alexa reports it ('' when it doesn't play). */
+  private _heard(id: string) {
+    const st = this.hass?.states[id], a = st?.attributes;
+    return st?.state === 'playing' ? `${a?.media_title || ''}|${a?.media_artist || ''}` : '';
+  }
+  private _drop() {
+    const p = this._pending;
+    if (p) { clearTimeout(p.tm); clearTimeout(p.settle); }
+    this._pending = undefined; this._phaseOut(null);
+  }
+  /** `watch`: an Echo's own player, asked for `ask` by name: what it reports then is checked against `title`. */
+  private _sent(title: string, mix: boolean, name = this.outName, watch?: string, ask?: 'station' | 'mix') {
+    const n = this.now;
+    const before = watch ? this._heard(watch) : n ? `${n.id || ''}|${n.title || ''}` : '';
+    if (this._pending) { clearTimeout(this._pending.tm); clearTimeout(this._pending.settle); }
     const tm = window.setTimeout(() => {
-      if (this._pending?.tm !== tm) return;
+      const p = this._pending;
+      if (p?.tm !== tm) return;
+      // the station that was asked for was already playing
+      if (p.watch && this._isAsked(p.watch, title)) { this._drop(); this._say(this.t('playing_on', { output: name, title }), true); return; }
+      clearTimeout(p.settle);
       this._pending = undefined;
-      this._phaseOut({ kind: 'failed', t0: Date.now(), title, cause: 'speaker' });
+      this._phaseOut({ kind: 'failed', t0: Date.now(), title, cause: 'speaker', detail: ask === 'station' ? this.t('echo_maybe') : undefined });
     }, 20000);
-    this._pending = { title, before, out: this.output?.id || '', name, mix, tm, watch };
+    this._pending = { title, before, out: this.output?.id || '', name, mix, tm, watch, ask };
     this._phaseOut({ kind: 'connecting', t0: Date.now(), title });
     this._say(this.t('sent_to', { output: name, title }), true);
+  }
+  /** Does the Echo play the station that was asked for? (its name can be in either line) */
+  private _isAsked(id: string, title: string) { return this._heard(id).split('|').some((x) => !!x && sameStation(title, x, this._pending?.phrase)); }
+  /** An Echo plays something new: once it has settled, say what it is. */
+  private _confirmEcho(p: NonNullable<HifiLibrary['_pending']>) {
+    const now = this._heard(p.watch!);
+    if (!now) p.again = true;   // it stopped for the new request
+    const news = now && now !== '|' && (now !== p.before || (p.again && p.ask === 'station' && this._isAsked(p.watch!, p.title)));
+    if (news && now === p.heard) return;   // already waiting; something else changed
+    clearTimeout(p.settle);
+    p.heard = news ? now : undefined;
+    if (!news) return;
+    // Alexa reports a change in steps: wait for the last one
+    p.settle = window.setTimeout(() => {
+      if (this._pending !== p) return;
+      const [title, artist] = now.split('|'), what = [title, artist].filter(Boolean).join(', '), asked = this._isAsked(p.watch!, p.title);
+      this._drop();
+      // on air, Alexa gives the song as the title and the station as the artist
+      const name = (p.ask === 'station' && artist) || title || artist;
+      if (p.ask === 'station' && !asked) this._say(this.t('other_station', { title: p.title, playing: name }), false);
+      else if (p.ask === 'mix' && normTitle(title) !== normTitle(cleanTitle(p.title))) this._say(this.t('mix_on', { output: p.name, title: what }), true);
+      else this._say(this.t('playing_on', { output: p.name, title: name }), true);
+    }, 1200);
   }
   private _confirm() {
     const p = this._pending, n = this.now;
     if (!p) return;
-    if (this.output?.id !== p.out) { clearTimeout(p.tm); this._pending = undefined; this._phaseOut(null); return; }
-    if (p.watch) {
-      const ws = this.hass?.states[p.watch];
-      if (!ws || ws.state !== 'playing' || `${ws.state}|${ws.attributes?.media_title || ''}|${ws.last_updated || ''}` === p.before) return;
-      clearTimeout(p.tm); this._pending = undefined; this._phaseOut(null);
-      this._say(this.t('playing_on', { output: p.name, title: ws.attributes?.media_title || p.title }), true);
-      return;
-    }
+    if (this.output?.id !== p.out) { this._drop(); return; }
+    if (p.watch) { this._confirmEcho(p); return; }
     if (!n) return;
     const key = `${n.id || ''}|${n.title || ''}`;
     if (key === p.before && normTitle(n.title) !== normTitle(p.title)) return;
-    clearTimeout(p.tm); this._pending = undefined; this._phaseOut(null);
+    this._drop();
     this._say(this.t(p.mix ? 'shuffling_on' : 'playing_on', { output: p.name, title: n.title || p.title }), true);
   }
   private _say(text: string, ok: boolean) {
@@ -1575,10 +1663,10 @@ export class HifiLibrary extends LitElement {
   private _echoBanner() {
     const o = this.output;
     void this._echoNote;
-    if (!o?.entity || o.browser || !knownRadioOnly(o.entity) || noticeDismissed() || !isEcho(this.hass, o.entity)) return nothing;
-    const t = this.t, amp = this.alexa && !!ampTwin(this.hass, o.entity);
+    if (!o?.entity || o.browser || !(knownRadioOnly(o.entity) || o.alt) || noticeDismissed() || !isEcho(this.hass, o.entity)) return nothing;
+    const t = this.t, own = this.alexa && !!echoTwin(this.hass, o.entity);
     return html`<div class="echo" role="note">
-      <span>${t(amp ? 'echo_note_radio' : 'echo_note_none', { output: this.outName })}</span>
+      <span>${t(!own ? 'echo_note_none' : this._mixes ? 'echo_note_mix' : 'echo_note_radio', { output: this.outName })}</span>
       <a href=${SKILL_HELP} target="_blank" rel="noopener noreferrer">${t('how_to')}</a>
       <button type="button" @click=${() => { dismissNotice(); this._echoNote++; }}>${t('dont_show')}</button>
     </div>`;
@@ -1605,8 +1693,16 @@ export class HifiLibrary extends LitElement {
       </div>` : nothing}
     </div>`;
   }
+  /** A row's play key. On an Echo that plays by name: Play on a station, Mix like this on music, none on the rest. */
+  private _playKey(it: Item, c: Col, byName: boolean) {
+    const t = this.t, ask = byName ? this._askFor(it, c) : 'station';
+    if (!ask) return nothing;
+    const go = (e: Event) => { e.stopPropagation(); void this._play(it, undefined, c); };
+    return ask === 'mix' ? html`<button type="button" class="rp mx" title=${t('mix_like')} aria-label="${t('mix_like')}: ${it.t}" @click=${go}><ha-icon icon="mdi:shuffle-variant"></ha-icon><span>${t('mix_like')}</span></button>`
+      : html`<button type="button" class="rp" title=${t('play')} aria-label="${t('play')} ${it.t}" @click=${go}>▶</button>`;
+  }
   private _col(c: Col, ci: number, list: boolean, last: boolean) {
-    const t = this.t;
+    const t = this.t, byName = this._byName();
     const count = c.items.filter((x) => !x.kind).length;
     // rows under a folded heading of the Sources column are not drawn
     let shut = false;
@@ -1639,13 +1735,13 @@ export class HifiLibrary extends LitElement {
                   <button type="button" class="rq" title=${t('move_up')} aria-label="${t('move_up')} ${it.t}" ?disabled=${it.qi! <= WebPlayer.idx + 1} @click=${(e: Event) => this._qAct(e, () => WebPlayer.move(it.qi!, -1))}>↑</button>
                   <button type="button" class="rq" title=${t('move_down')} aria-label="${t('move_down')} ${it.t}" ?disabled=${it.qi! >= WebPlayer.queue.length - 1} @click=${(e: Event) => this._qAct(e, () => WebPlayer.move(it.qi!, 1))}>↓</button>`}
                   <button type="button" class="rq" title=${t('remove')} aria-label="${t('remove')} ${it.t}" @click=${(e: Event) => this._qAct(e, () => WebPlayer.remove(it.qi!))}>✕</button></span>`
-                : c.tape ? ((id: string, n: number, k: string) => html`<span class="acts qa"><button type="button" class="rp" title=${t('play')} aria-label="${t('play')} ${it.t}" @click=${(e: Event) => { e.stopPropagation(); void this._play(it, undefined, c); }}>▶</button>
+                : c.tape ? ((id: string, n: number, k: string) => html`<span class="acts qa">${this._playKey(it, c, byName)}
                   <button type="button" class="rq" title=${t('move_up')} aria-label="${t('move_up')} ${it.t}" ?disabled=${ri === 0} @click=${(e: Event) => { e.stopPropagation(); void this._tpDo((d) => moveInTape(d, id, ri, k, -1, Date.now())); }}>↑</button>
                   <button type="button" class="rq" title=${t('move_down')} aria-label="${t('move_down')} ${it.t}" ?disabled=${ri >= n - 1} @click=${(e: Event) => { e.stopPropagation(); void this._tpDo((d) => moveInTape(d, id, ri, k, 1, Date.now())); }}>↓</button>
                   <button type="button" class="rq" title=${t('remove')} aria-label="${t('remove')} ${it.t}" @click=${(e: Event) => { e.stopPropagation(); void this._tpDo((d) => removeFromTape(d, id, ri, k, Date.now())); }}>✕</button></span>`)(c.tape, c.items.length, this._ref(it)?.k || '')
-                : ci && it.play ? html`<span class="acts"><button type="button" class="rp" title=${t('play')} aria-label="${t('play')} ${it.t}" @click=${(e: Event) => { e.stopPropagation(); void this._play(it, undefined, c); }}>▶</button>
+                : ci && it.play ? html`<span class="acts">${this._playKey(it, c, byName)}
                   ${((r) => (r ? html`<button type="button" class="rq" title=${t('add_mixtape')} aria-label="${t('add_mixtape')} ${it.t}" @click=${(e: Event) => { e.stopPropagation(); void this._openMenu(ci, r, it.t); }}><ha-icon icon="mdi:playlist-plus"></ha-icon></button>` : nothing))(this._isSt(it, c) ? null : this._ref(it))}
-                  ${(it.src !== 'jh' && this.caps?.enqueue) || (it.src === 'ma' && this.output?.ma) || (it.src === 'jh' && this.output?.browser) ? html`<button type="button" class="rq" title=${t('play_next')} aria-label="${t('play_next')} ${it.t}" @click=${(e: Event) => { e.stopPropagation(); void this._play(it, 'next', c); }}>⤵</button>
+                  ${byName ? nothing : (it.src !== 'jh' && this.caps?.enqueue) || (it.src === 'ma' && this.output?.ma) || (it.src === 'jh' && this.output?.browser) ? html`<button type="button" class="rq" title=${t('play_next')} aria-label="${t('play_next')} ${it.t}" @click=${(e: Event) => { e.stopPropagation(); void this._play(it, 'next', c); }}>⤵</button>
                   <button type="button" class="rq" title=${t('add_queue')} aria-label="${t('add_queue')} ${it.t}" @click=${(e: Event) => { e.stopPropagation(); void this._play(it, 'add', c); }}>+</button>` : nothing}</span>` : nothing}
                 ${ci && this._isSt(it, c) ? this._heart(it) : nothing}
                 ${((r) => (r ? this._likeBtn(it, r) : nothing))(ci && !c.hist && !this._isSt(it, c) ? this._ref(it) : null)}
@@ -1741,6 +1837,7 @@ button:focus-visible,.r:focus-visible,input:focus-visible{outline:2px solid #7dd
 .rq:disabled{opacity:.3;cursor:default}
 .qa{opacity:1!important;pointer-events:auto!important;position:static!important;transform:none!important;background:none!important;padding:0!important}
 .rp,.rq{flex:none;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;background:#15171a}
+.rp.mx{--mdc-icon-size:14px}.rp.mx span{display:none}.col.last .rp.mx{width:auto;border-radius:12px;padding:0 9px 0 6px;gap:4px;font-size:11px;white-space:nowrap}.col.last .rp.mx span{display:inline}
 .rp{border:1px solid var(--acc);color:var(--acc)}.rq{border:1px solid #444;color:#aaa}
 .rp:hover{background:var(--acc);color:var(--acc-ink,#000)}.rq:hover{color:#fff;border-color:#888}
 
@@ -1766,6 +1863,7 @@ button:focus-visible,.r:focus-visible,input:focus-visible{outline:2px solid #7dd
 .lib.lt .r:hover{background:rgba(0,0,0,.04)}.lib.lt .r.sel .rn{color:#000}
 .lib.lt .q{background:#fff;border-color:#c9ced4;color:#7a838c}.lib.lt .q input{color:#14171a}
 .lib.lt .on{color:#5b646d}
+.lib.lt .rp.mx span{color:#24292e}
 .lib.lt .acts{background:linear-gradient(90deg,transparent,#f1f3f5 16px)}
 .lib.lt .rp,.lib.lt .rq,.lib.lt.helm .rp,.lib.lt.helm .rq{background:#fff}.lib.lt .rq{border-color:#b8bec5;color:#4a5158}
 .lib.lt .msg{color:#6b737d}.lib.lt .cn{color:#8a929a}.lib.lt .qt{color:#4a5158;border-color:#c3c8ce}

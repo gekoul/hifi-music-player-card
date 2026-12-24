@@ -12,7 +12,7 @@ import { CATALOGUE, metaOf, themeIdOf } from './themes/catalogue';
 import type { CardConfig, HomeAssistant, LibraryConfig, Output, PlayerView } from './types';
 import { LS, SH, SW, clamp, fmt } from './ui';
 import { WebPlayer, clampCrossfade } from './web-player';
-import { ampTwin, isEcho, knownRadioOnly } from './alexa';
+import { echoTwin, isEcho, knownRadioOnly } from './alexa';
 import { formatBadges, formatLine, formatShort, playingFormat, type AudioFormat } from './quality';
 import { bufferState, drawDial, drawHealth, hhmmss, kbpsFrac, linkState, presetIndex, radioOn, streamText, type BufSample, type BufState, type Preset } from './radio-mode';
 import { streamFormat } from './radio';
@@ -801,7 +801,7 @@ export class HifiMusicPlayerCard extends LitElement {
       srcLine: o?.browser ? t('plays_in_tab') : [o?.area, this.hass?.states[o?.entity || '']?.attributes.friendly_name].filter(Boolean).join(' · '),
       key: this._keyAction, buzz: this._buzz, pick: (i) => this._pick(i), setTheme: (th) => this._setTheme(th), seek: this._onSeek, seekKey: this._onSeekKey,
       nextOutput: () => { const i = outs.findIndex((x) => x.id === this._selId); this._pick((i + 1) % outs.length); },
-      outName: (x) => (x.browser ? (Array.isArray(this._config.outputs) ? x.name : t('this_browser')) : x.name + (x.entity && knownRadioOnly(x.entity) && isEcho(this.hass, x.entity) ? ` · ${t('radio_tag')}` : '')),
+      outName: (x) => (x.browser ? (Array.isArray(this._config.outputs) ? x.name : t('this_browser')) : x.name + (x.entity && knownRadioOnly(x.entity) && isEcho(this.hass, x.entity) ? ` · ${this._config.alexa_fallback !== false && String(this._config.alexa_music).toLowerCase() !== 'none' ? 'ALEXA' : t('radio_tag')}` : '')),
     };
   }
 
@@ -939,7 +939,7 @@ export class HifiMusicPlayerCard extends LitElement {
       ${this._themeNote ? html`<div class="tnote" role="status">${this._themeNote}</div>` : nothing}
       ${body}
       ${lib && this._layout !== 'mini' ? html`<hifi-library .hass=${this.hass} .cfg=${lib} .output=${vm.out} .caps=${this._caps(vm.out)} .t=${this._t}
-        .theme=${this._theme} .outName=${vm.out ? (vm.out.browser ? vm.outName(vm.out) : vm.out.name) : '—'} .storeKey=${this._key('lib')} .now=${now} .quality=${this._show('quality')} .light=${this._mode() === 'light'} @hifi-phase=${this._onPhase} .alexa=${this._config.alexa_fallback !== false} @hifi-refresh=${() => { this._tick++; }} @hifi-stations=${this._onStations}></hifi-library>` : nothing}
+        .theme=${this._theme} .outName=${vm.out ? (vm.out.browser ? vm.outName(vm.out) : vm.out.name) : '—'} .storeKey=${this._key('lib')} .now=${now} .quality=${this._show('quality')} .light=${this._mode() === 'light'} @hifi-phase=${this._onPhase} .alexa=${this._config.alexa_fallback !== false} .alexaMusic=${this._config.alexa_music || 'SPOTIFY'} @hifi-refresh=${() => { this._tick++; }} @hifi-stations=${this._onStations}></hifi-library>` : nothing}
       ${this._dlg ? html`<div class="dlg" role="dialog" aria-modal="true" aria-label=${vm.title}
           @click=${(e: Event) => { if (e.target === e.currentTarget) this._dlg = false; }} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') this._dlg = false; }}>
         <div class="dlg-in ${this._theme}">
@@ -950,7 +950,7 @@ export class HifiMusicPlayerCard extends LitElement {
               <button type="button" role="tab" aria-selected=${this._dlgTab === 'lib'} @click=${() => { this._dlgTab = 'lib'; }}>${t('library').toLocaleUpperCase('el')}</button></div>` : nothing}</div>
           <div class="ph-body">${this._dlgTab === 'player' || !lib ? compact(vm)
             : html`<hifi-library .hass=${this.hass} .cfg=${{ ...lib, view: 'list', height: Math.max(260, window.innerHeight - 150) }} .output=${vm.out} .caps=${this._caps(vm.out)} .t=${this._t} .theme=${this._theme} .forceOpen=${true}
-              .outName=${vm.out ? (vm.out.browser ? vm.outName(vm.out) : vm.out.name) : '—'} .storeKey=${this._key('lib')} .now=${now} .quality=${this._show('quality')} .light=${this._mode() === 'light'} @hifi-phase=${this._onPhase} .alexa=${this._config.alexa_fallback !== false} @hifi-refresh=${() => { this._tick++; }} @hifi-stations=${this._onStations}></hifi-library>`}</div>
+              .outName=${vm.out ? (vm.out.browser ? vm.outName(vm.out) : vm.out.name) : '—'} .storeKey=${this._key('lib')} .now=${now} .quality=${this._show('quality')} .light=${this._mode() === 'light'} @hifi-phase=${this._onPhase} .alexa=${this._config.alexa_fallback !== false} .alexaMusic=${this._config.alexa_music || 'SPOTIFY'} @hifi-refresh=${() => { this._tick++; }} @hifi-stations=${this._onStations}></hifi-library>`}</div>
         </div></div>` : nothing}
       ${this._spk ? this._speakers(vm) : nothing}
       ${walling ? wallView(vm, { clock: hhmmss(new Date()).slice(0, 2).join(':'), shift: burnShift(Date.now()), close: this._wallClose }) : nothing}
@@ -960,13 +960,13 @@ export class HifiMusicPlayerCard extends LitElement {
     </ha-card>`;
   }
 
-  /** Alexa Media Player twins of Echo outputs: they play when an Echo has no Alexa skill, so their changes matter too. */
+  /** The Echos' own players next to Music Assistant's: they play when an Echo has no Alexa skill, so their changes matter too. */
   private _twinFor?: Output[];
   private _twinIds: string[] = [];
   private _twins() {
     if (this._twinFor !== this._outputs) {
       this._twinFor = this._outputs;
-      this._twinIds = this._outputs.filter((o) => o.entity && isEcho(this.hass, o.entity)).map((o) => ampTwin(this.hass, o.entity)).filter(Boolean) as string[];
+      this._twinIds = this._outputs.filter((o) => o.entity && isEcho(this.hass, o.entity)).map((o) => echoTwin(this.hass, o.entity)?.entity).filter(Boolean) as string[];
     }
     return this._twinIds;
   }

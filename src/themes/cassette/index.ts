@@ -130,7 +130,8 @@ function cassetteFrame({ root, p, secs, state }: FrameCtx) {
 /** The hubs turn anticlockwise while playing (the tape runs from left to right); the one with less tape turns faster. */
 function cassetteTick({ root, moving, state }: TickCtx) {
   const packs: [number, number] = state.packs || tapePacks(0), ang: number[] = (state.hubs ||= [0, 0]);
-  const now = performance.now(), dt = state.hubT ? Math.min(0.2, (now - state.hubT) / 1000) : 0;
+  // a slow device takes smaller steps: a big one would be seen as a turn the other way
+  const now = performance.now(), dt = state.hubT ? Math.min(0.08, (now - state.hubT) / 1000) : 0;
   state.hubT = now;
   if (!moving || !dt) return;
   const v = 95; // tape speed in lid units a second

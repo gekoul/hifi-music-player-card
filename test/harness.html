@@ -69,13 +69,23 @@ if (q.has('echo')) {
   devices.dev_ma_echo = { id: 'dev_ma_echo', name: 'Echo Pop', manufacturer: 'Amazon', model: 'Echo Pop' };
   devices.dev_amp_echo = { id: 'dev_amp_echo', name: 'Echo Pop', manufacturer: 'Amazon', model: 'Echo Pop' };
 }
+if (q.has('alexa')) {
+  // the same without a working player in Music Assistant, and with Home Assistant's own Alexa Devices integration
+  states['media_player.echo_dot_2'] = st('media_player.echo_dot_2', 'unavailable', { friendly_name: 'Echo Dot', supported_features: sf });
+  states['media_player.echo_dot'] = st('media_player.echo_dot', 'idle', { friendly_name: 'Echo Dot', supported_features: 5644 });
+  entities['media_player.echo_dot_2'] = { entity_id: 'media_player.echo_dot_2', platform: 'music_assistant', device_id: 'dev_ma_dot', area_id: 'kitchen' };
+  entities['media_player.echo_dot'] = { entity_id: 'media_player.echo_dot', platform: 'alexa_devices', device_id: 'dev_dot', area_id: 'kitchen' };
+  devices.dev_ma_dot = { id: 'dev_ma_dot', name: 'Echo Dot', manufacturer: 'Alexa', model: 'Unknown model' };
+  devices.dev_dot = { id: 'dev_dot', name: 'Echo Dot', manufacturer: 'Amazon', model: 'Echo Dot' };
+}
 const hass = {
+  ...(q.has('echo') || q.has('alexa') ? { config: { country: 'GR', time_zone: 'Europe/Athens' } } : {}),
   services: { jellyha: { search: {}, play_music: {}, get_item: {} } }, states, entities, areas, devices, language: q.get('lang') || 'en', locale: { language: q.get('lang') || 'en' }, themes: { darkMode: true },
   hassUrl: (p) => 'http://ha.local' + p,
   // the websocket connection: tests call window.connEvents.ready() to act as a reconnect after a restart
   connection: { addEventListener: (ev, cb) => { (window.connEvents ||= {})[ev] = cb; } },
   callService: async (d, s, data, target) => { window.calls.push([d, s, data, target]); if (d === 'media_player' && s === 'join') { const L = window.hass.states[data.entity_id]; window.hass = { ...window.hass, states: { ...window.hass.states, [data.entity_id]: { ...L, attributes: { ...L.attributes, group_members: [data.entity_id, ...data.group_members] } } } }; window.el.hass = window.hass; }
-    if (d === 'media_player' && s === 'unjoin') { const id = 'media_player.wiim_pro_6a20', L = window.hass.states[id]; window.hass = { ...window.hass, states: { ...window.hass.states, [id]: { ...L, attributes: { ...L.attributes, group_members: L.attributes.group_members.filter((e) => e !== data.entity_id) } } } }; window.el.hass = window.hass; } if (s === 'clear_playlist') window.queueCleared = true; if ((target?.entity_id || data?.entity_id) === 'media_player.echo_pop_2') throw new Error('Failed to perform the action media_player/play_media. The command to the player failed'); if (window.maRadioFails && d === 'music_assistant' && s === 'play_media' && String(data.media_id).startsWith('library://radio')) throw new Error('No playable items found'); return {}; },
+    if (d === 'media_player' && s === 'unjoin') { const id = 'media_player.wiim_pro_6a20', L = window.hass.states[id]; window.hass = { ...window.hass, states: { ...window.hass.states, [id]: { ...L, attributes: { ...L.attributes, group_members: L.attributes.group_members.filter((e) => e !== data.entity_id) } } } }; window.el.hass = window.hass; } if (s === 'clear_playlist') window.queueCleared = true; if ((target?.entity_id || data?.entity_id) === 'media_player.echo_pop_2') throw new Error('Failed to perform the action media_player/play_media. The command to the player failed'); if (window.alexaNoService && data?.media_content_type === window.alexaNoService) throw Object.assign(new Error('Invalid music provider'), { translation_key: 'invalid_music_provider' }); if (window.maRadioFails && d === 'music_assistant' && s === 'play_media' && String(data.media_id).startsWith('library://radio')) throw new Error('No playable items found'); return {}; },
   callWS: async (m) => {
     // the frontend's per-user data (kept over a reload, as Home Assistant keeps it); window.userDataFails: not reachable
     if (m.type === 'frontend/get_user_data' || m.type === 'frontend/set_user_data') {

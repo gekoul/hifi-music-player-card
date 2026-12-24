@@ -1,3 +1,4 @@
+import { echoTwin, isEcho } from './alexa';
 import { F } from './features';
 import type { CardConfig, HomeAssistant, Output } from './types';
 
@@ -54,25 +55,34 @@ export function buildOutputs(hass: HomeAssistant, c: CardConfig): Output[] {
   const also = new Set(d.also || []);
   const ov = d.overrides || {};
   let list: Output[] = [];
+  // Echos whose Music Assistant player is offline (no Alexa skill): their own player takes its place
+  const alt = new Map<string, string>();
+  if (c.alexa_fallback !== false) for (const [eid, st] of Object.entries(hass.states)) {
+    if (st.state !== 'unavailable' || hass.entities?.[eid]?.platform !== 'music_assistant' || also.has(eid) || !isEcho(hass, eid)) continue;
+    const twin = echoTwin(hass, eid);
+    if (twin) alt.set(twin.entity, eid);
+  }
+  const replaced = new Set(alt.values());
   for (const [eid, st] of Object.entries(hass.states)) {
     if (!eid.startsWith('media_player.')) continue;
     const reg = hass.entities?.[eid];
-    if (reg?.hidden || reg?.entity_category) continue;
+    if (reg?.hidden || reg?.entity_category || replaced.has(eid)) continue;
+    const ma = alt.get(eid);
     const sf = Number(st.attributes.supported_features) || 0;
     if (!(sf & F.PLAY_MEDIA)) continue;
     if (!d.show_unavailable && st.state === 'unavailable' && !also.has(eid)) continue;
-    const o = mk(hass, eid);
+    const o: Output = { ...mk(hass, eid), ...(ma ? { alt: ma } : {}) };
     // players named in `include` or `also` are taken as they are; the others go through the source rule
-    if (!also.has(eid) && !d.include?.length) {
+    if (!also.has(eid) && !ma && !d.include?.length) {
       if (maOnly ? !o.ma : source === 'all' ? false : !looksLikeSpeaker(hass, eid)) continue;
     }
-    if (d.include?.length && !d.include.includes(eid)) continue;
-    if (d.exclude?.includes(eid)) continue;
+    if (d.include?.length && !d.include.includes(eid) && !(ma && d.include.includes(ma))) continue;
+    if (d.exclude?.includes(eid) || (ma && d.exclude?.includes(ma))) continue;
     if (d.include_areas?.length && !d.include_areas.some((a) => a === o.area || a === reg?.area_id)) continue;
     if (d.exclude_areas?.some((a) => a === o.area || a === reg?.area_id)) continue;
     if (d.include_integrations?.length && !d.include_integrations.includes(o.integration || '')) continue;
     if (d.exclude_integrations?.includes(o.integration || '')) continue;
-    if (ov[eid]?.hidden) continue;
+    if (ov[eid]?.hidden ?? (ma && ov[ma]?.hidden)) continue;
     list.push(o);
   }
   if (preferMA) {
@@ -81,7 +91,7 @@ export function buildOutputs(hass: HomeAssistant, c: CardConfig): Output[] {
     list = list.filter((o) => o.ma || also.has(o.id) || (!maNames.has(norm(o.name)) && !maDevices.has(hass.entities?.[o.entity!]?.device_id)));
   }
   list.forEach((o) => {
-    const x = ov[o.id];
+    const x = { ...(o.alt ? ov[o.alt] : {}), ...ov[o.id] };
     if (x?.name) o.name = x.name;
     if (x?.icon) o.icon = x.icon;
     o.group = d.group_by === 'none' ? undefined : d.group_by === 'integration' ? o.integration : o.area;

@@ -95,7 +95,7 @@
   "radio_tag": "RADIO",
   "echo_needs_skill": "dieser Echo braucht den Alexa-Skill von Music Assistant",
   "echo_radio_only": "ohne den Alexa-Skill von Music Assistant kann dieser Echo nur Radiosender abspielen",
-  "echo_no_amp": "dieser Echo kann nicht aus Home Assistant abspielen: installiere den Alexa-Skill von Music Assistant (oder Alexa Media Player für Radio)",
+  "echo_no_amp": "dieser Echo kann nicht aus Home Assistant abspielen: füge die Integration Alexa Devices oder den Alexa-Skill von Music Assistant hinzu",
   "echo_note_radio": "{output} kann nur Radiosender abspielen: Music Assistant braucht seinen Alexa-Skill, um alles auf einem Echo abzuspielen. Radio läuft über Alexa.",
   "echo_note_none": "{output} kann nicht aus Home Assistant abspielen: Music Assistant braucht seinen Alexa-Skill, um auf einem Echo abzuspielen.",
   "how_to": "So richtest du es ein",
@@ -105,7 +105,6 @@
   "player": "Player",
   "close": "Schließen",
   "sent_to": "An {output} gesendet: {title}",
-  "not_started": "{output} hat „{title}“ nicht gestartet. Prüfe, ob er eingeschaltet und erreichbar ist.",
   "position": "Position",
   "signal": "Signal",
   "bitrate": "Bitrate",
@@ -192,5 +191,12 @@
   "tracks_n": "{n} Titel",
   "save": "Speichern",
   "cancel": "Abbrechen",
-  "not_saved": "Nicht gespeichert: noch keine Verbindung. Bitte gleich noch einmal versuchen."
+  "not_saved": "Nicht gespeichert: noch keine Verbindung. Bitte gleich noch einmal versuchen.",
+  "mix_like": "Ähnlicher Mix",
+  "mix_on": "{output} spielt einen Mix: {title}",
+  "other_station": "Gewünscht war {title}. Alexa spielt stattdessen {playing}.",
+  "echo_maybe": "Alexa kennt ihn evtl. nicht: Nimm einen anderen Lautsprecher.",
+  "echo_no_list": "ohne den Alexa-Skill von Music Assistant spielt ein Echo nur Radiosender oder einen Mix passend zu einem Titel, Album oder Interpreten",
+  "echo_service": "Alexa kann {service} nicht verwenden. Verknüpfe den Dienst in der Alexa-App oder wähle in den Einstellungen der Karte einen anderen Musikdienst.",
+  "echo_note_mix": "{output} spielt über Alexa: Radiosender oder einen Mix passend zu einem Titel, Album oder Interpreten. Um alles abzuspielen, braucht Music Assistant seinen Alexa-Skill."
 }

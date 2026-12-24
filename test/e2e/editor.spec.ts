@@ -63,3 +63,12 @@ test('Controls tab: the Crossfade field writes crossfade', async ({ page }) => {
   await page.waitForTimeout(50);
   expect(await page.evaluate(() => (window as any).edCfg.crossfade)).toBe(0);
 });
+
+test('the music service for mixes on an Echo: Spotify writes nothing, another one or none is kept', async ({ page }) => {
+  await editor(page, {});
+  const pick = (v: string) => q(page, `(() => { const f = [...R.querySelectorAll('ha-form')].find((f) => f.schema?.some((s) => s.name === 'alexa_music')); f.dispatchEvent(new CustomEvent('value-changed', { detail: { value: { alexa_fallback: true, alexa_music: '${v}' } } })); })()`);
+  await pick('none');
+  expect(await page.evaluate(() => (window as any).edCfg.alexa_music)).toBe('none');
+  await pick('SPOTIFY');
+  expect(await page.evaluate(() => 'alexa_music' in (window as any).edCfg)).toBe(false);
+});

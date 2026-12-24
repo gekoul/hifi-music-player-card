@@ -7,7 +7,7 @@ import { THEMES } from './themes/registry';
 import { THEME_TAGS, type ThemeTag } from './themes/types';
 import { galleryMatches } from './gallery';
 import type { Localize } from './localize';
-import type { CardConfig, HomeAssistant, OutputConfig } from './types';
+import type { CardConfig, HomeAssistant, Output, OutputConfig } from './types';
 
 type Tab = 'players' | 'library' | 'look' | 'layout' | 'controls';
 
@@ -17,7 +17,8 @@ const LABELS: Record<string, string> = {
   browser_player: 'Add "This browser" as an output', default_output: 'Output selected on first load', output_helper: 'Sync output with an input_select helper (optional)',
   remember_output: 'Remember the chosen output in this browser', unavailable: 'Unavailable players',
   enabled: 'Show the media browser', sources: 'Sources (empty = all found)', start: 'Start folder (media-source path)', open: 'Drawer on load', height: 'Drawer height (px)',
-  alexa_fallback: 'Echo speakers without Music Assistant\'s Alexa skill: play radio through Alexa Media Player',
+  alexa_fallback: 'Echo speakers without Music Assistant\'s Alexa skill: play stations and mixes through Alexa',
+  alexa_music: 'Music service for mixes on an Echo (linked in the Alexa app; you can type another one\'s id, such as DEEZER)',
   view: 'View', audio_only: 'Hide video and image files', cache_hours: 'Cache the folder tree for (hours)',
   theme: 'Theme', themes: 'Pinned themes, at the top of the theme menu (none ticked = the eight built-in)', theme_switch: 'Show the theme menu', theme_gallery: 'Offer every theme (All themes… in the menu)', remember_theme: 'Remember the theme per browser', mode: 'Colours (all themes)', accent: 'Accent colour (hex)',
   brand: 'Brand text (Console, top left)', model: 'Model text (Console, top right)', background: 'Background', fonts: 'Fonts', placeholder_art: 'Placeholder artwork URL',
@@ -103,14 +104,18 @@ export class HifiMusicPlayerCardEditor extends LitElement {
   private _echoSwitch(force = false) {
     const c = this._config, ents = Array.isArray(c.outputs) ? c.outputs.map((o) => o.entity) : c.entity ? [c.entity] : this._found().map((o) => o.entity);
     if (!force && !ents.some((e) => isEcho(this.hass, e))) return nothing;
-    return this._form({ alexa_fallback: c.alexa_fallback !== false }, [{ name: 'alexa_fallback', selector: { boolean: {} } }],
-      (v) => this._set(['alexa_fallback'], v.alexa_fallback ? undefined : false));
+    const on = c.alexa_fallback !== false;
+    return this._form({ alexa_fallback: on, alexa_music: c.alexa_music || 'SPOTIFY' }, [{ name: 'alexa_fallback', selector: { boolean: {} } },
+      ...(on ? [{ name: 'alexa_music', selector: { select: { mode: 'dropdown', custom_value: true, options: [{ value: 'SPOTIFY', label: 'Spotify' }, { value: 'none', label: 'None (radio only)' }] } } }] : [])],
+    (v) => this._merge(null, { alexa_fallback: v.alexa_fallback ? undefined : false, alexa_music: !v.alexa_music || v.alexa_music === 'SPOTIFY' ? undefined : v.alexa_music }));
   }
   private _players(basic = false) {
     const c = this._config, manual = Array.isArray(c.outputs) || !!c.entity;
     const d = c.discovery || {};
     const found = this._found();
     const ov = d.overrides || {};
+    // an Echo's own player is hidden along with the Music Assistant player it stands in for, until it is shown itself
+    const hid = (o: Output) => ov[o.id]?.hidden ?? (o.alt ? ov[o.alt]?.hidden : undefined);
     return html`
       <div class="row"><span class="lab">Outputs</span>
         <div class="seg">
@@ -129,13 +134,13 @@ export class HifiMusicPlayerCardEditor extends LitElement {
           { name: 'show_unavailable', selector: { boolean: {} } },
         ], (v) => this._merge(['discovery'], v))}
         <div class="sub">Players found (${found.length}) — rename, hide or reorder</div>
-        ${found.map((o, i) => html`<div class="pl ${ov[o.id]?.hidden ? 'hid' : ''}">
+        ${found.map((o, i) => html`<div class="pl ${hid(o) ? 'hid' : ''}">
           <span class="pid" title=${o.entity || ''}>${o.area ? html`<small>${o.area}</small>` : nothing}${o.entity}</span>
           <input type="text" .value=${ov[o.id]?.name || ''} placeholder=${o.name} aria-label="Name for ${o.entity}"
             @change=${(e: Event) => this._set(['discovery', 'overrides', o.id, 'name'], (e.target as HTMLInputElement).value.trim() || undefined)}>
           <button type="button" title="Move up" ?disabled=${i === 0} @click=${() => this._move(found.map((x) => x.id), i, -1)}>▲</button>
           <button type="button" title="Move down" ?disabled=${i === found.length - 1} @click=${() => this._move(found.map((x) => x.id), i, 1)}>▼</button>
-          <button type="button" title=${ov[o.id]?.hidden ? 'Show' : 'Hide'} @click=${() => this._set(['discovery', 'overrides', o.id, 'hidden'], ov[o.id]?.hidden ? undefined : true)}>${ov[o.id]?.hidden ? 'Show' : 'Hide'}</button>
+          <button type="button" title=${hid(o) ? 'Show' : 'Hide'} @click=${() => this._set(['discovery', 'overrides', o.id, 'hidden'], !hid(o) ? true : o.alt && ov[o.alt]?.hidden ? false : undefined)}>${hid(o) ? 'Show' : 'Hide'}</button>
         </div>`)}`}
       ${basic ? html`${manual ? nothing : this._form(c, [{ name: 'browser_player', selector: { boolean: {} } }], (v) => this._merge(null, v))}${this._echoSwitch()}` : html`${this._echoSwitch(true)}${this._form(c, [
         ...(manual ? [] : [{ name: 'browser_player', selector: { boolean: {} } }]),
