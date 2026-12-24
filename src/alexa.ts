@@ -80,15 +80,16 @@ export const mixPhrase = (title: string, artist?: string) => [cleanTitle(title),
 
 // ── what came up ──
 const FREQ = /\d{2,3}[.,]\d+/;
-const bare = (s: string) => {
+const bare = (s: string, drop: string[] = []) => {
   const all = plain(s).replace(/[^\p{L}\p{N}.,]+/gu, ' ');
-  const cut = all.replace(new RegExp(FREQ, 'g'), ' ').split(/[\s.,]+/).filter((w) => w && !/^(fm|radio|ραδιο)$/.test(w)).join('');
+  const cut = all.replace(new RegExp(FREQ, 'g'), ' ').split(/[\s.,]+/).filter((w) => w && !/^(fm|radio|ραδιο)$/.test(w) && !drop.includes(w)).join('');
   return cut || all.replace(/[\s.,]+/g, '');
 };
 const latin = (s: string) => /[a-z]/.test(bare(s));
-/** Is the station Alexa plays the one that was asked for? By name, or by frequency when the two are written in different alphabets. */
-export function sameStation(asked: string, playing: string): boolean {
-  if (bare(asked) === bare(playing)) return true;
+/** Is the station Alexa plays the one that was asked for? By name, or by frequency when the two are written in different alphabets.
+ * `phrase`: the request itself; the place it adds to the name may be in Alexa's name too. */
+export function sameStation(asked: string, playing: string, phrase = asked): boolean {
+  if (bare(asked) === bare(playing) || bare(asked) === bare(playing, plain(phrase.slice(asked.length)).split(' '))) return true;
   const f = (s: string) => s.match(FREQ)?.[0].replace(',', '.');
   return latin(asked) !== latin(playing) && !!f(asked) && f(asked) === f(playing);
 }

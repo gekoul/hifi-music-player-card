@@ -85,4 +85,9 @@ describe('what came up', () => {
     ['BBC Radio 1', 'BBC Radio 2', false],
     ['Radio FM', 'Radio FM', true],
   ])('%s / %s → %s', (a, b, same) => { expect(sameStation(a, b)).toBe(same); });
+  it('the place that was added to the request makes no difference', () => {
+    expect(sameStation('Rock FM 96.9', 'Rock FM Athens', 'Rock FM 96.9 Athens Greece')).toBe(true);
+    expect(sameStation('Radio Athens', 'Radio Thessaloniki', 'Radio Athens Greece')).toBe(false);
+    expect(sameStation('Radio Athens', 'Radio Greece', 'Radio Athens Greece')).toBe(false);
+  });
 });

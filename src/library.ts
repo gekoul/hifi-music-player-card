@@ -1389,11 +1389,14 @@ export class HifiLibrary extends LitElement {
     if (!twin) throw fail('echo_no_amp');
     if (!what) throw fail(this._mixes ? 'echo_no_list' : 'echo_radio_only');
     const g = ++this._playGen, name = twin.entity === this.output!.entity ? this.outName : `${this.outName} (Alexa)`;
-    let id: string, type: string;
+    const out = this.output!.id;
+    let id: string, type: string, phrase = it.t;
     if (what === 'station') {
       const c = (this.hass as any).config;
-      id = stationPhrase(it.t, { country: await this._stLand(it, col), home: c?.country, zone: c?.time_zone });
+      this._phaseOut({ kind: 'connecting', t0: Date.now(), title: it.t });   // the country may take a moment
+      id = phrase = stationPhrase(it.t, { country: await this._stLand(it, col), home: c?.country, zone: c?.time_zone });
       if (g !== this._playGen) return false;
+      if (this.output?.id !== out) { this._phaseOut(null); return false; }
       type = 'TUNEIN';
       if (twin.via === 'alexa_media') { id = `play ${id}`; type = 'custom'; }
     } else {
@@ -1403,7 +1406,8 @@ export class HifiLibrary extends LitElement {
     }
     // what plays now is read before the request, so the answer can't be missed
     this._sent(it.t, false, name, twin.entity, what);
-    const p = this._pending;
+    const p = this._pending!;
+    p.phrase = phrase;
     try {
       await this.hass!.callService('media_player', 'play_media', { entity_id: twin.entity, media_content_id: id, media_content_type: type });
     } catch (e) {
@@ -1559,7 +1563,7 @@ export class HifiLibrary extends LitElement {
    * A speaker was asked to play: say "Sent to …" now, and "Playing on …" once the speaker reports it plays.
    * If nothing changes on the speaker for a while, say so (the command was accepted but nothing started).
    */
-  private _pending?: { title: string; before: string; out: string; name: string; mix: boolean; tm: number; watch?: string; ask?: 'station' | 'mix'; again?: boolean; settle?: number; heard?: string };
+  private _pending?: { title: string; before: string; out: string; name: string; mix: boolean; tm: number; watch?: string; ask?: 'station' | 'mix'; again?: boolean; settle?: number; heard?: string; phrase?: string };
   /** What an Echo plays, as Alexa reports it ('' when it doesn't play). */
   private _heard(id: string) {
     const st = this.hass?.states[id], a = st?.attributes;
@@ -1589,7 +1593,7 @@ export class HifiLibrary extends LitElement {
     this._say(this.t('sent_to', { output: name, title }), true);
   }
   /** Does the Echo play the station that was asked for? (its name can be in either line) */
-  private _isAsked(id: string, title: string) { return this._heard(id).split('|').some((x) => !!x && sameStation(title, x)); }
+  private _isAsked(id: string, title: string) { return this._heard(id).split('|').some((x) => !!x && sameStation(title, x, this._pending?.phrase)); }
   /** An Echo plays something new: once it has settled, say what it is. */
   private _confirmEcho(p: NonNullable<HifiLibrary['_pending']>) {
     const now = this._heard(p.watch!);
@@ -1602,9 +1606,9 @@ export class HifiLibrary extends LitElement {
     // Alexa reports a change in steps: wait for the last one
     p.settle = window.setTimeout(() => {
       if (this._pending !== p) return;
+      const [title, artist] = now.split('|'), what = [title, artist].filter(Boolean).join(', '), asked = this._isAsked(p.watch!, p.title);
       this._drop();
-      const [title, artist] = now.split('|'), what = [title, artist].filter(Boolean).join(', ');
-      if (p.ask === 'station' && !this._isAsked(p.watch!, p.title)) this._say(this.t('other_station', { title: p.title, playing: title || artist }), false);
+      if (p.ask === 'station' && !asked) this._say(this.t('other_station', { title: p.title, playing: title || artist }), false);
       else if (p.ask === 'mix' && normTitle(title) !== normTitle(cleanTitle(p.title))) this._say(this.t('mix_on', { output: p.name, title: what }), true);
       else this._say(this.t('playing_on', { output: p.name, title: title || artist }), true);
     }, 1200);
@@ -1857,6 +1861,7 @@ button:focus-visible,.r:focus-visible,input:focus-visible{outline:2px solid #7dd
 .lib.lt .r:hover{background:rgba(0,0,0,.04)}.lib.lt .r.sel .rn{color:#000}
 .lib.lt .q{background:#fff;border-color:#c9ced4;color:#7a838c}.lib.lt .q input{color:#14171a}
 .lib.lt .on{color:#5b646d}
+.lib.lt .rp.mx span{color:#24292e}
 .lib.lt .acts{background:linear-gradient(90deg,transparent,#f1f3f5 16px)}
 .lib.lt .rp,.lib.lt .rq,.lib.lt.helm .rp,.lib.lt.helm .rq{background:#fff}.lib.lt .rq{border-color:#b8bec5;color:#4a5158}
 .lib.lt .msg{color:#6b737d}.lib.lt .cn{color:#8a929a}.lib.lt .qt{color:#4a5158;border-color:#c3c8ce}
