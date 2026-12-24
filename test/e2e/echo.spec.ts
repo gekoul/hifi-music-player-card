@@ -136,6 +136,14 @@ test('Alexa Devices: another station than the one asked for is named', async ({ 
   await expect.poll(() => toast(page)).toBe('You asked for Rock FM 96.9. Alexa is playing Z-ROCK 96.9 FM instead.');
 });
 
+test('Alexa Devices: the station is named, not the song it plays', async ({ page }) => {
+  await dot(page, 'Radio stations', 'Rock FM');
+  await playFirst(page);
+  await expect.poll(() => toast(page)).toContain('Sent to Echo Dot');
+  await alexa(page, 'playing', 'What Makes You Beautiful - One Direction', 'Today FM');
+  await expect.poll(() => toast(page)).toBe('You asked for Rock FM 96.9. Alexa is playing Today FM instead.');
+});
+
 test('Alexa Devices: only something new counts as an answer', async ({ page }) => {
   await page.clock.install();
   await dot(page, 'Radio stations', 'Rock FM');
@@ -149,7 +157,7 @@ test('Alexa Devices: only something new counts as an answer', async ({ page }) =
   await page.clock.runFor(2500);
   expect(await toast(page)).not.toMatch(/Playing on|instead/);
   await page.clock.runFor(20000);
-  await expect.poll(() => page.evaluate(() => (window as any).el.shadowRoot.textContent)).toContain("didn't start Rock FM 96.9");
+  await expect.poll(() => page.evaluate(() => (window as any).el.shadowRoot.textContent)).toContain("didn't start Rock FM 96.9. Alexa may not have this station: try another speaker.");
 });
 
 test('Alexa Devices: other changes on the Echo do not hold the answer back', async ({ page }) => {

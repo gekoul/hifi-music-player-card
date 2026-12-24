@@ -86,12 +86,19 @@ const bare = (s: string, drop: string[] = []) => {
   return cut || all.replace(/[\s.,]+/g, '');
 };
 const latin = (s: string) => /[a-z]/.test(bare(s));
-/** Is the station Alexa plays the one that was asked for? By name, or by frequency when the two are written in different alphabets.
- * `phrase`: the request itself; the place it adds to the name may be in Alexa's name too. */
+/** Greek letters α–ω in Latin ones, and spellings that vary made the same, to compare names across the two alphabets. */
+const LAT = 'a,v,g,d,e,z,i,th,i,k,l,m,n,x,o,p,r,s,s,t,i,f,h,ps,o'.split(',');
+const fold = (s: string) => s.replace(/[α-ω]/g, (c) => LAT[c.charCodeAt(0) - 945]).replace(/ch/g, 'h').replace(/o?[uy]|oi/g, 'i');
+/**
+ * Is the station Alexa plays the one that was asked for? By name, in Greek or Latin letters; two different frequencies are
+ * two stations, but the same frequency alone proves nothing.
+ * `phrase`: the request itself; the place it adds to the name may be in Alexa's name too.
+ */
 export function sameStation(asked: string, playing: string, phrase = asked): boolean {
-  if (bare(asked) === bare(playing) || bare(asked) === bare(playing, plain(phrase.slice(asked.length)).split(' '))) return true;
-  const f = (s: string) => s.match(FREQ)?.[0].replace(',', '.');
-  return latin(asked) !== latin(playing) && !!f(asked) && f(asked) === f(playing);
+  const f = (s: string) => parseFloat(s.match(FREQ)?.[0].replace(',', '.') || '0'), a = f(asked), b = f(playing);
+  if (a && b && a !== b) return false;
+  const want = bare(asked), two = latin(asked) !== latin(playing);
+  return [bare(playing), bare(playing, plain(phrase.slice(asked.length)).split(' '))].some((x) => x === want || (two && fold(x) === fold(want)));
 }
 /** Alexa doesn't have the music service that was asked for (not linked, or not a service of this account). */
 export const noService = (e: unknown) => (e as any)?.translation_key === 'invalid_music_provider' || /invalid.{0,20}provider/i.test(String((e as any)?.message || e));

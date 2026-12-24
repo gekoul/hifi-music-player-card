@@ -105,7 +105,6 @@
   "player": "Player",
   "close": "Close",
   "sent_to": "Sent to {output}: {title}",
-  "not_started": "{output} hasn't started \"{title}\". Check that it is on and reachable.",
   "position": "Position",
   "signal": "Signal",
   "bitrate": "Bitrate",
@@ -196,6 +195,7 @@
   "mix_like": "Mix like this",
   "mix_on": "{output} is playing a mix: {title}",
   "other_station": "You asked for {title}. Alexa is playing {playing} instead.",
+  "echo_maybe": "Alexa may not have this station: try another speaker.",
   "echo_no_list": "without Music Assistant's Alexa skill an Echo plays only radio stations, or a mix like one song, album or artist",
   "echo_service": "Alexa can't use {service}. Link it in the Alexa app, or choose another music service in the card's settings.",
   "echo_note_mix": "{output} plays through Alexa: radio stations, or a mix like a song, album or artist. To play everything, Music Assistant needs its Alexa skill."

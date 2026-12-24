@@ -107,6 +107,28 @@ test('Reel: lever keys, tape counter, packs follow the position and the reels tu
   expect(errors).toEqual([]);
 });
 
+for (const [theme, sel, same, full, empty] of [['reel', '[data-reel]', 120, 104, 34], ['cassette', '[data-hub]', 60, 96, 36]] as const) {
+  // the reels look the same every `same` degrees: a step of more than half of that is seen as a turn the other way
+  test(`${theme}: on a slow device the reels still seem to turn the right way`, async ({ page }) => {
+    await load(page, { theme, remember_theme: false });
+    const steps = await page.evaluate(async ([sel, full, empty]) => {
+      const el = (window as any).el, ang = () => [...el.shadowRoot.querySelectorAll(sel)].map((g: any) => parseFloat((g.getAttribute('transform') || 'rotate(0').split('(')[1]));
+      el._raf = 0;   // stop the card's own frames: only the slow ones below draw
+      el._ts.packs = [full, empty];   // the start of a track: the right reel turns fastest
+      el._themeTick();
+      const out: number[] = [];
+      for (let i = 0; i < 6; i++) {
+        const a = ang(); await new Promise((r) => setTimeout(r, 250)); el._themeTick();
+        ang().forEach((b, j) => out.push(((b - a[j] + 540) % 360) - 180));
+      }
+      return out;
+    }, [sel, full, empty] as const);
+    expect(steps.length).toBeGreaterThan(6);
+    expect(Math.max(...steps)).toBeLessThan(0);
+    expect(Math.min(...steps)).toBeGreaterThan(-same * 0.4);
+  });
+}
+
 test('Reel: the reels stand still with reduced motion', async ({ page }) => {
   await load(page, { theme: 'reel', remember_theme: false, reduced_motion: true });
   await page.waitForTimeout(400);

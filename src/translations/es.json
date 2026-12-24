@@ -105,7 +105,6 @@
   "player": "Reproductor",
   "close": "Cerrar",
   "sent_to": "Enviado a {output}: {title}",
-  "not_started": "{output} no ha empezado «{title}». Comprueba que está encendido y accesible.",
   "position": "Posición",
   "signal": "Señal",
   "bitrate": "Tasa de bits",
@@ -196,6 +195,7 @@
   "mix_like": "Mezcla similar",
   "mix_on": "{output} reproduce una mezcla: {title}",
   "other_station": "Has pedido {title}. Alexa está reproduciendo {playing}.",
+  "echo_maybe": "Quizá Alexa no la tenga: prueba con otro altavoz.",
   "echo_no_list": "sin la skill de Alexa de Music Assistant un Echo solo reproduce emisoras de radio, o una mezcla similar a una canción, un álbum o un artista",
   "echo_service": "Alexa no puede usar {service}. Vincúlalo en la aplicación Alexa o elige otro servicio de música en los ajustes de la tarjeta.",
   "echo_note_mix": "{output} suena a través de Alexa: emisoras de radio, o una mezcla similar a una canción, un álbum o un artista. Para reproducirlo todo, Music Assistant necesita su skill de Alexa."

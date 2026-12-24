@@ -105,7 +105,6 @@
   "player": "Lettore",
   "close": "Chiudi",
   "sent_to": "Inviato a {output}: {title}",
-  "not_started": "{output} non ha avviato «{title}». Controlla che sia acceso e raggiungibile.",
   "position": "Posizione",
   "signal": "Segnale",
   "bitrate": "Bitrate",
@@ -196,6 +195,7 @@
   "mix_like": "Mix simile",
   "mix_on": "{output} riproduce un mix: {title}",
   "other_station": "Hai chiesto {title}. Alexa sta riproducendo {playing}.",
+  "echo_maybe": "Forse Alexa non ce l'ha: prova un altro altoparlante.",
   "echo_no_list": "senza la skill Alexa di Music Assistant un Echo riproduce solo stazioni radio, o un mix simile a un brano, un album o un artista",
   "echo_service": "Alexa non può usare {service}. Collegalo nell'app Alexa o scegli un altro servizio musicale nelle impostazioni della scheda.",
   "echo_note_mix": "{output} riproduce tramite Alexa: stazioni radio, o un mix simile a un brano, un album o un artista. Per riprodurre tutto, Music Assistant ha bisogno della sua skill Alexa."

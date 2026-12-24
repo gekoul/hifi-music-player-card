@@ -1586,7 +1586,7 @@ export class HifiLibrary extends LitElement {
       if (p.watch && this._isAsked(p.watch, title)) { this._drop(); this._say(this.t('playing_on', { output: name, title }), true); return; }
       clearTimeout(p.settle);
       this._pending = undefined;
-      this._phaseOut({ kind: 'failed', t0: Date.now(), title, cause: 'speaker' });
+      this._phaseOut({ kind: 'failed', t0: Date.now(), title, cause: 'speaker', detail: ask === 'station' ? this.t('echo_maybe') : undefined });
     }, 20000);
     this._pending = { title, before, out: this.output?.id || '', name, mix, tm, watch, ask };
     this._phaseOut({ kind: 'connecting', t0: Date.now(), title });
@@ -1608,9 +1608,11 @@ export class HifiLibrary extends LitElement {
       if (this._pending !== p) return;
       const [title, artist] = now.split('|'), what = [title, artist].filter(Boolean).join(', '), asked = this._isAsked(p.watch!, p.title);
       this._drop();
-      if (p.ask === 'station' && !asked) this._say(this.t('other_station', { title: p.title, playing: title || artist }), false);
+      // on air, Alexa gives the song as the title and the station as the artist
+      const name = (p.ask === 'station' && artist) || title || artist;
+      if (p.ask === 'station' && !asked) this._say(this.t('other_station', { title: p.title, playing: name }), false);
       else if (p.ask === 'mix' && normTitle(title) !== normTitle(cleanTitle(p.title))) this._say(this.t('mix_on', { output: p.name, title: what }), true);
-      else this._say(this.t('playing_on', { output: p.name, title: title || artist }), true);
+      else this._say(this.t('playing_on', { output: p.name, title: name }), true);
     }, 1200);
   }
   private _confirm() {

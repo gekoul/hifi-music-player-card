@@ -323,7 +323,7 @@ Music Assistant plays on an Echo only through its own Alexa skill, which you set
 
 The card then uses the Echo's own player, from Home Assistant's [Alexa Devices](https://www.home-assistant.io/integrations/alexa_devices/) integration or from [Alexa Media Player](https://github.com/alandtse/alexa_media_player). Amazon lets nobody send sound to an Echo; Alexa can only be asked for something by name. So the card:
 
-- plays **radio stations**: it asks Alexa for the station by name, with its country, and for a station of your own country also the city of Home Assistant's time zone. Alexa uses its own radio service, so not every station is there;
+- plays **radio stations**: it asks Alexa for the station by name, with its country, and for a station of your own country also the city of Home Assistant's time zone. Alexa uses its own radio service, so not every station is there: some, several Greek ones among them, can't be found by any name. Play those on another speaker;
 - offers **Mix like this** on a track, an album or an artist: Alexa plays music like it from a music service linked in your Alexa app (Spotify, unless you set `alexa_music`). Which songs you hear, and whether the one you picked is among them, depends on the service and your plan;
 - **says what came up**: when Alexa starts another station than the one you picked, the card names it. It doesn't stop it or try again;
 - says so when something can't play there: folders, playlists, mixtapes, Play next and the queue;
@@ -356,6 +356,7 @@ Turn all of this off with `alexa_fallback: false` (or the switch in the editor).
 | "… hasn't started …" | The speaker accepted the command but didn't start within 20 seconds: check that it is on and reachable |
 | "an Echo plays only radio stations, or a mix…" | Set up Music Assistant's Alexa skill to play everything on the Echo |
 | "Alexa is playing … instead" | Alexa's radio service found another station by that name, or doesn't have yours. Say the station's name to the Echo to hear what Alexa finds |
+| "Alexa may not have this station" | Nothing started within 20 seconds. Alexa's radio service probably doesn't have the station: play it on another speaker |
 | "Alexa can't use …" | Link the music service in the Alexa app, or set another one in `alexa_music` |
 | An error message from a player | The card shows the player's own message; the Home Assistant log has the details |
 

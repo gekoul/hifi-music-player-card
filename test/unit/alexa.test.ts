@@ -84,6 +84,15 @@ describe('what came up', () => {
     ['Skai 100.3', 'ΣΚΑΪ 100.3', true],
     ['BBC Radio 1', 'BBC Radio 2', false],
     ['Radio FM', 'Radio FM', true],
+    ['Lampsi 92.3', 'Lampsi 88.6 FM', false],
+    ['Lampsi 92.3', 'Lampsi', true],
+    ['Rock FM 96.90', 'Rock FM 96,9', true],
+    ['Λάμψη 92.3', 'Lampsi 92.3 FM', true],
+    ['Σκάι 100.3', 'BAND FM CHAPADA 100.3', false],
+    ['Σούπερ FM', 'Super FM', true],
+    ['Μουσική 98.6', 'Mousiki 98.6', true],
+    ['Χαρά FM', 'Chara', true],
+    ['Band FM 100.3', 'Σκάι 100.3', false],
   ])('%s / %s → %s', (a, b, same) => { expect(sameStation(a, b)).toBe(same); });
   it('the place that was added to the request makes no difference', () => {
     expect(sameStation('Rock FM 96.9', 'Rock FM Athens', 'Rock FM 96.9 Athens Greece')).toBe(true);
