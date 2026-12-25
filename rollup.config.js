@@ -36,6 +36,21 @@ if (existsSync(out)) for (const f of readdirSync(out)) if (/^hifi-theme-.*\.js$/
 const themeFiles = {};
 
 const ts = () => typescript({ outDir: out, noEmit: false, declaration: false });
+/**
+ * The translations repeat every key's name; the card keeps the names once, in English, and the other languages as plain
+ * lists in the same order. A language with a missing or unknown key stops the build.
+ */
+const keysOnce = () => ({
+  name: 'translation-keys-once',
+  transform(code, id) {
+    const m = id.split(path.sep).join('/').match(/src\/translations\/(\w+)\.json$/);
+    if (!m || m[1] === 'en') return null;
+    const keys = Object.keys(JSON.parse(readFileSync('src/translations/en.json', 'utf8'))), table = JSON.parse(code);
+    const odd = [...keys.filter((k) => !(k in table)), ...Object.keys(table).filter((k) => !keys.includes(k))];
+    if (odd.length) this.error(`${m[1]}.json does not have the same keys as en.json: ${odd.join(', ')}`);
+    return { code: `import en from './en.json';\nconst l = ${JSON.stringify(keys.map((k) => table[k]))};\nexport default Object.fromEntries(Object.keys(en).map((k, i) => [k, l[i]]));`, map: null };
+  },
+});
 const min = () => !dev && terser({ format: { comments: false } });
 
 /**
@@ -91,7 +106,7 @@ export default [
         __THEME_FILES__: () => JSON.stringify(themeFiles),
         __EXTRA_CATALOGUE__: () => JSON.stringify(extraCatalogue),
       } }),
-      resolve(), json(), ts(), min(),
+      resolve(), keysOnce(), json({ include: '**/en.json' }), ts(), min(),
     ],
   },
 ];

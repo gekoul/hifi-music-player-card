@@ -47,14 +47,6 @@ of through Home Assistant.
 6. **A new theme.** Say in the forum which style you would like (a jukebox, a car stereo, an e-ink panel, a pocket
    radio, …); the most wanted style becomes the next built-in theme.
 
-## Being built
-
-This was on the list and is being built now, so it is not in the vote:
-
-- **Equaliser and loudness on This browser.** A small equaliser (bass, mid, treble or a few bands) and a loudness
-  switch, done in the browser's own audio processing, so what you hear is what the controls show. Not for speakers:
-  the card can't change their sound.
-
 ## Dropped
 
 These were in the first list and won't be built; votes for them in the poll don't count:
@@ -72,6 +64,8 @@ These were in the first list and won't be built; votes for them in the poll don'
 
 These were on the list and are now in the card, so they are not in the vote:
 
+- **Equaliser and loudness on This browser.** (1.15.0) Five bands, four presets and Loudness, done in the browser's own
+  audio processing. Not for speakers: the card can't change their sound.
 - **Liked tracks and mixtapes.** (1.11.0, idea 3) A ♡ on every track for your Liked list, and your own mixtapes of
   tracks from any source, kept with your Home Assistant user. Saving into Music Assistant or Jellyfin playlists isn't
   possible through Home Assistant, so the lists live in the card.

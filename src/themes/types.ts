@@ -4,6 +4,7 @@ import type { Caps } from '../features';
 import type { Localize } from '../localize';
 import type { Output } from '../types';
 import type { AudioFormat } from '../quality';
+import type { Paper } from '../mixtapes';
 
 export type Status = 'playing' | 'paused' | 'idle' | 'unavailable';
 /** Theme ids. A configuration may also use an old spelling (see `ThemeMeta.aliases`, e.g. `aurora` for `aura`); the card resolves it first.
@@ -61,6 +62,9 @@ export interface VM {
   faved: boolean;
   /** a station is playing a song that can be kept ("Heard on the radio"); `kept`: it is in the list */
   song?: { kept: boolean };
+  /** the playing track is on one of the user's mixtapes. `side`: not while shuffled; `both`: it has a side B;
+   * `turn`: the music has just gone on to this side; `flip`: plays the other side from its start */
+  tape?: { name: string; paper?: Paper; side?: 'A' | 'B'; both: boolean; turn: boolean; flip?: () => void };
   /** a stream between "play" and sound, or one that failed: see connect.ts */
   phase?: Phase;
   phaseText: string;
@@ -73,6 +77,8 @@ export interface VM {
   /** the Speakers panel can do something for the selected output */
   speakers: boolean;
   openSpeakers: () => void;
+  /** This browser is selected: its equaliser, and whether it is set (the Speakers key's place, see spkBtn) */
+  eq?: { on: boolean; open: () => void };
   key: (k: string) => void;
   /** a short vibration for a key press (phones that support it; off with `haptics: false`) */
   buzz: () => void;
@@ -93,6 +99,8 @@ export interface FrameCtx {
   p: number;
   /** seconds played (or on air, for radio) */
   secs: number;
+  /** the side of a mixtape that plays: the track starts `at` seconds into its `len` */
+  tape?: { at: number; len: number };
   /** per-card scratch space for the theme, kept between calls */
   state: Record<string, any>;
 }

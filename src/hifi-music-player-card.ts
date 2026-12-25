@@ -12,6 +12,8 @@ import { CATALOGUE, metaOf, themeIdOf } from './themes/catalogue';
 import type { CardConfig, HomeAssistant, LibraryConfig, Output, PlayerView } from './types';
 import { LS, SH, SW, clamp, fmt } from './ui';
 import { WebPlayer, clampCrossfade } from './web-player';
+import { BANDS, EQ_MAX, FLAT, PRESETS, isFlat, preset, type Preset as EqPreset } from './equaliser';
+import { runOn, tapeAt, tapeTag, type TapeTag } from './mixtapes';
 import { echoTwin, isEcho, knownRadioOnly } from './alexa';
 import { formatBadges, formatLine, formatShort, playingFormat, type AudioFormat } from './quality';
 import { bufferState, drawDial, drawHealth, hhmmss, kbpsFrac, linkState, presetIndex, radioOn, streamText, type BufSample, type BufState, type Preset } from './radio-mode';
@@ -50,7 +52,7 @@ export class HifiMusicPlayerCard extends LitElement {
     _themeNote: { state: true },
     _layout: { state: true },
     _selId: { state: true },
-    _dlg: { state: true }, _dlgTab: { state: true }, _spk: { state: true },
+    _dlg: { state: true }, _dlgTab: { state: true }, _spk: { state: true }, _eq: { state: true },
     _menu: { state: true },
     _gal: { state: true }, _galQ: { state: true }, _galTag: { state: true },
     _light: { state: true },
@@ -70,6 +72,8 @@ export class HifiMusicPlayerCard extends LitElement {
   private _dlg = false;
   /** the Speakers panel: play on several speakers, move the music to another one */
   private _spk = false;
+  /** the equaliser of This browser */
+  private _eq = false;
   /** phone view: the player or the media browser */
   private _dlgTab: 'player' | 'lib' = 'lib';
   private _menu = false;
@@ -473,6 +477,21 @@ export class HifiMusicPlayerCard extends LitElement {
         ${this._spkMsg ? html`<div class="spk-err" role="alert">${this._spkMsg}</div>` : nothing}
       </div></div>`;
   }
+  private _eqPanel() {
+    const t = this._t, e = WebPlayer.eq, now = preset(e.g), close = () => { this._eq = false; };
+    const set = (g: number[], loud = e.loud) => WebPlayer.setEq({ g, loud });
+    const key = (label: string, on: boolean, go: () => void) => html`<button type="button" class="spk-b" aria-pressed=${on} @click=${go}>${label}</button>`;
+    return html`<div class="dlg spk eqp" role="dialog" aria-modal="true" aria-label=${t('equaliser')} @click=${(x: Event) => { if (x.target === x.currentTarget) close(); }} @keydown=${(x: KeyboardEvent) => { if (x.key === 'Escape') close(); }}>
+      <div class="spk-in ${this._theme}">
+        <div class="spk-h"><b>${t('equaliser')} · ${t('this_browser')}</b><button type="button" class="dlg-x" aria-label=${t('close')} @click=${close}>✕</button></div>
+        ${WebPlayer.eqBlocked() ? html`<div class="spk-err" role="status">${t('eq_blocked')}</div>` : nothing}
+        <div class="spk-m">${(Object.keys(PRESETS) as EqPreset[]).map((k) => key(t(`eq_${k}`), now === k, () => set([...PRESETS[k]])))}</div>
+        <div class="eq-b">${BANDS.map((hz, i) => { const name = hz < 1000 ? `${hz} Hz` : `${hz / 1000} kHz`, v = e.g[i], db = `${v > 0 ? '+' : ''}${v}`; return html`<label><b>${db}</b><span><input type="range" min=${-EQ_MAX} max=${EQ_MAX} step="1" .value=${String(v)}
+          aria-label=${name} aria-valuetext="${db} dB" aria-orientation="vertical" @input=${(x: Event) => set(e.g.map((y, j) => (j === i ? +(x.target as HTMLInputElement).value : y)))}></span>${name}</label>`; })}</div>
+        <div class="spk-m">${WebPlayer.hasVolume ? key(t('loudness'), e.loud, () => set(e.g, !e.loud)) : nothing}<button type="button" class="spk-b eq-r" @click=${() => WebPlayer.setEq(FLAT)}>${t('reset')}</button></div>
+        ${WebPlayer.hasVolume ? html`<div class="eq-n">${t('loudness_note')}</div>` : nothing}
+      </div></div>`;
+  }
   /** Music Assistant's "Favorite current song" button of the player's device, if there is one. */
   private _favKey = '';
   /** The user's stations (names and logos), as the library last told: for the ♡ key, the artwork and the tuner dial. */
@@ -489,6 +508,31 @@ export class HifiMusicPlayerCard extends LitElement {
     if (!o || (this._state !== 'playing' && this._state !== 'paused')) return null;
     const lib = this._lib() as (HTMLElement & { trackNow?(): { k: string; it: unknown; on: boolean } | null }) | null;
     return lib?.trackNow?.() ?? null;
+  }
+  private _tapeSeen?: { id: string; side?: string; turn: boolean; i: number };
+  private _tapeSpan?: { at: number; len: number };
+  /** The user's mixtape the playing track is on (Cassette Deck): carried by This browser's queue, looked up for a speaker. */
+  private _tapeNow(o: Output | undefined, a: Record<string, any>): VM['tape'] {
+    this._tapeSpan = undefined;
+    if (this._theme !== 'cassette' || !o || (this._state !== 'playing' && this._state !== 'paused')) return undefined;
+    const seen = this._tapeSeen, lib = this._lib() as (HTMLElement & { flipTape?(id: string, side: 'A' | 'B'): Promise<void> }) | null;
+    let x: TapeTag | undefined, mix: boolean, i = 0;
+    if (o.browser) { x = WebPlayer.cur()?.tape; mix = WebPlayer.shuffle; } else {
+      const r = runOn(o.entity!);
+      i = r ? tapeAt(r, { id: a.media_content_id && String(a.media_content_id), title: a.media_title, artist: a.media_artist }, seen?.id === r.id ? seen.i : 0) : -1;
+      if (i >= 0) x = tapeTag(r!, i);
+      mix = !!r?.mix || !!a.shuffle;
+    }
+    if (!x) return undefined;
+    const { id, name, paper, both } = x, side = mix ? undefined : x.side, other = x.side === 'A' ? 'B' : 'A', c = this._config;
+    // the cassette turns over when the music goes on to the other side
+    const same = seen?.id === id && !!seen.side && !!side;
+    const turn = same && (seen!.side === side ? seen!.turn : c.transitions !== false && c.reduced_motion !== true);
+    this._tapeSeen = { id, side, turn, i };
+    if (side && x.len) this._tapeSpan = { at: x.at!, len: x.len };
+    const q = o.browser ? WebPlayer.queue.findIndex((y) => y.tape?.id === id && y.tape.side === other) : -1;
+    const flip = !side || !both ? undefined : q >= 0 ? () => WebPlayer.jump(q) : lib?.flipTape ? () => { void lib.flipTape!(id, other); } : undefined;
+    return { name, paper, side, both, turn, flip };
   }
   private _songLib() { return this._lib() as (HTMLElement & { setSong(s: Omit<Song, 'at'>, on: boolean): Promise<void>; songKept(k: string): boolean }) | null; }
   /** The song the station playing on `o` is sending, and whether the user kept it. */
@@ -641,7 +685,7 @@ export class HifiMusicPlayerCard extends LitElement {
       this.renderRoot.querySelectorAll<HTMLElement>('[data-k="crm"]').forEach((e) => { e.textContent = dur ? '-' + fmt(dur - pos) : ''; });
       }
       this.renderRoot.querySelectorAll<HTMLElement>('[data-k="pfill"],[data-k="cfill"]').forEach((e) => { const w = e.dataset.w!; e.style.width = w === '%' ? `${p * 100}%` : `${p * +w}px`; });
-      this._def.frame?.({ root: this.renderRoot, p: this._radio ? 0.5 : p, secs: this._radio ? (Date.now() - this._air0) / 1000 : pos, state: this._ts });
+      this._def.frame?.({ root: this.renderRoot, p: this._radio ? 0.5 : p, secs: this._radio ? (Date.now() - this._air0) / 1000 : pos, tape: this._tapeSpan, state: this._ts });
       this.renderRoot.querySelectorAll<HTMLElement>('[data-k="pdot"]').forEach((e) => { e.style.left = `${p * +e.dataset.w! - 6}px`; });
       // the seek bar as a slider for keyboards and screen readers
       const ph = this._phaseOf(this._out());
@@ -807,6 +851,8 @@ export class HifiMusicPlayerCard extends LitElement {
       chips, short: live ? t('live').toLocaleUpperCase('el') : o?.browser ? 'BROWSER' : (an.length > 9 ? an.split(/\s+/).map((w) => w[0]).join('') : an).toLocaleUpperCase('el'),
       ...this._phaseVM(o),
       speakers: this._spkAvail(o), openSpeakers: () => { this._spk = true; },
+      eq: o?.browser ? { on: !isFlat(WebPlayer.eq), open: () => { this._eq = true; } } : undefined,
+      tape: this._tapeNow(o, a),
       ...((stn) => (stn ? { fav: true, faved: stn.on } : ((trk) => (trk ? { fav: true, faved: trk.on }
         : { fav: !!this._favBtn(o), faved: !!o && this._favKey === `${o.entity}|${a.media_title}` }))(this._trackNow(o))))(this._stationNow(o, a)),
       song: ((s) => (s ? { kept: s.kept } : undefined))(this._songNow(o, a)),
@@ -969,6 +1015,7 @@ export class HifiMusicPlayerCard extends LitElement {
               .outName=${vm.out ? (vm.out.browser ? vm.outName(vm.out) : vm.out.name) : '—'} .storeKey=${this._key('lib')} .now=${now} .quality=${this._show('quality')} .light=${this._mode() === 'light'} @hifi-phase=${this._onPhase} .alexa=${this._config.alexa_fallback !== false} .alexaMusic=${this._config.alexa_music || 'SPOTIFY'} @hifi-refresh=${() => { this._tick++; }} @hifi-stations=${this._onStations}></hifi-library>`}</div>
         </div></div>` : nothing}
       ${this._spk ? this._speakers(vm) : nothing}
+      ${this._eq && vm.eq ? this._eqPanel() : nothing}
       ${walling ? wallView(vm, { clock: hhmmss(new Date()).slice(0, 2).join(':'), shift: burnShift(Date.now()), close: this._wallClose }) : nothing}
       ${this._gal && this._config.theme_gallery !== false ? themeGallery({ t, themes: CATALOGUE, current: this._theme, theme: this._theme, query: this._galQ, tag: this._galTag,
         setQuery: (q) => { this._galQ = q; }, setTag: (g) => { this._galTag = g; },
@@ -1014,6 +1061,7 @@ export class HifiMusicPlayerCard extends LitElement {
     if (ch.has('_dlg') && this._dlg) this.renderRoot.querySelector<HTMLElement>('.dlg-x')?.focus();
     if (ch.has('_wall') && this._wall) this.renderRoot.querySelector<HTMLElement>('.wall')?.focus();
     if (ch.has('_spk') && this._spk) this.renderRoot.querySelector<HTMLElement>('.spk .dlg-x')?.focus();
+    if (ch.has('_eq') && this._eq) this.renderRoot.querySelector<HTMLElement>('.eqp .dlg-x')?.focus();
     if (ch.has('_gal') && this._gal) this.renderRoot.querySelector<HTMLElement>('.gal .gal-q')?.focus();
     this._idle = false;   // canvases may be new: draw them once
     this.toggleAttribute('fonts', false);

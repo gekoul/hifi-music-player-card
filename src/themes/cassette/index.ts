@@ -1,4 +1,5 @@
 import { html, nothing, svg, type TemplateResult } from 'lit';
+import { PAPERS } from '../../mixtapes';
 import { pos } from '../../ui';
 import { keepBtn, latchable, latched, outputSelect, phaseBox, pressed, spkBtn, statusHTML, themeToggle, txk } from '../parts';
 import type { FrameCtx, ThemeDef, TickCtx, VM } from '../types';
@@ -19,15 +20,23 @@ const defs = (id: string) => svg`<defs>
   <linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".2"></stop><stop offset=".42" stop-color="#fff" stop-opacity=".04"></stop><stop offset=".43" stop-color="#fff" stop-opacity="0"></stop></linearGradient>
   <radialGradient id="${id}l" r=".65"><stop offset="0" stop-color="#7a5426"></stop><stop offset=".6" stop-color="#33210f"></stop><stop offset="1" stop-color="#0c0805"></stop></radialGradient>
   <clipPath id="${id}c"><rect x="66" y="60" width="368" height="132" rx="14"></rect></clipPath></defs>`;
+/** The label of a mixtape's cassette, above and below the hubs: side and name on its paper. */
+const label = ({ tape: x }: VM) => {
+  if (!x) return nothing;
+  const [paper, band] = PAPERS[x.paper || 'cream'], name = [...x.name], cut = 27;
+  return svg`<g class="ca-lbl">${[[60, 30, 86], [170, 22, 170]].map(([y, h, b]) => svg`<rect x="66" y=${y} width="368" height=${h} fill=${paper}></rect><rect x="66" y=${b} width="368" height="4" fill=${band}></rect>`)}
+    ${x.side ? svg`${x.turn ? svg`<text class="was" x="80" y="81">${x.side === 'A' ? 'B' : 'A'}</text>` : nothing}<text class="is" x="80" y="81">${x.side}</text>` : nothing}
+    <text class="nm" x=${x.side ? 106 : 80} y="80">${name.length > cut ? `${name.slice(0, cut).join('').trim()}…` : x.name}</text></g>`;
+};
 /** The window: the tape on its two hubs, lit from behind. The card sizes [data-tpk] and turns [data-hub] while it plays. */
 const tapeWindow = (id: string, vm: VM) => {
   const r = tapePacks(vm.radio ? 0.5 : 0);
   return svg`<rect x="57" y="51" width="386" height="150" rx="22" fill="#08080a" stroke="url(#${id}e)" stroke-width="3"></rect>
   <g clip-path="url(#${id}c)"><rect x="66" y="60" width="368" height="132" fill="url(#${id}l)"></rect>
-    ${HUB.x.map((x, i) => svg`<circle data-tpk=${i} cx=${x} cy=${HUB.y} r=${r[i].toFixed(1)} fill="#3d2113" stroke="#8a5534" stroke-width="2"></circle>`)}
+    <g class="ca-cass ${vm.tape?.turn ? `turn ${vm.tape.side}` : ''}">${HUB.x.map((x, i) => svg`<circle data-tpk=${i} cx=${x} cy=${HUB.y} r=${r[i].toFixed(1)} fill="#3d2113" stroke="#8a5534" stroke-width="2"></circle>`)}
     ${HUB.x.map((x, i) => svg`<g data-hub=${i}><circle cx=${x} cy=${HUB.y} r="31" fill="#dcd6c7"></circle><circle cx=${x} cy=${HUB.y} r="21" fill="#0b0b0c"></circle>
       ${[0, 60, 120, 180, 240, 300].map((a) => svg`<rect x=${x - 3} y="104" width="6" height="11" fill="#dcd6c7" transform="rotate(${a} ${x} ${HUB.y})"></rect>`)}
-      <circle cx=${x} cy=${HUB.y} r="7" fill="#74777d"></circle></g>`)}
+      <circle cx=${x} cy=${HUB.y} r="7" fill="#74777d"></circle></g>`)}${label(vm)}</g>
     <rect x="66" y="60" width="368" height="132" fill="url(#${id}g)"></rect></g>`;
 };
 /** Only the window (tablet and phone). */
@@ -57,6 +66,13 @@ const key = (vm: VM, k: 'prev' | 'play' | 'pause' | 'stop' | 'next' | 'mute', on
 const keys = (vm: VM) => {
   const c = vm.caps, on = latched(vm);
   return (['prev', 'play', 'pause', 'stop', 'next'] as const).filter((k) => c[k]).map((k) => key(vm, k, on(k)));
+};
+/** A mixtape's sides, the one playing lit, and Flip. */
+const sides = (vm: VM) => {
+  const x = vm.tape;
+  if (!x?.side) return nothing;
+  return html`<div class="ca-sides">${(x.both ? ['A', 'B'] : ['A']).map((s) => html`<span class="ca-side-l ${s === x.side ? 'on' : ''}">${vm.t('side', { side: s })}</span>`)}
+    ${x.flip ? html`<button type="button" class="ca-btn ca-flip" aria-label=${vm.t('flip_tape')} title=${vm.t('flip_tape')} @click=${() => { vm.buzz(); x.flip!(); }}>⟲ ${vm.t('flip')}</button>` : nothing}</div>`;
 };
 const muteKey = (vm: VM) => vm.caps.mute ? key(vm, 'mute', vm.muted) : nothing;
 /** The volume: a vertical slider (`data-vk="v"`: the card moves it as far as the pointer). */
@@ -90,7 +106,8 @@ export function cassetteWide(vm: VM): TemplateResult {
     <div class="ca-fmt" style="${pos(842, 70, 226)}">${vm.radio?.stream || vm.fmtShort}</div>
     <div style="${pos(724, 114, 344)}">${song(vm, true)}</div>
     ${sh('seek') ? html`<div style="${pos(724, 190, 344)}">${seekBar(vm)}</div>` : nothing}
-    <div class="ca-keys" style="${pos(724, 250, 344, 62)}">${keys(vm)}</div>
+    <div class="ca-keys" style="${pos(724, vm.tape?.side ? 240 : 250, 344, 62)}">${keys(vm)}</div>
+    ${vm.tape?.side ? html`<div style="${pos(724, 309, 344, 34)}">${sides(vm)}</div>` : nothing}
     ${sh('outputs') || vm.song ? html`<div class="ca-out" style="${pos(724, 350, 344, 44)}">${sh('outputs') ? html`${outputSelect(vm, 'c')}${spkBtn(vm, 'ca-btn')}` : nothing}${keepBtn(vm, 'ca-btn')}</div>` : nothing}
     ${sh('volume') ? html`<div class="ca-box" style="${pos(1092, 58, 76, 272)}">${fader(vm)}</div>` : nothing}
     <div class="ca-keys" style="${pos(1092, 340, 76, 62)}">${muteKey(vm)}</div>`;
@@ -113,6 +130,7 @@ export function cassetteCompact(vm: VM): TemplateResult {
       </div>
       ${phaseBox(vm)}
       <div class="ca-keys">${keys(vm)}${muteKey(vm)}</div>
+      ${sides(vm)}
       ${small.length || vm.fav || vm.song ? html`<div class="ca-keys sm">${small.map(([k, ic, l]) => html`<button type="button" class="ca-key ${pressed(vm, k) === 'true' ? 'on' : ''}" aria-label=${l} aria-pressed=${pressed(vm, k) ?? nothing} @click=${() => vm.key(k)}>${ic}</button>`)}
         ${vm.fav ? html`<button type="button" class="ca-key ${vm.faved ? 'on' : ''}" aria-pressed=${vm.faved} title=${t(vm.faved ? 'in_favourites' : 'add_favourite')} aria-label=${t(vm.faved ? 'in_favourites' : 'add_favourite')} @click=${() => vm.key('fav')}>${vm.faved ? '♥' : '♡'}</button>` : nothing}${keepBtn(vm, 'ca-key')}</div>` : nothing}
     </div>
@@ -121,10 +139,10 @@ export function cassetteCompact(vm: VM): TemplateResult {
 }
 
 /** The four-digit tape counter, and the tape moving from the left hub to the right one. */
-function cassetteFrame({ root, p, secs, state }: FrameCtx) {
+function cassetteFrame({ root, p, secs, tape, state }: FrameCtx) {
   const ctr = String(Math.floor(Math.max(0, secs)) % 10000).padStart(4, '0');
   root.querySelectorAll<HTMLElement>('[data-k="cactr"]').forEach((e) => { if (e.textContent !== ctr) e.textContent = ctr; });
-  const r: [number, number] = state.packs = tapePacks(p);
+  const r: [number, number] = state.packs = tapePacks(tape ? (tape.at + secs) / tape.len : p);
   root.querySelectorAll<SVGCircleElement>('[data-tpk]').forEach((e) => e.setAttribute('r', r[+e.dataset.tpk!].toFixed(1)));
 }
 /** The hubs turn anticlockwise while playing (the tape runs from left to right); the one with less tape turns faster. */

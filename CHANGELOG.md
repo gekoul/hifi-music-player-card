@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.15.0 — 2026-12-25
+
+**Your mixtapes are cassettes now, and This browser has an equaliser.**
+
+Mixtapes, in the **Cassette Deck** theme:
+
+- **A handwritten cover.** An open mixtape shows its name and its songs on two sides, each with its playing time. Six papers to choose from: cream, blue, pink, green, yellow and grey. The mixtapes you already have get their two sides by themselves.
+- **Side A and Side B on the deck.** The cassette in the window carries the mixtape's name on its paper. When the music goes on to side B, the cassette turns over, without a pause in the music. **Flip** turns it by hand and starts the other side from its first song.
+- When the card knows the length of every song, the tape winds over the whole side, not song by song.
+- It works on This browser and on speakers. For a speaker, the label shows on the device you started the mixtape from. In the phone's full player, Flip is there for This browser only.
+
+The equaliser, in every theme:
+
+- **EQ**, a new key next to the output list while This browser is the output, opens five bands (60 Hz to 12 kHz, up to 12 dB up or down) with the presets **Flat**, **Bass**, **Vocal** and **Treble**.
+- **Loudness** gives fuller bass and treble when you listen quietly, and fades out as you turn the volume up. Not on iPhone and iPad, where a web page can't set the volume.
+- The level meters and the spectrum show the sound after the equaliser. Each device keeps its own setting.
+- It is for This browser only: the card can't change the sound of a speaker. Some radio stations don't allow their sound to be adjusted; the panel says so when one is playing.
+
 ## 1.14.0 — 2026-12-25
 
 - **Keep the song you heard on the radio.** While a station plays and sends the name of the song, a new key, **♪+**, keeps it with one tap. Tap it again to take the song off. It is in every theme, and in the phone's full player.

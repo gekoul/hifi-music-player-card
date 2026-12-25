@@ -40,6 +40,7 @@ A Home Assistant dashboard card for playing music that looks and works like prem
 | 2026-12-17 | Station favourites and logos (1.8.0, idea 8; plan `docs/plans/1.8.0-stations.md`): **the card's own list per Home Assistant user** (frontend per-user data, key `hifi_music_player_stations`), with Music Assistant's station favourites joined in, not Music Assistant favourites only (those miss Radio Browser and presets, and users without Music Assistant). Removing a Music Assistant favourite in the card hides it there (Home Assistant has no service to remove one). Logos only through Home Assistant's Radio Browser integration. A preset of another speaker plays on the chosen speaker through Radio Browser, never on its own speaker. |
 | 2026-12-16 | Listening history (1.7.0, idea 6; plan `docs/plans/1.7.0-history.md`): **kept with the Home Assistant user** in the frontend's per-user data, not per browser (follows the person across devices and cards) and not from Home Assistant's recorded history (10 days by default, can't see This browser). Only plays started from the card count, a track as its album or folder. Plays kept 35 days, 200 entries. The old Recently played list moves in once, without dates. Lyrics (idea 5) dropped: it would send each track to an outside service. |
 | 2026-12-25 | Keep the song you heard on the radio (1.14.0; plan `docs/plans/1.14.0-radio-songs.md`): **a list of its own** (not Liked: a song from the radio is only a text and can't play), 500 songs per Home Assistant user; **Find** searches and the user picks the match, the card never picks one itself |
+| 2026-12-25 | Mixtapes as a cassette, and the equaliser (1.15.0; plan `docs/plans/1.15.0-cassette-and-equaliser.md`): the two sides are **worked out** from the mixtape, only the paper colour is stored; a speaker's label is known only to the browser that started the mixtape. The equaliser is for This browser only, kept per device |
 
 ## Functional requirements
 
@@ -47,7 +48,7 @@ A Home Assistant dashboard card for playing music that looks and works like prem
 - Work with every `media_player`. With Music Assistant installed, list its players by default; otherwise list entities that look like speakers (play media, have volume; not TVs, remotes, Jellyfin/Plex sessions, buzzers, voice satellites).
 - Let the user include/exclude by entity, area and integration, rename/hide/reorder (editor writes `discovery.overrides`), and keep the selection per browser or in an `input_select`.
 - Show only the controls a player supports (`supported_features`); no dead buttons.
-- "This browser" plays in the dashboard tab with real levels where the stream allows it, with a queue, Shuffle and Repeat, gapless playback and optional crossfade, lock-screen and media-key controls, and a queue kept over a reload.
+- "This browser" plays in the dashboard tab with real levels where the stream allows it, with a queue, Shuffle and Repeat, gapless playback and optional crossfade, lock-screen and media-key controls, and a queue kept over a reload, and an equaliser with Loudness.
 - Echo speakers without Music Assistant's Alexa skill: stations and mixes by name through Alexa Devices or Alexa Media Player; the card says what Alexa really started, and what can't play.
 - Speakers panel: group speakers, move the music to another Music Assistant player.
 
@@ -66,6 +67,7 @@ A Home Assistant dashboard card for playing music that looks and works like prem
 ### Media browser
 - Sources found automatically: HA media sources (folders, Samba/NFS through HA storage, Radio Browser, DLNA, Jellyfin/JellyHA), libraries reached through integrations' players (Plex, Sonos, Kodi, …), Music Assistant, "On this player".
 - Finder-style columns (list on phones), Play / Play next / Add to queue / Play all / Shuffle, Up next queue, Recently played, search (Music Assistant, Jellyfin, Radio Browser, opened folders), remembered place.
+- In the Cassette Deck theme a mixtape is a cassette: cover, two sides, Flip; the cassette turns over when the side changes.
 
 ### Editor
 - Visual editor with a Basic page and All settings (Players, Library, Look, Layout, Controls); every YAML option is reachable.
