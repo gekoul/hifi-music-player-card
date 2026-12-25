@@ -27,3 +27,12 @@ test('no Speakers button when there is nothing to group or move to', async ({ pa
   await load(page);
   expect(await R(page, `!!R.querySelector('.spkb')`)).toBe(false);
 });
+
+test('a speaker that could not join is not left ticked', async ({ page }) => {
+  await load(page, {}, 1200, '&group=1');
+  await page.evaluate(() => { const w = window as any, cs = w.hass.callService; w.hass.callService = async (d: string, s: string, ...r: any[]) => { if (s === 'join') throw new Error('Player refused'); return cs(d, s, ...r); }; w.el._spk = true; });
+  await page.waitForFunction(() => (window as any).el.shadowRoot.querySelector('.spk-r input'));
+  await page.evaluate(() => (window as any).el.shadowRoot.querySelector('.spk-r input').click());
+  await expect.poll(() => page.evaluate(() => (window as any).el.shadowRoot.querySelector('.spk-err')?.textContent)).toBe('Player refused');
+  expect(await page.evaluate(() => (window as any).el.shadowRoot.querySelector('.spk-r input').checked)).toBe(false);
+});

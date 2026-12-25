@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.15.1
+
+Fixes:
+
+- A cover or a station logo that fails to load no longer hides the pictures that come after it (the cover in the compact player and the wall view; the rows of the library).
+- Messages show a title with `$` in it as it is.
+- In the Speakers panel, a speaker that could not join is no longer left ticked.
+
 ## 1.15.0 — 2026-12-25
 
 **Your mixtapes are cassettes now, and This browser has an equaliser.**

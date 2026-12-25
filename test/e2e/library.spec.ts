@@ -72,3 +72,15 @@ test('Plex library through its player, without movies', async ({ page }) => {
   expect(col).toContain('Music');
   expect(col).not.toContain('Movies');
 });
+
+test('a picture that fails to load does not leave its row without pictures', async ({ page }) => {
+  await load(page);
+  await openLibrary(page);
+  await clickRow(page, 1, 'Dire Straits');
+  const setImg = (u: string) => lib(page, `(L) => { const h = L.host, c = h._cols[h._cols.length - 1]; c.items[0] = { ...c.items[0], img: ${JSON.stringify(u)} }; h._cols = [...h._cols]; }`);
+  const shown = () => lib<boolean>(page, `(L) => { const i = L.querySelector('.r[data-c="2"][data-r="0"] img'); return !!i && getComputedStyle(i).visibility === 'visible'; }`);
+  await setImg('http://localhost:8790/stream/404');
+  await expect.poll(shown).toBe(false);
+  await setImg('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==');
+  await expect.poll(shown).toBe(true);
+});
