@@ -760,7 +760,7 @@ export class HifiMusicPlayerCard extends LitElement {
     const title = a.media_title || (status === 'unavailable' ? t('output_unavailable') : this._config.idle_text || t('nothing_playing'));
     const chips: [string, string][] = [];
     if (o?.browser) chips.push([t('this_browser').toLocaleUpperCase('el'), 't']); else if (a.app_name) chips.push([String(a.app_name).toLocaleUpperCase('el'), 't']);
-    const q = this._show('quality') && (status === 'playing' || status === 'paused') ? playingFormat(this.hass!, a, () => this.requestUpdate()) : undefined;
+    const q = this._show('quality') && (status === 'playing' || status === 'paused') ? this._fmt(a) : undefined;
     if (q?.codec) { chips.push([q.codec, '']); formatBadges(q).forEach((b) => chips.push([b, b === 'HI-RES' ? 't' : ''])); }
     else if (a.media_content_type) chips.push([String(a.media_content_type).toLocaleUpperCase('el'), '']);
     if (live) chips.push([t('live').toLocaleUpperCase('el'), 'a']);
@@ -769,7 +769,7 @@ export class HifiMusicPlayerCard extends LitElement {
     if (a.is_volume_muted) chips.push([t('muted').toLocaleUpperCase('el'), 'a']);
     const an = String(a.app_name || '');
     const pic = a.entity_picture_local || a.entity_picture || '';
-    const R = this._radio && live ? this._radioInfo(a, o, q ?? playingFormat(this.hass!, a, () => this.requestUpdate())) : undefined;
+    const R = this._radio && live ? this._radioInfo(a, o, q ?? this._fmt(a)) : undefined;
     if (R) chips.splice(1, 0, [t('radio').toLocaleUpperCase('el'), '']);
     // a station on This browser: the song it sends, read from its stream
     const song = !R && o?.browser && live ? cleanSong(a.hifi_song, a.media_title) : '';
@@ -818,6 +818,7 @@ export class HifiMusicPlayerCard extends LitElement {
     return [...new Set(names)].slice(0, 8).sort((a, b) => a.localeCompare(b)).map((name) => ({ name }));
   }
   /** Station, song and stream details of a live stream. A song is shown only when the player reports one apart from the station. */
+  private _fmt(a: Record<string, any>) { const o = this._out(); return playingFormat(this.hass!, a, () => this.requestUpdate(), o?.ma ? o.entity : undefined); }
   private _radioInfo(a: Record<string, any>, o: Output | undefined, f?: AudioFormat) {
     const presets = this._presets();
     const p = presetIndex(presets, a.media_title, a.media_artist, a.media_album_name, a.media_channel, a.media_content_id, a.source);
@@ -861,7 +862,7 @@ export class HifiMusicPlayerCard extends LitElement {
     if (now - this._bt >= 1000) { this._bt = now; this._bh.push({ f: bf.f, s: bf.s, stall: bf.stall }); if (this._bh.length > 120) this._bh.shift(); }
     const t = this._t, root = this.renderRoot, acc = this._accent();
     const a = this._view(this._out()).attributes;
-    const f = playingFormat(this.hass!, a, () => this.requestUpdate()), kb = f?.kbps;
+    const f = this._fmt(a), kb = f?.kbps;
     const R = this._radioInfo(a, this._out(), f);
     const labels = { buffer: t('buffer').toLocaleUpperCase('el'), link: t('link').toLocaleUpperCase('el'), now: t('now').toLocaleUpperCase('el'), stall: t('stall').toLocaleUpperCase('el'), ago: '−2:00' };
     let moving = false;

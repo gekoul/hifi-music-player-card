@@ -1,3 +1,4 @@
+import { streamFormat } from './radio';
 import type { HomeAssistant } from './types';
 
 /** What is known about a track's audio format. Every field is optional: unknown stays unknown, never guessed. */
@@ -29,6 +30,13 @@ export function fromJellyHA(x: any): AudioFormat | undefined {
     hires: x.is_hi_res === true ? true : undefined,
   };
   return complete(f);
+}
+
+/** Builds a format from the stream details of Music Assistant's queue (content_type, bit_rate in kbit/s, …). */
+export function fromMusicAssistant(d: any): AudioFormat | undefined {
+  const c = String(d?.content_type || '').toLowerCase(), codec = /^[a-z]\w*$/.test(c) && c !== 'unknown' ? EXT_CODEC[c] || c.toUpperCase() : undefined;
+  // without a codec the sample rate and bit depth are only Music Assistant's defaults; a lossy stream has no bit depth
+  return complete({ codec, bits: codec && LOSSLESS.has(codec) ? num(d.bit_depth) : undefined, rate: codec ? num(d.sample_rate) : undefined, kbps: num(d?.bit_rate) });
 }
 
 /** Only the codec, from a file name or URL ending in a known extension. */
@@ -76,11 +84,35 @@ const JH_STREAM = /\/api\/jellyha\/stream\/[^/]+\/([0-9a-f]{32})/i;
 const cache = new Map<string, AudioFormat | null>();
 const pending = new Map<string, Promise<AudioFormat | null>>();
 
+/** Per Music Assistant player: the item asked about, its format, and when to ask again (`at`) after `n` tries without one. */
+const queues = new Map<string, { id: string; n: number; at: number; busy?: boolean; f?: AudioFormat }>();
+/** The format Music Assistant gives for the item `id` playing on `entity`; it needs a few seconds to know a new stream. */
+function maFormat(hass: HomeAssistant, entity: string, id: string, onReady: () => void): AudioFormat | undefined {
+  let e = queues.get(entity)!;
+  if (e?.id !== id) queues.set(entity, e = { id, n: 0, at: 0 });
+  if (!e.f && !e.busy && Date.now() >= e.at) {
+    e.busy = true;
+    void (async () => {
+      const r = await hass.callWS<any>({ type: 'call_service', domain: 'music_assistant', service: 'get_queue', service_data: {}, target: { entity_id: entity }, return_response: true }).catch(() => null);
+      const it = r?.response?.[entity]?.current_item, d = it?.stream_details;
+      // still the item before: not this one's format
+      let f = it?.media_item?.uri === id ? fromMusicAssistant(d) : undefined;
+      if (f && !f.kbps && id.includes('://radio/') && /^https?:/.test(d.item_id)) f = { ...f, kbps: (await streamFormat(d.item_id))?.kbps };
+      e.busy = false; e.f = f;
+      if (f) return onReady();
+      const wait = [2000, 5000][e.n++];
+      e.at = Date.now() + (wait || 60000);
+      if (wait) setTimeout(onReady, wait);
+    })();
+  }
+  return e.f;
+}
+
 /**
  * Format of what a media player reports as playing. Returns what is known right now (sync), and
- * calls `onReady` once when a lookup (JellyHA item details) finishes.
+ * calls `onReady` when a lookup (JellyHA item details, or the queue of the Music Assistant player `ma`) finishes.
  */
-export function playingFormat(hass: HomeAssistant, attrs: Record<string, any>, onReady: () => void): AudioFormat | undefined {
+export function playingFormat(hass: HomeAssistant, attrs: Record<string, any>, onReady: () => void, ma?: string): AudioFormat | undefined {
   if (attrs.hifi_format) return attrs.hifi_format as AudioFormat;          // This browser
   const id = String(attrs.media_content_id || '');
   const m = JH_STREAM.exec(id);
@@ -95,5 +127,5 @@ export function playingFormat(hass: HomeAssistant, attrs: Record<string, any>, o
     }
     return fromPath(id);
   }
-  return fromPath(id);
+  return (ma && id && maFormat(hass, ma, id, onReady)) || fromPath(id);
 }
