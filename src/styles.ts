@@ -187,6 +187,15 @@ button:focus-visible,select:focus-visible,[role=slider]:focus-visible{box-shadow
 .spk-m{display:flex;flex-wrap:wrap;gap:8px}
 .spk-b{min-height:44px;padding:0 14px;border-radius:10px;background:rgba(128,128,128,.15);color:inherit;font:600 13px var(--hf)}
 .spk-b:hover{background:var(--acc);color:var(--acc-ink,#000)}
+.spk-b[aria-pressed=true]{background:var(--acc);color:var(--acc-ink,#000)}
+/* the equaliser: the Speakers panel with five upright sliders (level ones, turned) */
+.eq-b{display:flex;justify-content:space-between;margin:14px 0}
+.eq-b label{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px}
+.eq-b b{font:600 13px ui-monospace,Menlo,Consolas,monospace}
+.eq-b span{position:relative;width:44px;height:170px}
+.eq-b input{position:absolute;left:50%;top:50%;width:170px;height:44px;margin:-22px 0 0 -85px;transform:rotate(-90deg);accent-color:var(--acc);touch-action:none;cursor:pointer}
+.eq-r{margin-left:auto}.eq-n{margin-top:8px;font-size:12px;opacity:.7}
+.eqb.on{box-shadow:inset 0 0 0 2px var(--acc)}
 /* the theme gallery: the Speakers panel, wider, with a search, style filters and a grid of tiles; full screen on a phone */
 .gal-in{box-sizing:border-box;width:min(640px,100%);display:flex;flex-direction:column;overflow:hidden}
 .gal-n{margin-left:8px;margin-right:auto;font-size:12px;opacity:.6}
@@ -206,7 +215,7 @@ button:focus-visible,select:focus-visible,[role=slider]:focus-visible{box-shadow
 .gal-tg{padding:2px 8px 8px;font-size:11px;opacity:.6;text-transform:capitalize}
 @media (max-width:520px){.gal{padding:0}.gal-in{width:100%;height:100%;max-height:none;border-radius:0}.gal-q,.gal-tag{min-height:44px}.gal-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .spk-err{margin-top:12px;padding:8px 10px;border-radius:8px;background:rgba(255,90,78,.15);color:#ff8a80;font-size:12px}
-.tb.spkb{font-size:16px}.tb.pill.spkb{font-size:9px}
+.tb.spkb{font-size:16px}.tb.eqb{font-size:12px}.tb.pill.spkb{font-size:9px}
 .spkb{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 8px}
 .light .cp.str .osel.s,.light .ph-bar .osel.s{background:#fff;color:#14171a;border-color:rgba(0,0,0,.15)}
 .rdeck{position:absolute;inset:0;width:100%;height:100%;overflow:visible}

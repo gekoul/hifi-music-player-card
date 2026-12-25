@@ -18,6 +18,21 @@ export const styles = css`
 .ca-d1{stop-color:var(--ca-d1)}.ca-d2{stop-color:var(--ca-d2)}.ca-d3{stop-color:var(--ca-d3)}.ca-d4{stop-color:var(--ca-d4)}.ca-e1{stop-color:var(--ca-e1)}.ca-e2{stop-color:var(--ca-e2)}.ca-e3{stop-color:var(--ca-e3)}
 .ca-well{fill:var(--ca-w);stroke:var(--ca-line)}.ca-plate{fill:var(--ca-p);stroke:var(--ca-ps)}.ca-mark{fill:var(--ca-mk)}.ca-bay{fill:#0b0c0d;stroke:var(--ca-ps)}
 .ca-win{display:block}
+/* a mixtape: its label in the window, turning over to the other side (the old letter until it is edge-on), its sides and Flip */
+.ca-lbl text{fill:#23356e;font:400 18px 'Segoe Print','Bradley Hand','Comic Sans MS','Permanent Marker',cursive}
+.ca-lbl .is,.ca-lbl .was{fill:#96350f;font-size:22px;font-weight:700}
+.ca-lbl .was{opacity:0}
+.ca-cass{transform-origin:250px 126px}
+.ca-cass.turn.A{animation:ca-turn-a .9s ease-in-out}.ca-cass.turn.B{animation:ca-turn-b .9s ease-in-out}
+.turn .was{animation:ca-was .9s step-end}.turn .is{animation:ca-is .9s step-end}
+@keyframes ca-turn-a{50%{transform:scaleX(0)}}@keyframes ca-turn-b{50%{transform:scaleX(0)}}
+@keyframes ca-was{0%{opacity:1}50%{opacity:0}}@keyframes ca-is{0%{opacity:0}50%{opacity:1}}
+.ca-sides{display:flex;align-items:center;gap:8px}
+.ca-side-l{display:flex;align-items:center;gap:6px;font:600 12px var(--hf);color:var(--ca-sub);white-space:nowrap}
+.ca-side-l::before{content:'';width:14px;height:6px;border-radius:1px;background:#26272a}
+.ca-side-l.on{color:var(--ca-ink)}.ca-side-l.on::before{background:var(--acc)}
+.ca-flip{margin-left:auto;padding:0 14px;font-size:12px}
+.st .ca-flip{height:34px;position:relative}.st .ca-flip::after{content:'';position:absolute;inset:-6px 0}
 /* text */
 .ca-status{font:700 11px var(--hf);letter-spacing:.14em;color:var(--ca-sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .light .ca-status span{color:var(--ca-ac)!important}
@@ -59,7 +74,7 @@ export const styles = css`
 .ca-vv{margin-top:16px;font:600 16px ${mono};color:#f3efe4}
 /* output, speakers, theme */
 .ca-out{display:flex;gap:8px}.ca-out .osel{flex:1;min-width:0;height:44px}
-.ca-btn.on{color:var(--acc)!important;border-color:var(--acc)}.ca-btn{flex:none;height:44px;min-width:44px;border-radius:4px;border:1px solid var(--ca-line);color:var(--ca-ic);background:linear-gradient(180deg,var(--ca-k1),var(--ca-k2) 8%,var(--ca-k3));font:700 10px var(--hf);letter-spacing:.06em}
+.ca-btn.on{color:var(--ca-ac)!important;border-color:var(--acc)}.ca-btn{flex:none;height:44px;min-width:44px;border-radius:4px;border:1px solid var(--ca-line);color:var(--ca-ic);background:linear-gradient(180deg,var(--ca-k1),var(--ca-k2) 8%,var(--ca-k3));font:700 10px var(--hf);letter-spacing:.06em}
 .tmenu.cassette .tbtn{border-radius:4px;color:var(--ca-ic);background:linear-gradient(180deg,var(--ca-k1),var(--ca-k2) 8%,var(--ca-k3));box-shadow:0 0 0 1px var(--ca-line)}
 /* ── tablet and phone ── */
 .cp.ca,.mn.ca{box-sizing:border-box;border:1px solid var(--ca-line);border-radius:8px;color:var(--ca-ink);background-color:var(--ca-f2);background-image:linear-gradient(180deg,var(--ca-f1),var(--ca-f2))}
@@ -87,5 +102,5 @@ export const styles = css`
 .mn.ca .lamp::before{top:4px;left:50%;width:18px;height:5px;margin-left:-9px}.mn.ca .lamp::after{bottom:3px;left:20%;right:20%;height:3px;background-color:#0c0d0e}
 .mn.ca .lamp.big{--ca-lamp:#5fe08a}
 .mn.ca .lamp.on::before,.mn.ca .lamp.on::after,.mn.ca .lamp:active::before,.mn.ca .lamp:active::after{background-color:var(--ca-lamp,var(--acc));transition:none}
-@media (prefers-reduced-motion:reduce){.ca-key::before,.ca-key::after,.mn.ca .lamp::before,.mn.ca .lamp::after{transition:none}}
+@media (prefers-reduced-motion:reduce){.ca-cass.turn,.turn .was,.turn .is{animation:none!important}.ca-key::before,.ca-key::after,.mn.ca .lamp::before,.mn.ca .lamp::after{transition:none}}
 `;

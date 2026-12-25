@@ -12,6 +12,14 @@ export const TAPES_MAX = 50;
 export const TAPE_TRACKS_MAX = 3000;
 export const NAME_MAX = 60;
 
+/** The papers of a mixtape's cover: the paper, and the band printed on it. */
+export const PAPERS = {
+  cream: ['#efe5cd', '#c4532f'], blue: ['#d3e1ef', '#2f62a3'], pink: ['#f3d6da', '#b03a5b'],
+  green: ['#d8e7cf', '#3c7a45'], yellow: ['#f7e9ae', '#b07a10'], grey: ['#dfdeda', '#55585e'],
+} as const;
+export type Paper = keyof typeof PAPERS;
+const isPaper = (x: unknown): x is Paper => typeof x === 'string' && Object.keys(PAPERS).includes(x);
+
 /** A track as kept in a list: enough to show and play it without asking the source again. */
 export interface TrackRef {
   /** identity: `ma|<uri>`, `ms|<id>`, `jh|<id>`, `pb|<entity>|<id>` */
@@ -28,7 +36,7 @@ export interface TrackRef {
   albumId?: string;
 }
 export interface Liked { v: 1; t: number; items: TrackRef[] }
-export interface Tape { id: string; name: string; made: number; items: TrackRef[] }
+export interface Tape { id: string; name: string; made: number; items: TrackRef[]; paper?: Paper }
 export interface Tapes { v: 1; t: number; tapes: Tape[] }
 
 const refs = (l: unknown): TrackRef[] => (Array.isArray(l) ? l.filter((x) => x && typeof x === 'object' && typeof x.k === 'string') : []);
@@ -43,7 +51,7 @@ export function validTapes(d: unknown): Tapes {
   const o = d as Tapes | null;
   if (!o || typeof o !== 'object' || o.v !== 1 || !Array.isArray(o.tapes)) return { v: 1, t: 0, tapes: [] };
   const tapes = o.tapes.filter((x) => x && typeof x === 'object' && typeof x.id === 'string')
-    .map((x) => ({ id: x.id, name: String(x.name ?? ''), made: typeof x.made === 'number' ? x.made : 0, items: refs(x.items) }));
+    .map((x) => ({ id: x.id, name: String(x.name ?? ''), made: typeof x.made === 'number' ? x.made : 0, items: refs(x.items), ...(isPaper(x.paper) ? { paper: x.paper } : {}) }));
   return { v: 1, t: typeof o.t === 'number' ? o.t : 0, tapes };
 }
 
@@ -84,6 +92,70 @@ export function addToTape(d: Tapes, id: string, add: TrackRef[], now: number): {
 }
 
 export const renameTape = (d: Tapes, id: string, name: string, now: number): Tapes => edit(d, id, now, (x) => ({ ...x, name }));
+
+export const setPaper = (d: Tapes, id: string, paper: Paper, now: number): Tapes => edit(d, id, now, (x) => ({ ...x, paper }));
+
+// ── the two sides (Cassette Deck) ──
+type Timed = { dur?: number };
+/** Lengths with an average one (of the known ones) for each unknown. */
+const lengths = (l: Timed[]): number[] => {
+  const known = l.map((x) => x.dur || 0).filter((x) => x > 0);
+  const avg = known.length ? known.reduce((a, b) => a + b, 0) / known.length : 1;
+  return l.map((x) => x.dur || avg);
+};
+/** Index of the first track of side B: the cut that makes the sides closest in length (no side B for one track). */
+export function sideB(l: Timed[]): number {
+  if (l.length < 2) return l.length;
+  const d = lengths(l), all = d.reduce((a, b) => a + b, 0);
+  let best = 1, off = Infinity, a = 0;
+  for (let i = 1; i < l.length; i++) { a += d[i - 1]; const o = Math.abs(all - 2 * a); if (o <= off + 1e-6) { best = i; off = o; } }
+  return best;
+}
+/** What the deck shows of the mixtape a track is on; `at` of `len` seconds: where the track starts on its side (all lengths known). */
+export interface TapeTag { id: string; name: string; paper?: Paper; side: 'A' | 'B'; both: boolean; at?: number; len?: number }
+export function tapeTag(x: { id: string; name: string; paper?: Paper; items: Timed[] }, i: number): TapeTag {
+  const b = sideB(x.items), onB = i >= b, side = onB ? x.items.slice(b) : x.items.slice(0, b), n = onB ? i - b : i;
+  const sum = (l: Timed[]) => l.reduce((s, y) => s + (y.dur || 0), 0);
+  return { id: x.id, name: x.name, ...(x.paper ? { paper: x.paper } : {}), side: onB ? 'B' : 'A', both: b < x.items.length,
+    ...(side.every((y) => y.dur) ? { at: sum(side.slice(0, n)), len: sum(side) } : {}) };
+}
+
+/** A title without file ending, track number and capitals, to compare what a player reports with a list. */
+export const normTitle = (s?: string) => String(s || '').toLowerCase().replace(/\.(mp3|flac|m4a|aac|ogg|opus|wav|wma|alac|aiff?)$/, '').replace(/^\s*(\d{1,3}[\s.\-_)]+)+/, '').replace(/\s+/g, ' ').trim();
+export interface Now { id?: string; title?: string; artist?: string }
+/** Whether a player reporting `n` is playing track `x`. */
+export function sameTrack(n: Now, x: { id?: string; url?: string; t: string; s?: string }): boolean {
+  if (n.id && x.id && (n.id === x.id || n.id.endsWith('/' + x.id) || (x.url && n.id === x.url))) return true;
+  if (!n.title) return false;
+  const a = normTitle(x.t), b = normTitle(n.title);
+  if (!a || a !== b) return false;
+  return !n.artist || !x.s || normTitle(x.s).includes(normTitle(n.artist).split(',')[0]) || normTitle(n.artist).includes(normTitle(x.s));
+}
+
+/** The mixtape this browser started on a speaker: a speaker doesn't tell, so the playing track is looked up in it. */
+export interface TapeRun { id: string; name: string; paper?: Paper; mix: boolean; items: { id: string; t: string; s?: string; dur?: number }[] }
+export const runOf = (x: Tape, mix: boolean): TapeRun =>
+  ({ id: x.id, name: x.name, ...(x.paper ? { paper: x.paper } : {}), mix, items: x.items.map(({ id, t, s, dur }) => ({ id, t, s, dur })) });
+/** The playing track's place on the mixtape, at or after `from` if it can be; -1 when it isn't on it. */
+export function tapeAt(r: TapeRun, n: Now, from = 0): number {
+  const at = r.items.findIndex((x, i) => i >= from && sameTrack(n, x));
+  return at >= 0 || !from ? at : r.items.findIndex((x) => sameTrack(n, x));
+}
+const RUN_KEY = 'hifi_mpc_tape_on';
+let RUNS: Record<string, TapeRun> | undefined;
+const runs = () => { if (!RUNS) { try { RUNS = JSON.parse(localStorage.getItem(RUN_KEY) || '{}') || {}; } catch { RUNS = {}; } } return RUNS!; };
+/** The mixtape started on speaker `entity`, kept in this browser over a reload; `setRun` with null: something else was. */
+export const runOn = (entity: string): TapeRun | undefined => runs()[entity];
+export function setRun(entity: string, r: TapeRun | null) {
+  const m = runs();
+  if (!r && !m[entity]) return;
+  if (r) m[entity] = r; else delete m[entity];
+  try { localStorage.setItem(RUN_KEY, JSON.stringify(m)); } catch { /* full or blocked */ }
+}
+/** A mixtape was renamed, got another paper (or was deleted: null): what the speakers' decks show follows. */
+export function runChanged(id: string, x: Tape | null) {
+  for (const [e, r] of Object.entries(runs())) if (r.id === id && (!x || r.name !== x.name || r.paper !== x.paper)) setRun(e, x ? { ...r, name: x.name, paper: x.paper } : null);
+}
 
 /**
  * Where track `k`, shown as row `i`, is now: `i` when it is still there, else the nearest row holding it (another

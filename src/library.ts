@@ -14,8 +14,8 @@ import { adoptCss, codeOf } from './themes/loader';
 import { needsFresh } from './signed';
 import { StationStore, findStation, initials, isOn, isStation, listed, stationKey, type SEntry } from './stations';
 import {
-  LIKED_KEY, TAPES_KEY, UserList, addToTape, canPlay, deleteTape, isLiked, moveInTape, newTape, removeFromTape, renameTape, tapeName, validLiked, validTapes, withLiked,
-  type Liked, type Tape, type Tapes, type TrackRef,
+  LIKED_KEY, PAPERS, TAPES_KEY, UserList, addToTape, canPlay, deleteTape, isLiked, moveInTape, newTape, normTitle, removeFromTape, renameTape, runChanged, runOf, sameTrack, setPaper, setRun,
+  sideB, tapeName, tapeTag, validLiked, validTapes, withLiked, type Liked, type Now, type Paper, type Tape, type Tapes, type TrackRef,
 } from './mixtapes';
 import { SONGS_KEY, isKept, songQuery, validSongs, withSong, type Song, type Songs } from './songs';
 
@@ -131,8 +131,8 @@ const MEM: Map<string, { t: number; n: any }> = (window as any).__hifiLibCache |
 const LOGO_TRIED: Set<string> = (window as any).__hifiLogoTried || ((window as any).__hifiLogoTried = new Set());
 const RB_COUNTRIES: Map<string, Promise<any[]>> = (window as any).__hifiRbCountries || ((window as any).__hifiRbCountries = new Map());
 const NAV: Map<string, Col[]> = (window as any).__hifiLibNav || ((window as any).__hifiLibNav = new Map());
-/** Title for matching: no file extension, no leading track number, lower case. */
-const normTitle = (s?: string) => String(s || '').toLowerCase().replace(/\.(mp3|flac|m4a|aac|ogg|opus|wav|wma|alac|aiff?)$/, '').replace(/^\s*(\d{1,3}[\s.\-_)]+)+/, '').replace(/\s+/g, ' ').trim();
+/** A song as written on a cover: a file's name without its ending and track number. */
+const coverTitle = (s: string) => s.replace(/^(?:\d{1,3}[\s.\-_)]+)?(.+)\.(mp3|flac|m4a|aac|ogg|opus|wav|wma|alac|aiff?)$/i, '$1');
 const START_NAMES = /^(multimedia|music|μουσική|musik|musique|música)$/i;
 
 export class HifiLibrary extends LitElement {
@@ -187,16 +187,11 @@ export class HifiLibrary extends LitElement {
   /** Show codec / HI-RES tags on track rows. */
   quality = true;
   /** What the selected output is playing: highlighted in the list and followed when the track changes. */
-  now?: { id?: string; title?: string; artist?: string };
+  now?: Now;
 
   private _isNow(it: Item) {
     const n = this.now;
-    if (!n || it.kind || it.nav || !it.play) return false;
-    if (n.id && it.id && (n.id === it.id || n.id.endsWith('/' + it.id) || (it.url && n.id === it.url))) return true;
-    if (!n.title) return false;
-    const a = normTitle(it.t), b = normTitle(n.title);
-    if (!a || a !== b) return false;
-    return !n.artist || !it.s || normTitle(it.s).includes(normTitle(n.artist).split(',')[0]) || normTitle(n.artist).includes(normTitle(it.s));
+    return !!n && !it.kind && !it.nav && !!it.play && sameTrack(n, it);
   }
   private _nowKey = '';
   /** When the playing track changes, select it in the right-most column and scroll it into view. */
@@ -913,6 +908,12 @@ export class HifiLibrary extends LitElement {
     const cols = gone > 0 ? this._cols.slice(0, gone) : this._cols;
     cols.forEach((c) => { if (c.tapes || c.tape) this._tpFill(c); });
     this._cols = [...cols];
+    // the deck shows the playing mixtape: its name and paper follow
+    for (const x of this._tp.data.tapes) {
+      runChanged(x.id, x);
+      for (const q of WebPlayer.queue) if (q.tape?.id === x.id) q.tape = { ...q.tape, name: x.name, paper: x.paper };
+    }
+    this.dispatchEvent(new CustomEvent('hifi-refresh'));
   }
   private _onTpSync = (e: Event) => { if ((e as CustomEvent).detail !== this) void this._tp.load().catch(() => null).then(() => this._tpChanged()); };
   /** One change to the mixtapes; other cards on the page follow. */
@@ -961,7 +962,28 @@ export class HifiLibrary extends LitElement {
       return;
     }
     this._tDel = { id: '', until: 0 };
+    runChanged(id, null);
     void this._tpDo((d) => deleteTape(d, id, Date.now()));
+  }
+  /** Plays the other side of a mixtape from its first song (the deck's Flip key). */
+  async flipTape(id: string, side: 'A' | 'B') {
+    if (!this._tapeOf(id)) await this._tp.load().catch(() => null);
+    const x = this._tapeOf(id);
+    if (x) await this._playList(x.items, undefined, side === 'B' ? sideB(x.items) : 0, x.name, x);
+  }
+  /** The cover of an open mixtape (Cassette Deck): the name, the songs of each side, and the paper to choose. */
+  private _cover(c: Col) {
+    const x = this.theme === 'cassette' ? this._tapeOf(c.tape) : undefined, t = this.t;
+    if (!x?.items.length) return nothing;
+    const b = sideB(x.items), at = x.paper || 'cream', show = 6;
+    const side = (s: 'A' | 'B', l: TrackRef[], from: number) => {
+      const secs = l.every((r) => r.dur) ? l.reduce((n, r) => n + r.dur!, 0) : 0;
+      return html`<div><b>${s}</b> ${secs ? fmt(secs) : nothing}${l.slice(0, show).map((r, i) => html`<span>${from + i + 1} ${coverTitle(r.t)}</span>`)}${l.length > show ? html`<span>+${l.length - show}</span>` : nothing}</div>`;
+    };
+    return html`<div class="jc" style="background:${PAPERS[at][0]};border-color:${PAPERS[at][1]}"><div class="jn">${x.name}</div>
+      <div class="js">${side('A', x.items.slice(0, b), 0)}${b < x.items.length ? side('B', x.items.slice(b), b) : nothing}</div>
+      <div class="jp" role="radiogroup" aria-label=${t('paper')} @keydown=${(e: Event) => e.stopPropagation()}>${(Object.keys(PAPERS) as Paper[]).map((p) => html`<input type="radio" name="jp" aria-label=${t(`paper_${p}`)} title=${t(`paper_${p}`)}
+        style="background:${PAPERS[p][0]};border-color:${PAPERS[p][1]}" .checked=${p === at} @change=${() => { void this._tpDo((d) => setPaper(d, x.id, p, Date.now())); }}>`)}</div></div>`;
   }
   /** This browser's queue as tracks for a mixtape. */
   private _queueRefs(): TrackRef[] {
@@ -1306,6 +1328,7 @@ export class HifiLibrary extends LitElement {
     const out = this.output, t = this.t;
     if (!out || !this.hass) return;
     if (it.src === 'wq') { WebPlayer.jump(it.qi!); this._refreshQueue(); return; }
+    if (!enqueue && out.entity) setRun(out.entity, null);   // a mixtape sets it again (_playList)
     // an Echo that plays by request: Alexa gets a name instead of the music
     if (this._byName()) {
       this._last = { it, col, order };
@@ -1323,7 +1346,7 @@ export class HifiLibrary extends LitElement {
     if (!enqueue && ((it.src === 'tp' && it.id) || (col?.tape && !it.nav))) {
       const x = this._tapeOf(it.src === 'tp' ? it.id : col!.tape);
       this._last = { it, col, order };
-      if (x) await this._playList(x.items, order, it.src === 'tp' ? 0 : Math.max(0, col!.items.indexOf(it)), x.name);
+      if (x) await this._playList(x.items, order, it.src === 'tp' ? 0 : Math.max(0, col!.items.indexOf(it)), x.name, x);
       return;
     }
     // another speaker's preset, or a Music Assistant station on a speaker outside Music Assistant: the same station from Radio Browser
@@ -1489,9 +1512,9 @@ export class HifiLibrary extends LitElement {
   }
   /**
    * Plays one of the user's lists (Liked, a mixtape) from track `start`, in order or shuffled, on the chosen output.
-   * `title`: the list's name, for the messages.
+   * `title`: the list's name, for the messages; `tape`: the mixtape it is, for the Cassette Deck.
    */
-  private async _playList(refs: TrackRef[], order: 'shuffle' | 'inorder' | undefined, start: number, title: string) {
+  private async _playList(refs: TrackRef[], order: 'shuffle' | 'inorder' | undefined, start: number, title: string, tape?: Tape) {
     const out = this.output, t = this.t;
     if (!out || !this.hass) return;
     const items = refs.map((r) => this._refItem(r)), mix = order === 'shuffle';
@@ -1507,11 +1530,12 @@ export class HifiLibrary extends LitElement {
       let first: Track | null = null;
       while (!first && s < ok.length) { first = await this._listTrack(ok[s].x); if (stale()) return; if (!first) s++; }
       if (!first) { this._say(t('cant_play', { output: this.outName, title, error: t('browser_cant') }), false); return; }
-      first.ord = ok[s].i;
+      const tag = (i: number) => (tape ? { ord: i, tape: tapeTag(tape, i) } : { ord: i });
+      Object.assign(first, tag(ok[s].i));
       const gen = WebPlayer.load([first]);
       this._watch(gen, title);
       const rest = ok.filter((_, j) => j !== s && (WebPlayer.shuffle || j > s));
-      void (async () => { for (const { x, i } of rest) { if (gen !== WebPlayer.gen) return; const tr = await this._listTrack(x); if (tr) WebPlayer.append(gen, { ...tr, ord: i }, true); } })();
+      void (async () => { for (const { x, i } of rest) { if (gen !== WebPlayer.gen) return; const tr = await this._listTrack(x); if (tr) WebPlayer.append(gen, { ...tr, ...tag(i) }, true); } })();
       this._say(skipped ? t('skipped_n', { n: skipped, output: this.outName }) : t(mix ? 'shuffling_on' : 'playing_on', { output: this.outName, title }), !skipped);
       return;
     }
@@ -1535,6 +1559,8 @@ export class HifiLibrary extends LitElement {
       if (this.caps?.shuffle && order) await this.hass.callService('media_player', 'shuffle_set', { entity_id: out.entity, shuffle: false }).catch(() => {});
       await send(list[0], 'replace');
       if (stale()) return;
+      if (tape) setRun(out.entity!, runOf(tape, mix));
+      this.dispatchEvent(new CustomEvent('hifi-refresh'));
       this._say(skipped ? t('skipped_n', { n: skipped, output: this.outName }) : t(mix ? 'shuffling_on' : 'playing_on', { output: this.outName, title }), !skipped);
       if (queue) for (const x of list.slice(1)) { if (stale()) break; await send(x, 'add').catch(() => undefined); }
     } catch (e: any) {
@@ -1775,6 +1801,7 @@ export class HifiLibrary extends LitElement {
       </div>
       ${this._menuList(ci)}
       <div class="rows" @scroll=${(e: Event) => { const r = e.target as HTMLElement; if (c.paged?.more && r.scrollTop + r.clientHeight > r.scrollHeight - 80) void this._more(c); }}>
+        ${c.tape ? this._cover(c) : nothing}
         ${c.loading ? html`<div class="msg">${t('loading')}</div>` : c.err ? html`<div class="msg">${t('could_not_load', { error: c.err })}</div>`
           : !c.items.length ? html`<div class="msg">${t('nothing_here')}</div>`
             : c.items.map((it, ri) => hidden[ri] ? nothing : it.kind === 'head' ? (ci === 0
@@ -1869,6 +1896,15 @@ button:focus-visible,.r:focus-visible,input:focus-visible{outline:2px solid #7dd
 .eq i{width:3px;background:var(--acc);animation:eq 1s ease-in-out infinite}.eq i:nth-child(2){animation-delay:-.4s}.eq i:nth-child(3){animation-delay:-.7s}
 @keyframes eq{0%,100%{height:3px}50%{height:12px}}
 @media (prefers-reduced-motion: reduce){.eq i{animation:none;height:8px}}
+/* a mixtape's cover (Cassette Deck): handwriting on coloured paper, in every mode */
+.jc{margin:8px;padding:12px 14px;border-left:12px solid;border-radius:4px;color:#23356e;font:400 13px/1.55 'Segoe Print','Bradley Hand','Comic Sans MS','Permanent Marker',cursive}
+.jn{font-size:20px;line-height:1.3;overflow-wrap:anywhere}
+.js{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:4px 14px;margin:6px 0 10px}
+.js>div{min-width:0}.js b{color:#96350f;font-size:16px}.js span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jp{display:flex;flex-wrap:wrap;gap:8px}
+.jp input{appearance:none;-webkit-appearance:none;box-sizing:border-box;margin:0;width:28px;height:28px;border:3px solid;border-radius:50%;cursor:pointer;position:relative}
+.jp input::after{content:'';position:absolute;inset:-8px -5px}
+.jp input:checked{box-shadow:0 0 0 2px #23356e}.jp input:focus-visible{outline:2px solid #23356e;outline-offset:3px}
 /* play / queue buttons float over the end of the row instead of taking room from the title */
 .acts{position:absolute;right:6px;top:50%;transform:translateY(-50%);display:flex;gap:4px;padding:2px 2px 2px 18px;opacity:0;pointer-events:none;
   background:linear-gradient(90deg,transparent,#15171a 16px)}

@@ -21,10 +21,11 @@ The spectrum and the meters in these pictures show the real levels of music play
 - **Audio format** on screen when it is known: `FLAC · 24-bit / 96 kHz · 4.6 Mbps`, with HI-RES and LOSSLESS badges.
 - **This browser** output: plays on the device showing the dashboard, with real level meters and spectrum, a queue, Shuffle and Repeat, gapless playback and optional crossfade, and controls on the lock screen and media keys. The queue is still there after a reload. Radio stations included.
 - **Song on air**: a station playing on This browser shows the song it sends (where the station allows a web page to ask), as speakers already do.
+- **Equaliser** for This browser: five bands, four presets and Loudness. The meters show the result.
 - **Radio mode**: when a live stream gives no real audio levels, the meters show real stream information instead of staying dark: buffer health, bitrate, station, clock and time on air.
 - **Keep the song you heard on the radio**: **♪+** saves the song a station is playing to a list of your own, and **Find** looks it up in your music later.
 - **Echo speakers**: radio stations, and a mix like a song, album or artist, through Alexa when Music Assistant's Alexa skill isn't set up. The card tells you what Alexa really started.
-- **Speakers**: play on several speakers together, or move the music to another speaker. **Up next** shows the queue. **♡** adds the playing track to your **Liked** (and Music Assistant favourites), or the playing station to your **Stations**. **My mixtapes**: your own lists of tracks from any source.
+- **Speakers**: play on several speakers together, or move the music to another speaker. **Up next** shows the queue. **♡** adds the playing track to your **Liked** (and Music Assistant favourites), or the playing station to your **Stations**. **My mixtapes**: your own lists of tracks from any source; in the Cassette Deck theme each one is a cassette, with a handwritten cover and two sides.
 - Lays itself out for any width: wide, compact (tablets) and mini (phones), with tap areas of at least 44 px on tablets and phones.
 - Dark and light colours in every theme. Visual editor with a **Basic** page. English, Greek, German, French, Spanish and Italian. Keyboard and screen-reader friendly.
 
@@ -101,7 +102,7 @@ Everything can be set in the visual editor (edit the dashboard, click the card, 
 | **Reel Deck** | An open-reel tape deck: two metal reels that turn while it plays (the reel with less tape turns faster), tape packs that move from the left reel to the right as the track plays, a hand-written masking-tape label, a tape counter (seconds played), two VU meters and lever keys. The reels stand still with reduced motion. |
 | **Winamp** | A retro desktop player: green text, classic transport keys, a small spectrum in the display and a large one, green to red, in the equalizer window. |
 | **Turntable** | A vinyl player with a record and tonearm. |
-| **Cassette Deck** | A cassette deck: the tape winding behind a metal lid, vertical level bars, keys with lamps and a volume slider. |
+| **Cassette Deck** | A cassette deck: the tape winding behind a metal lid, vertical level bars, keys with lamps and a volume slider. Your mixtapes play as cassettes with a side A and a side B. |
 | **Aura** | A glass-style player that glows in cyan and pink, with a wide spectrum under the title. |
 
 Every theme has dark and light colours: `mode: light`, or `mode: auto` to follow Home Assistant's dark / light setting (the light VU Console has a silver face, the light Helm a warm paper background, the light Reel Deck a silver face). The media browser follows.
@@ -224,6 +225,9 @@ YAML reference. All of it is also in the editor.
 - It opens where you left it, also after a reload. **History** at the top of Sources lists the albums, folders, playlists and stations you played: **Recent** (last played first), **This week** and **This month** (most played first), each with its number of plays and when it was last played. It is kept with your Home Assistant user, so it is the same on your phone, tablet and computer and on every card; another user has their own. Only what is started from the card counts (a track counts as its album or folder). When Home Assistant can't be reached, plays are kept in this browser and added later. **Clear history** empties it (tap twice). **Stations**, below it, lists your favourite stations from every source (Music Assistant, Radio Browser, a speaker's presets), each with its logo and where it came from; a ♡ on any station row adds or removes it. It is kept with your Home Assistant user too, and Music Assistant's own station favourites join it.
 - **Liked** lists the tracks you liked with the ♡ on a track row (folders, Jellyfin, Music Assistant, a speaker's library, search, Up next), newest first, up to 1,000. **My mixtapes** holds your own lists: **Save as mixtape** on This browser's Up next, or the add key on a track row (into a mixtape, or a new one). Inside a mixtape: ▶, ↑ ↓, ✕, **Rename** and **Delete** (tap twice). Up to 50 mixtapes and 3,000 tracks in all. Both are kept with your Home Assistant user, like History.
 - Play all, Shuffle or a row's ▶ in Liked or a mixtape play on the selected output what it can: This browser plays folder and Jellyfin tracks; a Music Assistant player also Music Assistant tracks; any speaker its own library. The rest are skipped, and the card says how many. Saving into Music Assistant or Jellyfin playlists isn't possible through Home Assistant, so mixtapes live in the card.
+- **A mixtape as a cassette** (Cassette Deck theme): an open mixtape has a cover with its name, the songs and time of side A and side B, and six papers to choose from. The card splits the songs, in your order, so that the two sides are about as long. While it plays, the cassette on the deck has the mixtape's name on it; it turns over when side B begins, and **Flip** starts the other side from its first song. With Shuffle there are no sides. For a speaker, the label shows in the browser that started the mixtape, and Flip isn't in the phone's full player.
+
+![A mixtape on the Cassette Deck: the label on the cassette, the two sides, Flip and the cover](images/tape.png)
 - **Heard on the radio** lists the songs you kept with **♪+** while a station played them, newest first, up to 500, with the station and the time. **Find** (or a tap on the song) looks it up in Music Assistant, Jellyfin and the folders you have opened, and lists the tracks that match, for you to choose; ✕ takes the song off. Kept with your Home Assistant user, like Liked.
 
 ![Heard on the radio, with Find](images/heard.png)
@@ -361,6 +365,9 @@ Turn all of this off with `alexa_fallback: false` (or the switch in the editor).
 - Streams from other servers without CORS headers still play, but without levels.
 - Playback stops when the tab closes or the device sleeps.
 - The lock screen, the notification area and media keys show the track and its artwork and control the player (play, pause, previous, next, seek) in Chrome, Edge, Safari and Firefox. The Home Assistant phone app's built-in browser view may not show them.
+- **Equaliser**: the **EQ** key next to the output list opens five bands (60 Hz, 250 Hz, 1, 4 and 12 kHz; −12 to +12 dB), the presets Flat, Bass, Vocal and Treble, **Loudness** (more bass and treble the lower the volume, nothing from 70 % up; not on iPhone and iPad) and Reset. The overall level drops by the largest boost, so a boost doesn't distort. Each device keeps its own setting. It can't change the sound of a speaker, nor of a station whose server doesn't allow it; the panel says so.
+
+![The equaliser of This browser](images/eq.png)
 - Gapless: the next track loads while one plays and starts the moment it ends (close to gapless; not sample-exact). With `crossfade`, the next track starts that many seconds early and the volumes cross; a hand skip ends the fade at once.
 - Repeat: off, all (after the last track comes the first), one (the track plays again). Not for radio.
 - The queue, the track, its position, Shuffle and Repeat are kept in this browser. After a reload the player shows them paused; Play carries on where it was (browsers don't let a page start sound by itself). A saved address that has expired is looked up again in the library.

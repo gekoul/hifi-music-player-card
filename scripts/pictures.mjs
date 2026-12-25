@@ -106,8 +106,33 @@ async function heard() {
   await p.mouse.move(2, 2);
   await p.locator('hifi-library').first().screenshot({ path: `${out}/heard.png` }); console.log('heard'); await p.close();
 }
+/** A mixtape playing on the Cassette Deck, side B, with its cover open in the library. */
+async function tape() {
+  const p = await open({ theme: 'cassette', default_output: 'This browser' }, 1200, false, () => {
+    const items = [['Night Drive', 214], ['Slow Tide', 187], ['Blue Lantern', 251], ['Copper Sky', 198], ['Harbour Lights', 232], ['Second Summer', 205], ['The Long Way Home', 264], ['Early Train', 221]]
+      .map(([t, dur], n) => ({ k: `ms|ms/d/${n}`, src: 'ms', id: `ms/d/${n}`, t, dur, s: 'The Paper Moons' }));
+    localStorage.setItem('__user_data', JSON.stringify({ hifi_music_player_mixtapes: { v: 1, t: 1, tapes: [{ id: 'm1', name: 'Summer drive', made: 1, items }] } }));
+  });
+  await p.route('**/media/local/**', (r) => r.continue({ url: `${base}/demo/song.wav` }));
+  const lib = (f) => p.evaluate(`((L) => ${f})(window.el.shadowRoot.querySelector('hifi-library').shadowRoot)`);
+  await lib(`L.querySelector('.tog').click()`); await p.waitForTimeout(1000);
+  for (const [c, t] of [[0, 'My mixtapes'], [1, 'Summer drive']]) { await lib(`[...L.querySelectorAll('.r[data-c="${c}"]')].find((r) => r.textContent.includes('${t}')).click()`); await p.waitForTimeout(500); }
+  await lib(`[...L.querySelectorAll('button')].find((b) => b.textContent.startsWith('▶ ')).click()`); await p.waitForTimeout(1500);
+  await p.evaluate(() => { window.__hifiWebPlayer.setVol(0.45); window.__hifiWebPlayer.jump(5); }); await p.waitForTimeout(1500);
+  await p.evaluate(() => window.__hifiWebPlayer.cmd('seek', 86)); await p.waitForTimeout(3300);
+  if (!await p.evaluate(() => window.__hifiWebPlayer.levels(32)?.l > 0)) throw new Error('no levels: the music is not playing');
+  await lib(`L.querySelector('.jc').parentElement.scrollTop = 0`); await p.waitForTimeout(300);
+  await shot(p, 'tape');
+}
+/** The equaliser's panel. */
+async function eq() {
+  const p = await open({ theme: 'streamer', default_output: 'This browser' });
+  await p.evaluate(() => { window.__hifiWebPlayer.setEq({ g: [6, 3, 0, 0, 1], loud: true }); window.el.shadowRoot.querySelector('.eqb').click(); });
+  await p.waitForTimeout(800); await p.evaluate(() => window.el.shadowRoot.activeElement?.blur());
+  await p.locator('.eqp .spk-in').first().screenshot({ path: `${out}/eq.png` }); console.log('eq'); await p.close();
+}
 const jobs = {
-  heard,
+  heard, tape, eq,
   ...Object.fromEntries(['streamer', 'console', 'helm', 'reel', 'winamp', 'vinyl', 'cassette', 'aura'].map((t) => [t, () => music(t, t)])),
   light: () => music('streamer', 'light', { mode: 'light' }),
   led: () => music('streamer', 'led', { spectrum_style: 'led' }),

@@ -7,6 +7,8 @@ import type { AudioFormat } from './quality';
 import { CONNECT_TIMEOUT, classify, type Phase } from './connect';
 import { bindMediaSession } from './media-session';
 import { bindStreamTitle } from './stream-title';
+import { BANDS, EQ_KEY, gains, isFlat, validEq, type Eq } from './equaliser';
+import type { TapeTag } from './mixtapes';
 
 export interface Track {
   fmt?: AudioFormat;
@@ -32,6 +34,8 @@ export interface Track {
   refreshed?: boolean;
   /** place in the list as it was loaded: turning shuffle off puts the queue back in this order */
   ord?: number;
+  /** the mixtape it is played from, and its side (Cassette Deck) */
+  tape?: TapeTag;
   /** the library item it came from, to look the track up again when a saved address is refused */
   ref?: { src: 'ms' | 'jh'; id: string; albumId?: string };
 }
@@ -73,6 +77,9 @@ export class WebPlayerImpl {
   private fade?: { from: HTMLAudioElement; to: HTMLAudioElement; v: number; t0: number; ms: number; timer: ReturnType<typeof setInterval> };
   private an: { L: AnalyserNode; R: AnalyserNode; S: AnalyserNode; tl: Float32Array<ArrayBuffer>; tr: Float32Array<ArrayBuffer>; f: Uint8Array<ArrayBuffer> } | null = null;
   private noGraph = false;
+  /** the equaliser's settings, and its nodes: the level before the filters, the filters, and where the sound goes on */
+  eq: Eq = validEq(null);
+  private eqN?: { pre: GainNode; f: BiquadFilterNode[]; out: GainNode; on?: boolean };
   private zero = 0;
   private stopped = false;
   /** the current track failed on every address */
@@ -110,6 +117,7 @@ export class WebPlayerImpl {
 
   constructor() {
     this.restore();
+    try { this.eq = validEq(JSON.parse(lsGet(EQ_KEY) || 'null')); } catch { /* flat */ }
     if (typeof addEventListener === 'function') addEventListener('pagehide', () => this.leave());
     setInterval(() => {
       // save after a change, and every 5 s while playing (the position)
@@ -214,12 +222,32 @@ export class WebPlayerImpl {
       const split = ctx.createChannelSplitter(2);
       const mk = (n: number) => { const x = ctx.createAnalyser(); x.fftSize = n; x.smoothingTimeConstant = 0.6; return x; };
       const L = mk(1024), R = mk(1024), S = mk(4096);
-      input.connect(ctx.destination); input.connect(S); input.connect(split); split.connect(L, 0); split.connect(R, 1);
-      this.ctx = ctx; this.input = input;
+      // the meters show what is heard: after the equaliser
+      const pre = ctx.createGain(), out = ctx.createGain();
+      const f = BANDS.map((hz, i) => { const b = ctx.createBiquadFilter(); b.type = i === 0 ? 'lowshelf' : i === BANDS.length - 1 ? 'highshelf' : 'peaking'; b.frequency.value = hz; b.Q.value = 0.9; return b; });
+      [pre, ...f, out].reduce((a, b) => { a.connect(b); return b; });
+      out.connect(ctx.destination); out.connect(S); out.connect(split); split.connect(L, 0); split.connect(R, 1);
+      this.ctx = ctx; this.input = input; this.eqN = { pre, f, out };
+      this.applyEq();
       this.an = { L, R, S, tl: new Float32Array(1024), tr: new Float32Array(1024), f: new Uint8Array(S.frequencyBinCount) };
       this.pool.forEach((p) => this.connect(p));
     } catch { this.ctx = null; this.an = null; }
   }
+
+  /** Changes the equaliser, at once and for the next visits. */
+  setEq(e: Eq) { this.eq = validEq(e); lsSet(EQ_KEY, JSON.stringify(this.eq)); this.applyEq(); this.emit(); }
+  /** Sets the filters for the equaliser and the volume; with all flat the sound goes round them, untouched. */
+  private applyEq() {
+    const n = this.eqN; if (!n || !this.input) return;
+    const on = !isFlat(this.eq), { g, pre } = gains(this.eq, this.canVolume === false ? 1 : this.fade ? this.fade.v : this.vol());
+    g.forEach((x, i) => { n.f[i].gain.value = x; });
+    n.pre.gain.value = 10 ** (pre / 20);
+    if (on !== n.on) { n.on = on; this.input.disconnect(); this.input.connect(on ? n.pre : n.out); }
+  }
+  /** The playing stream can't go through Web Audio (its server doesn't allow it), so the equaliser does nothing for it. */
+  eqBlocked(): boolean { return !!this.active && !!this.cur() && !this.stopped && !this.failed && !this.metered(this.active); }
+  /** Loudness needs a volume the page can set (not on iPhone and iPad). */
+  get hasVolume() { if (this.canVolume === undefined) this.spare(true); return this.canVolume !== false; }
 
   /** Plays `list` from `start`. In shuffle mode the track at `start` plays first and the rest follow in random order. */
   load(list: Track[], start = 0) {
@@ -486,6 +514,7 @@ export class WebPlayerImpl {
     if (this.fade) this.fade.v = v;
     this.pool.forEach((p) => { p.el.volume = v; });
     lsSet(VOL_KEY, String(v));
+    if (this.eq.loud) this.applyEq();
     this.emit();
   }
 
@@ -565,7 +594,8 @@ export class WebPlayerImpl {
     const a = this.active;
     if (!an || !a || !this.metered(a) || a.paused || a.currentTime < 2) { this.zero = 0; return; }
     an.L.getFloatTimeDomainData(an.tl); an.R.getFloatTimeDomainData(an.tr);
-    const zero = an.tl.every((x) => x === 0) && an.tr.every((x) => x === 0);
+    // the equaliser's filters may leave a trace far below anything that can be heard
+    const none = (x: number) => Math.abs(x) < 1e-9, zero = an.tl.every(none) && an.tr.every(none);
     if (!zero) { this.zero = 0; return; }
     if (++this.zero >= 4) this.fallback();
   }
