@@ -1376,14 +1376,14 @@ export class HifiLibrary extends LitElement {
         let start = 0;
         if (it.nav) list = await this._files(it);
         else { const sib = (col?.items || []).filter((x) => x.src === 'ms' && x.play && !x.nav); start = Math.max(0, sib.indexOf(it)); list = sib.length ? sib : [it]; }
-        if (enqueue) list = [it];
+        if (enqueue) { list = [it]; start = 0; }
         // the list keeps its own order (for Shuffle off); in shuffle mode the player picks the order, from a random first track
         if (mix) start = Math.floor(Math.random() * list.length);
         if (!list.length) throw new Error(t('nothing_here'));
         const first = await this._resolve(list[start]);
         if (first) first.ord = start;
         if (!first) throw new Error(t('browser_cant'));
-        if (enqueue) { WebPlayer.append(WebPlayer.gen, first); this._say(t('queued_on', { output: name, title: it.t }), true); return; }
+        if (enqueue) { WebPlayer.append(WebPlayer.gen, first, false, enqueue === 'next'); this._say(t('queued_on', { output: name, title: it.t }), true); return; }
         if (/^media-source:\/\/radio_browser\//.test(list[start].id || '')) first.live = true;
         const gen = WebPlayer.load([first]);
         this._watch(gen, it.t);
@@ -1583,7 +1583,7 @@ export class HifiLibrary extends LitElement {
       const q = (x: Item) => this._jhQ(x);
       let list = tracks.filter((x) => x.url);
       if (!list.length) throw new Error(t('browser_cant'));
-      if (enqueue) { WebPlayer.append(WebPlayer.gen, q(it.jk === 'track' ? it : list[0])); this._say(t('queued_on', { output: name, title: it.t }), true); return; }
+      if (enqueue) { WebPlayer.append(WebPlayer.gen, q(it.jk === 'track' ? it : list[0]), false, enqueue === 'next'); this._say(t('queued_on', { output: name, title: it.t }), true); return; }
       if (order) WebPlayer.setShuffle(mix);
       if (mix) start = Math.floor(Math.random() * list.length);
       WebPlayer.load(list.map(q), Math.min(start, list.length - 1));
