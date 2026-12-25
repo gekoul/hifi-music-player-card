@@ -1,6 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { pos } from '../../ui';
-import { outputSelect, phaseBox, spkBtn, themeToggle } from '../parts';
+import { keepBtn, outputSelect, phaseBox, spkBtn, themeToggle } from '../parts';
 import type { ThemeDef, VM } from '../types';
 import { styles } from './styles';
 
@@ -33,6 +33,7 @@ export function winampWide(vm: VM): TemplateResult {
       ${sh('seek') ? html`<div class="wa-seek-groove" style="${pos(542, 76, 620, 20)}cursor:${c.seek ? 'pointer' : 'default'}" @click=${vm.seek} role="slider" data-sk tabindex=${c.seek ? 0 : -1} aria-label=${t('position')} aria-valuemin="0" @keydown=${vm.seekKey}><div data-k="pfill" data-w="616" style="${pos(0, 0, 0, 16)}background:#00e200"></div></div>` : nothing}
       <div class="wa-transport" style="${pos(542, 118, 620, 88)}">${keys.map(([k, ic, label]) => html`<button type="button" class="wa-key ${(k === 'play' && vm.status === 'playing') || (k === 'pause' && vm.status === 'paused') ? 'on' : ''}" aria-label=${label} @click=${() => { vm.buzz(); vm.key(k); }}>${ic}</button>`)}</div>
       <div class="wa-main-logo" style="${pos(542, 230, 620, 34)}">WINAMP 2.91 · HIFI AUDIO</div>
+      ${keepBtn(vm, 'wa-tog', pos(1062, 230, 100, 34), true)}
       <div class="wa-footer" style="${pos(544, 290, 614, 18)}text-align:right">NULLSOFT WINAMP · IT REALLY WHIPS THE LLAMA'S ASS!</div>
     </section>
     <section class="wa-window wa-eq" style="${pos(10, 340, 1180, 250)}">

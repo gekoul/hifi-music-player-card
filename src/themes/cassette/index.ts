@@ -1,6 +1,6 @@
 import { html, nothing, svg, type TemplateResult } from 'lit';
 import { pos } from '../../ui';
-import { latchable, latched, outputSelect, phaseBox, pressed, spkBtn, statusHTML, themeToggle, txk } from '../parts';
+import { keepBtn, latchable, latched, outputSelect, phaseBox, pressed, spkBtn, statusHTML, themeToggle, txk } from '../parts';
 import type { FrameCtx, ThemeDef, TickCtx, VM } from '../types';
 import { styles } from './styles';
 
@@ -91,7 +91,7 @@ export function cassetteWide(vm: VM): TemplateResult {
     <div style="${pos(724, 114, 344)}">${song(vm, true)}</div>
     ${sh('seek') ? html`<div style="${pos(724, 190, 344)}">${seekBar(vm)}</div>` : nothing}
     <div class="ca-keys" style="${pos(724, 250, 344, 62)}">${keys(vm)}</div>
-    ${sh('outputs') ? html`<div class="ca-out" style="${pos(724, 350, 344, 44)}">${outputSelect(vm, 'c')}${spkBtn(vm, 'ca-btn')}</div>` : nothing}
+    ${sh('outputs') || vm.song ? html`<div class="ca-out" style="${pos(724, 350, 344, 44)}">${sh('outputs') ? html`${outputSelect(vm, 'c')}${spkBtn(vm, 'ca-btn')}` : nothing}${keepBtn(vm, 'ca-btn')}</div>` : nothing}
     ${sh('volume') ? html`<div class="ca-box" style="${pos(1092, 58, 76, 272)}">${fader(vm)}</div>` : nothing}
     <div class="ca-keys" style="${pos(1092, 340, 76, 62)}">${muteKey(vm)}</div>`;
 }
@@ -113,8 +113,8 @@ export function cassetteCompact(vm: VM): TemplateResult {
       </div>
       ${phaseBox(vm)}
       <div class="ca-keys">${keys(vm)}${muteKey(vm)}</div>
-      ${small.length || vm.fav ? html`<div class="ca-keys sm">${small.map(([k, ic, l]) => html`<button type="button" class="ca-key ${pressed(vm, k) === 'true' ? 'on' : ''}" aria-label=${l} aria-pressed=${pressed(vm, k) ?? nothing} @click=${() => vm.key(k)}>${ic}</button>`)}
-        ${vm.fav ? html`<button type="button" class="ca-key ${vm.faved ? 'on' : ''}" aria-pressed=${vm.faved} title=${t(vm.faved ? 'in_favourites' : 'add_favourite')} aria-label=${t(vm.faved ? 'in_favourites' : 'add_favourite')} @click=${() => vm.key('fav')}>${vm.faved ? '♥' : '♡'}</button>` : nothing}</div>` : nothing}
+      ${small.length || vm.fav || vm.song ? html`<div class="ca-keys sm">${small.map(([k, ic, l]) => html`<button type="button" class="ca-key ${pressed(vm, k) === 'true' ? 'on' : ''}" aria-label=${l} aria-pressed=${pressed(vm, k) ?? nothing} @click=${() => vm.key(k)}>${ic}</button>`)}
+        ${vm.fav ? html`<button type="button" class="ca-key ${vm.faved ? 'on' : ''}" aria-pressed=${vm.faved} title=${t(vm.faved ? 'in_favourites' : 'add_favourite')} aria-label=${t(vm.faved ? 'in_favourites' : 'add_favourite')} @click=${() => vm.key('fav')}>${vm.faved ? '♥' : '♡'}</button>` : nothing}${keepBtn(vm, 'ca-key')}</div>` : nothing}
     </div>
     ${sh('volume') ? html`<div class="ca-box ca-side">${fader(vm)}</div>` : nothing}
   </div>`;

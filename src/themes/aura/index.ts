@@ -1,6 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { pos } from '../../ui';
-import { outputSelect, phaseBox, spkBtn, statusHTML, themeToggle } from '../parts';
+import { keepBtn, outputSelect, phaseBox, spkBtn, statusHTML, themeToggle } from '../parts';
 import type { ThemeDef, VM } from '../types';
 import { styles } from './styles';
 
@@ -21,7 +21,7 @@ export function auraWide(vm: VM): TemplateResult {
           ${vm.show('seek') ? html`<div class="au-progress" @click=${vm.seek} role="slider" data-sk tabindex=${c.seek ? 0 : -1} aria-label=${t('position')} aria-valuemin="0" @keydown=${vm.seekKey}><i class="au-fill" data-k="pfill" data-w="%"></i></div><div class="au-times"><span data-k="el">0:00</span><span data-k="rm"></span></div>` : nothing}
         </div>
       </div>
-      <div class="au-bottom"><div class="au-controls">${keys.map(([k, ic, label]) => html`<button type="button" class="au-btn ${k === 'toggle' ? 'big' : ''} ${k === 'mute' && vm.muted ? 'on' : ''}" aria-label=${label} aria-pressed=${k === 'mute' ? vm.muted : nothing} @click=${() => { vm.buzz(); vm.key(k); }}>${ic}</button>`)}</div>
+      <div class="au-bottom"><div class="au-controls">${keys.map(([k, ic, label]) => html`<button type="button" class="au-btn ${k === 'toggle' ? 'big' : ''} ${k === 'mute' && vm.muted ? 'on' : ''}" aria-label=${label} aria-pressed=${k === 'mute' ? vm.muted : nothing} @click=${() => { vm.buzz(); vm.key(k); }}>${ic}</button>`)}${keepBtn(vm, 'au-btn')}</div>
         <div class="au-actions">${vm.show('outputs') ? html`${outputSelect(vm, 's', 'width:250px;height:38px')}${spkBtn(vm, 'au-btn', 'width:44px;height:38px', false)}` : nothing}
           ${vm.show('volume') ? html`<div data-vk="h" role="slider" tabindex="0" aria-label=${t('volume')} aria-valuemin="0" aria-valuemax="100" class="au-vol">${Array.from({ length: 20 }, (_, i) => html`<i data-vseg=${i} style="left:${i * 6}px"></i>`)}</div>` : nothing}</div>
       </div>

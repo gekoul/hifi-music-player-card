@@ -1,6 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { KNOB_DARK, knob, pos } from '../../ui';
-import { artBox, favBtn, outputSelect, phaseBox, pressed, spkBtn, statusHTML, themeToggle, transport } from '../parts';
+import { artBox, favBtn, keepBtn, outputSelect, phaseBox, pressed, spkBtn, statusHTML, themeToggle, transport } from '../parts';
 import type { ThemeDef, VM } from '../types';
 import { styles } from './styles';
 
@@ -25,6 +25,7 @@ export function __VAR__Wide(vm: VM): TemplateResult {
   ${sh('art') ? html`<div class="__ID__-art" style="${pos(40, 40, 290, 290)}">${artBox(vm)}</div>` : nothing}
   <div class="__ID__-status" style="${pos(X, 44)}">${statusHTML(vm)}</div>
   ${favBtn(vm, '__ID__-key', pos(X + W - 36, 36, 36, 36))}
+  ${keepBtn(vm, '__ID__-key', pos(X + W - 80, 36, 36, 36))}
   <div class="__ID__-title" style="${pos(X, 84, W)}">${vm.title}</div>
   <div class="__ID__-artist" style="${pos(X, 132, W)}">${vm.artist}</div>
   <div class="__ID__-album" style="${pos(X, 160, W)}">${vm.album}</div>

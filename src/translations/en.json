@@ -198,5 +198,12 @@
   "echo_maybe": "Alexa may not have this station: try another speaker.",
   "echo_no_list": "without Music Assistant's Alexa skill an Echo plays only radio stations, or a mix like one song, album or artist",
   "echo_service": "Alexa can't use {service}. Link it in the Alexa app, or choose another music service in the card's settings.",
-  "echo_note_mix": "{output} plays through Alexa: radio stations, or a mix like a song, album or artist. To play everything, Music Assistant needs its Alexa skill."
+  "echo_note_mix": "{output} plays through Alexa: radio stations, or a mix like a song, album or artist. To play everything, Music Assistant needs its Alexa skill.",
+  "keep_song": "Keep this song",
+  "keep_short": "Keep",
+  "heard": "Heard on the radio",
+  "heard_full": "Heard on the radio keeps 500 songs: the oldest was taken off.",
+  "find": "Find",
+  "song_not_found": "Not found in your library or in Music Assistant.",
+  "heard_empty": "No songs yet: while a station plays, tap ♪+ to keep the song."
 }

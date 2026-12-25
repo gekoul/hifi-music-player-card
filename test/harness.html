@@ -118,7 +118,10 @@ const hass = {
     }
     if (m.type === 'call_service' && m.service === 'get_library' && m.service_data.media_type === 'radio') return { response: { items: [{ name: 'Rock FM 96.9', media_type: 'radio', uri: 'library://radio/7', image: 'https://img.example/rockfm969logo.png' }] } };
     if (m.type === 'call_service' && m.service === 'get_library') return { response: { items: [{ name: 'Love over Gold', media_type: 'album', uri: 'library://album/1', artists: [{ name: 'Dire Straits' }] }] } };
+    // window.maSearch: what Music Assistant finds; window.jhNone: Jellyfin finds nothing
+    if (window.maSearch && m.type === 'call_service' && m.domain === 'music_assistant' && m.service === 'search') return { response: window.maSearch };
     if (m.type === 'call_service' && m.domain === 'jellyha' && m.service === 'search') {
+      if (window.jhNone) return { response: { items: [] } };
       const d = m.service_data;
       if (d.media_type === 'MusicAlbum' && !d.query) return { response: { items: (d.offset || 0) ? [] : [
         { id: 'a1', name: '   ', path: '/mnt/media/music/9910 Hellas/70s' }, { id: 'a2', name: '   ', path: '/mnt/media/music/9910 Hellas/02 DIAFORA' },

@@ -1,6 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { AMBER, KNOB_ALU, KNOB_DARK, MONO, knob, vu } from './ui';
-import { artBox, favBtn, latched, outputSelect, phaseBox, pressed, spkBtn, statusHTML, themeToggle, transport, txk } from './themes/parts';
+import { artBox, favBtn, keepBtn, latched, outputSelect, phaseBox, pressed, spkBtn, statusHTML, themeToggle, transport, txk } from './themes/parts';
 import { cassetteCompact, cassetteWindow } from './themes/cassette';
 import { reelDeck } from './themes/reel';
 import type { VM } from './themes/types';
@@ -37,7 +37,7 @@ export function compact(vm: VM): TemplateResult {
     <div class="cp-bot">
       <div class="cp-tr">${btns.map((b) => html`<button type="button" class="tb ${b.size === 62 ? 'big' : ''} ${(b.k === 'shuffle' && vm.shuffle) || (b.k === 'repeat' && vm.repeat !== 'off') ? 'act' : ''}" aria-label=${b.label} aria-pressed=${pressed(vm, b.k) ?? nothing} @click=${() => vm.key(b.k)}>${b.ic}</button>`)}
         ${vm.caps.stop ? html`<button type="button" class="tb" aria-label=${t('stop')} @click=${() => vm.key('stop')}>■</button>` : nothing}
-        ${favBtn(vm, 'tb')}
+        ${favBtn(vm, 'tb')}${keepBtn(vm, 'tb')}
         ${vm.caps.mute ? html`<button type="button" class="tb ${vm.muted ? 'act' : ''}" aria-label=${t('mute')} @click=${() => vm.key('mute')}>${vm.muted ? '🔇' : '🔈'}</button>` : nothing}</div>
       <div class="cp-right">
         ${sh('outputs') ? html`${outputSelect(vm, con || reel ? 'c' : 's')}${spkBtn(vm, 'tb', '', false)}` : nothing}
