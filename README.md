@@ -262,6 +262,7 @@ While something plays, the card shows its format when it is known, and only the 
 - Jellyfin through JellyHA: full details, also when a speaker plays a JellyHA stream.
 - This browser: the details of the track it plays.
 - Files: the codec from the file extension.
+- Music Assistant players: the details Music Assistant has of the track or station (what it plays from, not the format it converts to for the speaker).
 - Other players report no format to Home Assistant, so nothing is shown rather than a guess.
 
 Turn it off with `show: { quality: false }`.
@@ -306,7 +307,7 @@ A radio stream from another server plays in the browser without levels (the serv
 Where the information comes from:
 
 - **Buffer** (This browser): how many seconds the browser has buffered ahead, and stalls. Speakers don't report a buffer, so the SIGNAL meter is labelled **LINK** and shows whether the speaker is playing or buffering.
-- **Bitrate and codec**: for streams playing in the browser, from the Radio Browser directory's entry for that stream address. Speakers don't report them, so the KBPS meter stays at rest rather than guess.
+- **Bitrate and codec**: for streams playing in the browser, from the Radio Browser directory's entry for that stream address. On a Music Assistant player, what Music Assistant knows of the station's stream, or else the directory's entry for its address. It is the station's own bitrate, not a measurement. Other speakers don't report it, so the KBPS meter stays at rest rather than guess.
 - **Song title**: on a speaker, when it reports one apart from the station (Music Assistant usually does). On This browser, what the station sends: the card asks every 30 seconds, from the stream itself (its ICY metadata) or else the server's Icecast status page. Many stations don't let a web page ask; those show only the station's name.
 - **Presets**: `radio_presets`, or your **Stations** in the order you added them, or else the stations you played recently in this browser, in alphabetical order.
 

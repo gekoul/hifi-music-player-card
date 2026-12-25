@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.13.1 — 2026-12-25
+
+- **The bitrate of a station on a speaker.** While a station plays on a Music Assistant player, the card now shows its bitrate, codec and sample rate: on the KBPS meter, in the line of text under it and in the audio format. They come from Music Assistant; when it doesn't know the bitrate, the card looks the station's address up in the Radio Browser directory. It is the station's own bitrate, not a measurement of what reaches the speaker.
+- **The format of tracks on Music Assistant players** shows too, where Music Assistant knows it (for example `FLAC · 24-bit / 96 kHz`).
+- Stations started outside Music Assistant still show no bitrate, rather than a guess.
+
 ## 1.13.0 — 2026-12-24
 
 - **Echo speakers through Home Assistant's own Alexa Devices integration**, as well as Alexa Media Player. An Echo whose Music Assistant player is offline (no Alexa skill) now appears in the output list with its own player.

@@ -40,6 +40,21 @@ test('radio on a speaker: the Console meters become SIGNAL and KBPS, the display
   expect(errors).toEqual([]);
 });
 
+test('radio on a Music Assistant speaker: the bitrate that Music Assistant knows', async ({ page }) => {
+  await load(page, { theme: 'streamer' });
+  await page.evaluate(() => { (window as any).maItem = { name: 'Zeppelin Radio', media_item: { uri: 'library://radio/3' }, stream_details: { content_type: 'mp3', sample_rate: 44100, bit_depth: 16, bit_rate: 256, item_id: 'https://stream.example/zep' } }; });
+  await speakerRadio(page);
+  await expect.poll(() => sh<string>(page, `(R) => R.querySelector('[data-k="rcap"]')?.textContent || ''`), { timeout: 6000 }).toContain('256 kbps');
+  expect(await sh<string>(page, `(R) => R.querySelector('.st').innerText`)).toContain('MP3');
+});
+
+test('radio on a Music Assistant speaker: Helm shows the bitrate in its side block', async ({ page }) => {
+  await load(page, { theme: 'helm' });
+  await page.evaluate(() => { (window as any).maItem = { name: 'Zeppelin Radio', media_item: { uri: 'library://radio/3' }, stream_details: { content_type: 'mp3', sample_rate: 44100, bit_depth: 16, bit_rate: 256 } }; });
+  await speakerRadio(page);
+  await expect.poll(() => sh<string>(page, `(R) => R.querySelector('ha-card').innerText`), { timeout: 6000 }).toMatch(/KBPS\s+256/);
+});
+
 test('radio mode off: a speaker keeps the normal meters', async ({ page }) => {
   await load(page, { theme: 'console', radio_mode: 'off' });
   await speakerRadio(page);

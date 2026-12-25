@@ -109,7 +109,7 @@ const hass = {
       if (m.entity_id === 'media_player.wiim_kitchen' || m.entity_id === 'media_player.wiim_pro_1') return { title: 'WiiM', children: [node('Presets', 'wiim_library/library_root/favorites', 'directory', true, false), node('Queue', 'wiim_library/library_root/playlists', 'directory', true, false), node('Camera', 'media-source://camera', 'app', true, false)] };
       return { title: 'x', children: [] };
     }
-    if (m.type === 'call_service' && m.service === 'get_queue') { const e = m.target.entity_id; return { response: { [e]: window.queueCleared ? { items: 0 } : { items: 12, current_item: { name: 'Brothers in Arms', media_item: { name: 'Brothers in Arms' } }, next_item: { name: 'Money for Nothing', media_item: { name: 'Money for Nothing' } } } } }; }
+    if (m.type === 'call_service' && m.service === 'get_queue') { const e = m.target.entity_id; return { response: { [e]: window.queueCleared ? { items: 0 } : { items: 12, current_item: window.maItem || { name: 'Brothers in Arms', media_item: { name: 'Brothers in Arms' } }, next_item: { name: 'Money for Nothing', media_item: { name: 'Money for Nothing' } } } } }; }
     if (m.type === 'config_entries/get') return [{ entry_id: 'MAENTRY', state: 'loaded' }];
     // Music Assistant's station favourites: none unless window.maFavRadio; window.maSlow: they take that long (ms)
     if (m.type === 'call_service' && m.service === 'get_library' && m.service_data.media_type === 'radio' && m.service_data.favorite) {
