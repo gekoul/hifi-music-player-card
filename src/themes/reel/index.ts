@@ -1,6 +1,6 @@
 import { html, nothing, svg, type TemplateResult } from 'lit';
 import { KNOB_ALU, knob, pos, vu } from '../../ui';
-import { latchable, latched, outputSelect, phaseBox, spkBtn, statusHTML, themeToggle, txk } from '../parts';
+import { latchable, latched, outputSelect, phaseBox, spkBtn, statusHTML, themeToggle, txk, KEEP_IC, rowKeyName } from '../parts';
 import type { FrameCtx, ThemeDef, TickCtx, VM } from '../types';
 import { libStyles, styles } from './styles';
 
@@ -73,6 +73,7 @@ export function reelWide(vm: VM): TemplateResult {
   if (c.next) keys.push(['next', '⏭', t('next')]);
   if (c.seek) keys.push(['ff', '▶▶', `${vm.skip.forward}s`]);
   if (vm.fav) keys.push(['fav', vm.faved ? '♥' : '♡', t('fav_short')]);
+  if (vm.song) keys.push(['keep', KEEP_IC(vm), t('keep_short')]);
   const kw = keys.length ? Math.min(80, (548 - (keys.length - 1) * 6) / keys.length) : 0;
   const on = latched(vm);
   const sw: [string, string, boolean][] = [];
@@ -88,7 +89,7 @@ export function reelWide(vm: VM): TemplateResult {
   <div style="position:absolute;right:40px;top:24px;z-index:3">${themeToggle(vm)}</div>
   ${vm.brand ? html`<div class="c-brand" style="${pos(44, 22)}font-size:12px">${vm.brand}</div>` : nothing}
   <div style="${pos(30, 22, 580, 350)}">${reelDeck(vm)}</div>
-  ${keys.map(([k, ic, l], i) => html`<button type="button" class="ck rk mech ${on(k) ? 'on' : ''}" style="${pos(44 + i * (kw + 6), 376, kw, 50)}" aria-pressed=${latchable(k) ? String(on(k)) : nothing} aria-label=${k === 'fav' ? t(vm.faved ? 'in_favourites' : 'add_favourite') : l} @click=${() => { vm.buzz(); vm.key(k); }}><span>${ic}</span><span>${l.toLocaleUpperCase('el')}</span></button>`)}
+  ${keys.map(([k, ic, l], i) => html`<button type="button" class="ck rk mech ${on(k) ? 'on' : ''}" style="${pos(44 + i * (kw + 6), 376, kw, 50)}" aria-pressed=${latchable(k) ? String(on(k)) : nothing} aria-label=${rowKeyName(vm, k, l)} @click=${() => { vm.buzz(); vm.key(k); }}><span>${ic}</span><span>${l.toLocaleUpperCase('el')}</span></button>`)}
   <div style="${pos(624, 28, 1, 404)}background:linear-gradient(180deg,transparent,rgba(255,255,255,.12),transparent)"></div>
   ${txk(vm, html`<div class="r-tape ${vm.tx ? 'tx-stick' : ''}" style="${pos(644, 34, 380, 70)}">
     <div class="r-title">${vm.title}</div>

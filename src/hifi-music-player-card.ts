@@ -17,6 +17,7 @@ import { formatBadges, formatLine, formatShort, playingFormat, type AudioFormat 
 import { bufferState, drawDial, drawHealth, hhmmss, kbpsFrac, linkState, presetIndex, radioOn, streamText, type BufSample, type BufState, type Preset } from './radio-mode';
 import { streamFormat } from './radio';
 import { cleanSong } from './stream-title';
+import { radioSong, type Song } from './songs';
 import { FAIL_KEY, secsSince, type Phase } from './connect';
 import { lookUpTrack } from './library';
 import { themeGallery } from './gallery';
@@ -339,6 +340,11 @@ export class HifiMusicPlayerCard extends LitElement {
       this._favKey = `${o.entity}|${a.media_title}`; this._tick++;
       return;
     }
+    if (k === 'keep') {
+      const s = this._songNow(o, a);
+      if (s) void this._songLib()?.setSong(s.song, !s.kept).then(() => { this._tick++; });
+      return;
+    }
     if (k === 'toggle') k = this._state === 'playing' ? (this._caps(o).pause ? 'pause' : 'stop') : 'play';
     if (o.browser) {
       if (k === 'rew') WebPlayer.cmd('seek', this._pos() - sk.back);
@@ -483,6 +489,14 @@ export class HifiMusicPlayerCard extends LitElement {
     if (!o || (this._state !== 'playing' && this._state !== 'paused')) return null;
     const lib = this._lib() as (HTMLElement & { trackNow?(): { k: string; it: unknown; on: boolean } | null }) | null;
     return lib?.trackNow?.() ?? null;
+  }
+  private _songLib() { return this._lib() as (HTMLElement & { setSong(s: Omit<Song, 'at'>, on: boolean): Promise<void>; songKept(k: string): boolean }) | null; }
+  /** The song the station playing on `o` is sending, and whether the user kept it. */
+  private _songNow(o: Output | undefined, a: Record<string, any>): { song: Omit<Song, 'at'>; kept: boolean } | null {
+    const lib = this._songLib();
+    if (!o || !lib?.songKept || this._dur || (this._state !== 'playing' && this._state !== 'paused')) return null;
+    const song = radioSong(a, !!o.browser, this._presets().map((p) => p.name));
+    return song && { song, kept: lib.songKept(song.k) };
   }
   /** The logo of one of the user's stations, when it is the one playing. */
   private _stationLogo(a: Record<string, any>): string | undefined {
@@ -795,6 +809,7 @@ export class HifiMusicPlayerCard extends LitElement {
       speakers: this._spkAvail(o), openSpeakers: () => { this._spk = true; },
       ...((stn) => (stn ? { fav: true, faved: stn.on } : ((trk) => (trk ? { fav: true, faved: trk.on }
         : { fav: !!this._favBtn(o), faved: !!o && this._favKey === `${o.entity}|${a.media_title}` }))(this._trackNow(o))))(this._stationNow(o, a)),
+      song: ((s) => (s ? { kept: s.kept } : undefined))(this._songNow(o, a)),
       caps: controlCaps(this._caps(o), a), shuffle: !!a.shuffle, repeat: String(a.repeat || 'off'), muted: !!a.is_volume_muted,
       light: this._light, brand: this._config.brand || '', model: this._config.model || '',
       show: this._show, themeSwitch: this._show('theme_switch'), theme: this._theme, skip: this._skip(),

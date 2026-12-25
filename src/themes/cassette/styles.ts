@@ -59,7 +59,7 @@ export const styles = css`
 .ca-vv{margin-top:16px;font:600 16px ${mono};color:#f3efe4}
 /* output, speakers, theme */
 .ca-out{display:flex;gap:8px}.ca-out .osel{flex:1;min-width:0;height:44px}
-.ca-btn{flex:none;height:44px;min-width:44px;border-radius:4px;border:1px solid var(--ca-line);color:var(--ca-ic);background:linear-gradient(180deg,var(--ca-k1),var(--ca-k2) 8%,var(--ca-k3));font:700 10px var(--hf);letter-spacing:.06em}
+.ca-btn.on{color:var(--acc)!important;border-color:var(--acc)}.ca-btn{flex:none;height:44px;min-width:44px;border-radius:4px;border:1px solid var(--ca-line);color:var(--ca-ic);background:linear-gradient(180deg,var(--ca-k1),var(--ca-k2) 8%,var(--ca-k3));font:700 10px var(--hf);letter-spacing:.06em}
 .tmenu.cassette .tbtn{border-radius:4px;color:var(--ca-ic);background:linear-gradient(180deg,var(--ca-k1),var(--ca-k2) 8%,var(--ca-k3));box-shadow:0 0 0 1px var(--ca-line)}
 /* ── tablet and phone ── */
 .cp.ca,.mn.ca{box-sizing:border-box;border:1px solid var(--ca-line);border-radius:8px;color:var(--ca-ink);background-color:var(--ca-f2);background-image:linear-gradient(180deg,var(--ca-f1),var(--ca-f2))}

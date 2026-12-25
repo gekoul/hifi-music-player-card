@@ -3,14 +3,22 @@ import type { Localize } from '../../localize';
 import type { VM } from '../types';
 
 /** Mechanical keys (VU Console, Reel Deck): PLAY stays down while playing or paused, PAUSE stays down while paused, STOP springs back. */
-export const latched = (vm: VM) => (k: string) => (k === 'play' && (vm.status === 'playing' || vm.status === 'paused')) || (k === 'pause' && vm.status === 'paused') || (k === 'fav' && vm.faved);
-export const latchable = (k: string) => k === 'play' || k === 'pause' || k === 'fav';
+export const latched = (vm: VM) => (k: string) => (k === 'play' && (vm.status === 'playing' || vm.status === 'paused')) || (k === 'pause' && vm.status === 'paused') || (k === 'fav' && vm.faved) || (k === 'keep' && !!vm.song?.kept);
+export const latchable = (k: string) => k === 'play' || k === 'pause' || k === 'fav' || k === 'keep';
 
 export interface Btn { k: string; ic: string; label: string; size: number }
 
 /** The favourite (♥) key, when the player has Music Assistant's favourite button. */
 export const favBtn = (vm: VM, cls: string, style = '') => vm.fav ? html`<button type="button" class="${cls} fav ${vm.faved ? 'act' : ''}" style=${style} aria-pressed=${vm.faved}
   title=${vm.t(vm.faved ? 'in_favourites' : 'add_favourite')} aria-label=${vm.t(vm.faved ? 'in_favourites' : 'add_favourite')} @click=${() => vm.key('fav')}>${vm.faved ? '♥' : '♡'}</button>` : nothing;
+
+/** The key that keeps the song a station is playing ("Heard on the radio"), while there is one; `text`: with its name on it. */
+export const keepBtn = (vm: VM, cls: string, style = '', text = false) => vm.song ? html`<button type="button" class="${cls} keep ${vm.song.kept ? 'act on' : ''}" style=${style} aria-pressed=${vm.song.kept}
+  title=${vm.t('keep_song')} aria-label=${vm.t('keep_song')} @click=${() => { vm.buzz(); vm.key('keep'); }}>${KEEP_IC(vm)}${text ? ` ${vm.t('keep_short')}` : ''}</button>` : nothing;
+export const KEEP_IC = (vm: VM) => (vm.song?.kept ? '♪✓' : '♪+');
+
+/** The name of a key in a row of keys that shows a short text: the favourite and Keep keys say what they do. */
+export const rowKeyName = (vm: VM, k: string, l: string) => (k === 'fav' ? vm.t(vm.faved ? 'in_favourites' : 'add_favourite') : k === 'keep' ? vm.t('keep_song') : l);
 
 /** aria-pressed for the two switches among the transport buttons; undefined for the others. */
 export const pressed = (vm: VM, k: string): 'true' | 'false' | undefined =>

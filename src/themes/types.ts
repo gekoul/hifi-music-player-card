@@ -59,6 +59,8 @@ export interface VM {
   /** the selected player has Music Assistant's favourite button; `faved`: pressed for this track */
   fav: boolean;
   faved: boolean;
+  /** a station is playing a song that can be kept ("Heard on the radio"); `kept`: it is in the list */
+  song?: { kept: boolean };
   /** a stream between "play" and sound, or one that failed: see connect.ts */
   phase?: Phase;
   phaseText: string;

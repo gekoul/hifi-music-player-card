@@ -15,7 +15,7 @@ import { BUILT_IN, QUICK } from '../themes-under-test';
 const THEMES = DEFS.map((d) => d.id);
 type Theme = ThemeId;
 type Check = 'names' | 'transport' | 'stop' | 'switches' | 'no-switches' | 'seek' | 'volume' | 'mute' | 'output' | 'menu'
-  | 'favourite' | 'now-playing' | 'failed' | 'radio' | 'contrast' | 'motion' | 'hidden';
+  | 'favourite' | 'keep' | 'now-playing' | 'failed' | 'radio' | 'contrast' | 'motion' | 'hidden';
 
 /**
  * Gaps the contract found in the themes as they were on 2026-12-09 (1.3.2). Each is marked as an expected
@@ -150,6 +150,17 @@ const checks: Record<Check, (page: Page, theme: Theme) => Promise<void>> = {
   /** Music Assistant players have a favourite button; its state is told to screen readers */
   async favourite(page) {
     await expect(button(page, /favourite/i).first()).toHaveAttribute('aria-pressed', 'false');
+  },
+  /** a song on the radio: a key keeps it, and tells screen readers whether it is kept; no key for ordinary tracks */
+  async keep(page) {
+    await expect(button(page, /^keep this song$/i)).toHaveCount(0);
+    await report(page, { media_title: 'Kashmir', media_artist: 'Led Zeppelin', media_album_name: 'Zeppelin Radio', media_duration: undefined, media_position: 0, media_content_id: 'library://radio/3' });
+    const k = button(page, /^keep this song$/i);
+    await expect(k).toHaveAttribute('aria-pressed', 'false');
+    await k.click();
+    await expect(k).toHaveAttribute('aria-pressed', 'true');
+    await k.click();
+    await expect(k).toHaveAttribute('aria-pressed', 'false');
   },
   async 'now-playing'(page) {
     const txt = (await card(page).innerText()).toLowerCase();

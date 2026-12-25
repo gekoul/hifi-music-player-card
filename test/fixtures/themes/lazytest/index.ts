@@ -2,7 +2,7 @@
 // the card file load, switch, style the card and fail well. Made from scripts/new-theme templates.
 import { html, nothing, type TemplateResult } from 'lit';
 import { KNOB_DARK, knob, pos } from '../../../../src/ui';
-import { artBox, favBtn, outputSelect, phaseBox, pressed, spkBtn, statusHTML, themeToggle, transport } from '../../../../src/themes/parts';
+import { artBox, favBtn, keepBtn, outputSelect, phaseBox, pressed, spkBtn, statusHTML, themeToggle, transport } from '../../../../src/themes/parts';
 import type { ThemeDef, VM } from '../../../../src/themes/types';
 import { styles } from './styles';
 
@@ -27,6 +27,7 @@ export function lazytestThemeWide(vm: VM): TemplateResult {
   ${sh('art') ? html`<div class="lazytest-art" style="${pos(40, 40, 290, 290)}">${artBox(vm)}</div>` : nothing}
   <div class="lazytest-status" style="${pos(X, 44)}">${statusHTML(vm)}</div>
   ${favBtn(vm, 'lazytest-key', pos(X + W - 36, 36, 36, 36))}
+  ${keepBtn(vm, 'lazytest-key', pos(X + W - 80, 36, 36, 36))}
   <div class="lazytest-title" style="${pos(X, 84, W)}">${vm.title}</div>
   <div class="lazytest-artist" style="${pos(X, 132, W)}">${vm.artist}</div>
   <div class="lazytest-album" style="${pos(X, 160, W)}">${vm.album}</div>

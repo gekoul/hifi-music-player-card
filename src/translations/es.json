@@ -198,5 +198,12 @@
   "echo_maybe": "Quizá Alexa no la tenga: prueba con otro altavoz.",
   "echo_no_list": "sin la skill de Alexa de Music Assistant un Echo solo reproduce emisoras de radio, o una mezcla similar a una canción, un álbum o un artista",
   "echo_service": "Alexa no puede usar {service}. Vincúlalo en la aplicación Alexa o elige otro servicio de música en los ajustes de la tarjeta.",
-  "echo_note_mix": "{output} suena a través de Alexa: emisoras de radio, o una mezcla similar a una canción, un álbum o un artista. Para reproducirlo todo, Music Assistant necesita su skill de Alexa."
+  "echo_note_mix": "{output} suena a través de Alexa: emisoras de radio, o una mezcla similar a una canción, un álbum o un artista. Para reproducirlo todo, Music Assistant necesita su skill de Alexa.",
+  "keep_song": "Guardar esta canción",
+  "keep_short": "Guardar",
+  "heard": "Escuchado en la radio",
+  "heard_full": "La lista guarda 500 canciones: se quitó la más antigua.",
+  "find": "Buscar",
+  "song_not_found": "No se encontró en tu biblioteca ni en Music Assistant.",
+  "heard_empty": "Aún no hay canciones: mientras suena una emisora, toca ♪+ para guardar la canción."
 }

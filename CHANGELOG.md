@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.14.0 — 2026-12-25
+
+- **Keep the song you heard on the radio.** While a station plays and sends the name of the song, a new key, **♪+**, keeps it with one tap. Tap it again to take the song off. It is in every theme, and in the phone's full player.
+- **Heard on the radio**, a new list in the library, holds the songs you kept, newest first: the song, the artist, the station and when you heard it. Up to 500 songs. Each person in the house has their own list, on every device.
+- **Find** on a song looks it up in Music Assistant and in your own library, and shows the tracks that match. You choose the right one, and play it, like it or add it to a mixtape as usual.
+- The key appears only when the station sends the song and the player reports it. In This browser, many stations don't let a web page read the song, so there is no key.
+
 ## 1.13.1 — 2026-12-25
 
 - **The bitrate of a station on a speaker.** While a station plays on a Music Assistant player, the card now shows its bitrate, codec and sample rate: on the KBPS meter, in the line of text under it and in the audio format. They come from Music Assistant; when it doesn't know the bitrate, the card looks the station's address up in the Radio Browser directory. It is the station's own bitrate, not a measurement of what reaches the speaker.

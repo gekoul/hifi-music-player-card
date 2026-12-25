@@ -198,5 +198,12 @@
   "echo_maybe": "Alexa kennt ihn evtl. nicht: Nimm einen anderen Lautsprecher.",
   "echo_no_list": "ohne den Alexa-Skill von Music Assistant spielt ein Echo nur Radiosender oder einen Mix passend zu einem Titel, Album oder Interpreten",
   "echo_service": "Alexa kann {service} nicht verwenden. Verknüpfe den Dienst in der Alexa-App oder wähle in den Einstellungen der Karte einen anderen Musikdienst.",
-  "echo_note_mix": "{output} spielt über Alexa: Radiosender oder einen Mix passend zu einem Titel, Album oder Interpreten. Um alles abzuspielen, braucht Music Assistant seinen Alexa-Skill."
+  "echo_note_mix": "{output} spielt über Alexa: Radiosender oder einen Mix passend zu einem Titel, Album oder Interpreten. Um alles abzuspielen, braucht Music Assistant seinen Alexa-Skill.",
+  "keep_song": "Diesen Song merken",
+  "keep_short": "Merken",
+  "heard": "Im Radio gehört",
+  "heard_full": "Die Liste merkt sich 500 Songs: Der älteste wurde entfernt.",
+  "find": "Suchen",
+  "song_not_found": "Weder in deiner Bibliothek noch in Music Assistant gefunden.",
+  "heard_empty": "Noch keine Songs: Tippe auf ♪+, während ein Sender läuft, um den Song zu merken."
 }

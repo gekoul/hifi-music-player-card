@@ -1,6 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { BRUSH, GLASS, KNOB_ALU, VFD, WELL, WOOD, knob, pos, vu } from '../../ui';
-import { latchable, latched, marquee, outputSelect, phaseBox, spkBtn, themeToggle, txk } from '../parts';
+import { latchable, latched, marquee, outputSelect, phaseBox, spkBtn, themeToggle, txk, KEEP_IC, rowKeyName } from '../parts';
 import type { ThemeDef, VM } from '../types';
 import { libStyles, styles } from './styles';
 
@@ -20,6 +20,7 @@ export function consoleWide(vm: VM): TemplateResult {
   if (c.seek) keys.push(['ff', '▶▶', `${vm.skip.forward}s`]);
   if (c.next) keys.push(['next', '⏭', t('next')]);
   if (vm.fav) keys.push(['fav', vm.faved ? '♥' : '♡', t('favourite')]);
+  if (vm.song) keys.push(['keep', KEEP_IC(vm), t('keep_short')]);
   const kw = keys.length ? Math.min(114, (856 - (keys.length - 1) * 8) / keys.length) : 0;
   const sw: [string, string, boolean][] = [];
   if (c.shuffle) sw.push(['shuffle', t('shuffle'), vm.shuffle]);
@@ -61,7 +62,7 @@ export function consoleWide(vm: VM): TemplateResult {
   ${phaseBox(vm, pos(60, 238, 856, 70))}
   ${sh('spectrum') ? html`<div style="${pos(60, 238, 856, 70)}border-radius:6px;background:#050506;overflow:hidden;${WELL}">
     <canvas data-cv="spc" data-pal="c" width="1664" height="100" style="${pos(12, 10, 832, 50)}"></canvas>${GLASS}</div>` : nothing}
-  ${keys.map(([k, ic, l], i) => html`<button type="button" class="ck mech ${on(k) ? 'on' : ''}" style="${pos(60 + i * (kw + 8), 330, kw, 42)}" aria-pressed=${latchable(k) ? String(on(k)) : nothing} aria-label=${k === 'fav' ? t(vm.faved ? 'in_favourites' : 'add_favourite') : l} @click=${() => { vm.buzz(); vm.key(k); }}><span>${ic}</span><span>${l.toLocaleUpperCase('el')}</span></button>`)}
+  ${keys.map(([k, ic, l], i) => html`<button type="button" class="ck mech ${on(k) ? 'on' : ''}" style="${pos(60 + i * (kw + 8), 330, kw, 42)}${kw < 92 ? 'letter-spacing:.05em;gap:5px' : ''}" aria-pressed=${latchable(k) ? String(on(k)) : nothing} aria-label=${rowKeyName(vm, k, l)} @click=${() => { vm.buzz(); vm.key(k); }}><span>${ic}</span><span>${l.toLocaleUpperCase('el')}</span></button>`)}
   ${sh('switches') ? sw.map(([k, l, v], i) => html`<button type="button" class="tg ${v ? 'on' : ''}" aria-pressed=${v} style="${pos(60 + i * 150, 396)}" @click=${() => vm.key(k)}><span class="sw"><i></i></span><span class="tl">${l.toLocaleUpperCase('el')}</span></button>`) : nothing}
   ${sh('outputs') ? (list ? html`
     <button type="button" aria-label=${t('next_output')} style="${pos(936, 96, 72, 72)}border-radius:50%;cursor:pointer;background:radial-gradient(circle at 45% 30%,#f6f7f8,#b8bcc2 60%,#7c8188);box-shadow:inset 0 2px 2px rgba(255,255,255,.8),0 4px 8px rgba(0,0,0,.6),0 0 0 1px #000" @click=${vm.nextOutput}>

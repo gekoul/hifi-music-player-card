@@ -1,6 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { pos } from '../../ui';
-import { hasThemeMenu, phaseBox, spkBtn, statusHTML, themeToggle, txk } from '../parts';
+import { hasThemeMenu, phaseBox, spkBtn, statusHTML, themeToggle, txk, KEEP_IC, rowKeyName } from '../parts';
 import type { ThemeDef, VM } from '../types';
 import { libStyles, styles } from './styles';
 
@@ -24,8 +24,9 @@ export function helmWide(vm: VM): TemplateResult {
   if (c.seek) keys.push(['ff', '▶▶', `${vm.skip.forward} S`, HC.bl]);
   if (c.next) keys.push(['next', '⏭', t('next'), HC.la]);
   if (vm.fav) keys.push(['fav', vm.faved ? '♥' : '♡', t('fav_short'), HC.rd]);
+  if (vm.song) keys.push(['keep', KEEP_IC(vm), t('keep_short'), HC.or]);
   const kw = keys.length ? Math.min(106, (776 - (keys.length - 1) * 6) / keys.length) : 0;
-  const on = (k: string) => (k === 'play' && vm.status === 'playing') || (k === 'pause' && vm.status === 'paused') || (k === 'stop' && vm.status === 'idle') || (k === 'fav' && vm.faved);
+  const on = (k: string) => (k === 'play' && vm.status === 'playing') || (k === 'pause' && vm.status === 'paused') || (k === 'stop' && vm.status === 'idle') || (k === 'fav' && vm.faved) || (k === 'keep' && !!vm.song?.kept);
   const segs = 24;
   const f = vm.fmt, khz = f?.rate ? (Number.isInteger(f.rate / 1000) ? String(f.rate / 1000) : (f.rate / 1000).toFixed(1)) : '';
   const blocks: [string, string, string][] = [
@@ -76,7 +77,7 @@ export function helmWide(vm: VM): TemplateResult {
     <div class="hm-outs" style="${pos(898, 250, 290, 108)}">${vm.outputs.map((o, i) => html`<button type="button" class="hm-out ${i === vm.sel ? 'on' : ''} ${o.na ? 'na' : ''}" @click=${() => vm.pick(i)}>${i === vm.sel ? '● ' : ''}${vm.outName(o).toLocaleUpperCase('el')}</button>`)}</div>` : nothing}
   <!-- bottom bar: transport -->
   <div style="${pill(12, 372, 90, 76, HC.la, 'left')}"></div>
-  ${keys.map(([k, ic, l, col], i) => html`<button type="button" class="hm-key ${on(k) ? 'on' : ''}" aria-label=${k === 'fav' ? t(vm.faved ? 'in_favourites' : 'add_favourite') : l} aria-pressed=${k === 'fav' ? vm.faved : nothing} style="${pos(108 + i * (kw + 6), 372, kw, 76)}background:${col}" @click=${() => vm.key(k)}><span>${ic}</span><span>${l.toLocaleUpperCase('el')}</span></button>`)}
+  ${keys.map(([k, ic, l, col], i) => html`<button type="button" class="hm-key ${on(k) ? 'on' : ''}" aria-label=${rowKeyName(vm, k, l)} aria-pressed=${k === 'fav' ? vm.faved : k === 'keep' ? !!vm.song?.kept : nothing} style="${pos(108 + i * (kw + 6), 372, kw, 76)}background:${col}" @click=${() => vm.key(k)}><span>${ic}</span><span>${l.toLocaleUpperCase('el')}</span></button>`)}
   ${vm.hasLibrary ? html`<button type="button" class="hm-lib" style="${pill(898, 372, 290, 76, HC.pu, 'right')}" @click=${vm.toggleLibrary}>${t('library').toLocaleUpperCase('el')} ▾</button>`
     : html`<div style="${pill(898, 372, 290, 76, HC.pu, 'right')}"></div>`}`;
 }

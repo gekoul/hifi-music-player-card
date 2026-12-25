@@ -1,6 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { HERO, KNOB_DARK, knob, pos } from '../../ui';
-import { artBox, favBtn, outputSelect, phaseBox, pressed, spkBtn, statusHTML, themeToggle, transport, txk } from '../parts';
+import { artBox, favBtn, keepBtn, outputSelect, phaseBox, pressed, spkBtn, statusHTML, themeToggle, transport, txk } from '../parts';
 import type { ThemeDef, VM } from '../types';
 import { libStyles, styles } from './styles';
 
@@ -28,6 +28,7 @@ export function streamerWide(vm: VM): TemplateResult {
   <div class="s-status" style="${pos(X, 44)}">${statusHTML(vm)}</div>
   ${sh('chips') ? html`<div style="${pos(X, 64, IW, 22)}display:flex;gap:6px">${vm.chips.map(([c, k]) => html`<span class="chip ${k}">${c}</span>`)}</div>` : nothing}
   ${favBtn(vm, 'tb', pos(X + IW - 32, 56, 32, 32))}
+  ${keepBtn(vm, 'tb', pos(X + IW - (vm.fav ? 72 : 32), 56, 32, 32))}
   ${txk(vm, html`${vm.tx ? html`<div class="tx-gone" aria-hidden="true"><div class="s-title" style="${pos(X, 96, IW)}">${vm.tx.title}</div>
     <div class="s-artist" style="${pos(X, 144, IW)}">${vm.tx.artist}</div><div class="s-album" style="${pos(X, 170, IW)}">${vm.tx.album}</div></div>` : nothing}
   <div class="${vm.tx ? 'tx-up' : ''}"><div class="s-title" style="${pos(X, 96, IW)}">${vm.title}</div>

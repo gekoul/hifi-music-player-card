@@ -198,5 +198,12 @@
   "echo_maybe": "Forse Alexa non ce l'ha: prova un altro altoparlante.",
   "echo_no_list": "senza la skill Alexa di Music Assistant un Echo riproduce solo stazioni radio, o un mix simile a un brano, un album o un artista",
   "echo_service": "Alexa non può usare {service}. Collegalo nell'app Alexa o scegli un altro servizio musicale nelle impostazioni della scheda.",
-  "echo_note_mix": "{output} riproduce tramite Alexa: stazioni radio, o un mix simile a un brano, un album o un artista. Per riprodurre tutto, Music Assistant ha bisogno della sua skill Alexa."
+  "echo_note_mix": "{output} riproduce tramite Alexa: stazioni radio, o un mix simile a un brano, un album o un artista. Per riprodurre tutto, Music Assistant ha bisogno della sua skill Alexa.",
+  "keep_song": "Conserva questo brano",
+  "keep_short": "Conserva",
+  "heard": "Sentito alla radio",
+  "heard_full": "L’elenco conserva 500 brani: il più vecchio è stato tolto.",
+  "find": "Trova",
+  "song_not_found": "Non trovato nella tua libreria né in Music Assistant.",
+  "heard_empty": "Ancora nessun brano: mentre suona una stazione, tocca ♪+ per conservare il brano."
 }

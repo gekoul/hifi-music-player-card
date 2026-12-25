@@ -1,6 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { KNOB_ALU, knob, pos } from '../../ui';
-import { keyLabel, outputSelect, spkBtn, statusHTML, themeToggle } from '../parts';
+import { keepBtn, keyLabel, outputSelect, spkBtn, statusHTML, themeToggle } from '../parts';
 import type { ThemeDef, VM } from '../types';
 import { styles } from './styles';
 
@@ -25,7 +25,7 @@ export function vinylWide(vm: VM): TemplateResult {
       <div class="vi-meta">${vm.fmtLine || vm.short}</div>
       ${vm.show('seek') ? html`<div class="vi-seek" @click=${vm.seek} role="slider" data-sk tabindex=${c.seek ? 0 : -1} aria-label=${t('position')} aria-valuemin="0" @keydown=${vm.seekKey}><i data-k="pfill" data-w="650"></i></div>
         <div class="vi-times"><span data-k="el">0:00</span><span data-k="rm"></span></div>` : nothing}
-      <div class="vi-controls">${keys.map(([k, ic]) => html`<button type="button" class="tb ${k === 'toggle' ? 'big' : ''} ${k === 'mute' && vm.muted ? 'act' : ''}" aria-label=${keyLabel(vm, k)} aria-pressed=${k === 'mute' ? vm.muted : nothing} @click=${() => { vm.buzz(); vm.key(k); }}>${ic}</button>`)}</div>
+      <div class="vi-controls">${keys.map(([k, ic]) => html`<button type="button" class="tb ${k === 'toggle' ? 'big' : ''} ${k === 'mute' && vm.muted ? 'act' : ''}" aria-label=${keyLabel(vm, k)} aria-pressed=${k === 'mute' ? vm.muted : nothing} @click=${() => { vm.buzz(); vm.key(k); }}>${ic}</button>`)}${keepBtn(vm, 'tb')}</div>
       <div class="vi-bottom">
         ${vm.show('outputs') ? html`<div class="vi-output">${outputSelect(vm, 's', 'flex:1;height:34px')}${spkBtn(vm, 'tb', 'height:34px')}</div>` : nothing}
         ${vm.show('volume') ? html`<div class="vi-volume">${knob('s', 33, 33, 62, KNOB_ALU, 10, t('volume'))}<span>VOL <b data-k="vv">—</b>%</span></div>` : nothing}

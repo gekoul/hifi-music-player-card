@@ -17,6 +17,7 @@ import {
   LIKED_KEY, TAPES_KEY, UserList, addToTape, canPlay, deleteTape, isLiked, moveInTape, newTape, removeFromTape, renameTape, tapeName, validLiked, validTapes, withLiked,
   type Liked, type Tape, type Tapes, type TrackRef,
 } from './mixtapes';
+import { SONGS_KEY, isKept, songQuery, validSongs, withSong, type Song, type Songs } from './songs';
 
 /** When this page last reconnected to Home Assistant (0 = not since it loaded): a restart invalidates signed addresses. */
 let JH_SINCE = 0;
@@ -34,7 +35,7 @@ interface Item {
   dur?: number;
   nav?: boolean;      // opens a column
   play?: boolean;     // can be played
-  src?: 'ms' | 'ma' | 'pb' | 'sec' | 'jh' | 'rec' | 'st' | 'queue' | 'wq' | 'mq' | 'lk' | 'tp';
+  src?: 'ms' | 'ma' | 'pb' | 'sec' | 'jh' | 'rec' | 'st' | 'queue' | 'wq' | 'mq' | 'lk' | 'tp' | 'sg' | 'sq';
   /** place in this browser's queue (Up next) */
   qi?: number;
   id?: string;        // media_content_id / MA uri / section key
@@ -77,6 +78,8 @@ interface Col {
   st?: boolean;
   /** the Liked column */
   lk?: boolean;
+  /** the Heard on the radio column */
+  sg?: boolean;
   /** the My mixtapes column */
   tapes?: boolean;
   /** a mixtape's column: its id */
@@ -164,6 +167,9 @@ export class HifiLibrary extends LitElement {
   /** the user's liked tracks */
   private _lk = new UserList<Liked>(LIKED_KEY, 'hifi_mpc_liked', validLiked, (m) => this.hass!.callWS(m), { get: (k) => LS.get(k), set: (k, v) => LS.set(k, v), del: (k) => { try { localStorage.removeItem(k); } catch { /* blocked */ } } });
   private _lkP?: Promise<void>;
+  /** the songs the user kept from the radio */
+  private _sg = new UserList<Songs>(SONGS_KEY, 'hifi_mpc_songs', validSongs, (m) => this.hass!.callWS(m), { get: (k) => LS.get(k), set: (k, v) => LS.set(k, v), del: (k) => { try { localStorage.removeItem(k); } catch { /* blocked */ } } });
+  private _sgP?: Promise<void>;
   /** the user's mixtapes */
   private _tp = new UserList<Tapes>(TAPES_KEY, 'hifi_mpc_mixtapes', validTapes, (m) => this.hass!.callWS(m), { get: (k) => LS.get(k), set: (k, v) => LS.set(k, v), del: (k) => { try { localStorage.removeItem(k); } catch { /* blocked */ } } });
   private _tpP?: Promise<void>;
@@ -236,10 +242,12 @@ export class HifiLibrary extends LitElement {
     window.addEventListener('hifi-stations-sync', this._onStSync);
     window.addEventListener('hifi-liked-sync', this._onLkSync);
     window.addEventListener('hifi-tapes-sync', this._onTpSync);
+    window.addEventListener('hifi-songs-sync', this._onSgSync);
   }
   override disconnectedCallback() {
     super.disconnectedCallback(); this._ro?.disconnect();
     window.removeEventListener('hifi-stations-sync', this._onStSync); window.removeEventListener('hifi-liked-sync', this._onLkSync); window.removeEventListener('hifi-tapes-sync', this._onTpSync);
+    window.removeEventListener('hifi-songs-sync', this._onSgSync);
   }
   /** A fresh address for a saved browser-player track whose address was refused (folder or Jellyfin item). */
   async lookUp(ref: NonNullable<Track['ref']>): Promise<string | undefined> {
@@ -272,6 +280,8 @@ export class HifiLibrary extends LitElement {
     if (this.hass && !this._stP) this._stP = this._stLoad().then(() => this._stChanged());
     // Liked too: the player's ♡ shows it
     if (this.hass && !this._lkP) this._lkP = this._lk.load().then(() => this._lkChanged(), () => undefined);
+    // and the songs kept from the radio: the player's Keep key shows it
+    if (this.hass && !this._sgP) this._sgP = this._sg.load().then(() => this._sgChanged(), () => undefined);
   }
   private _openSet = false;
   /** Opens or closes the drawer (also used by the Helm theme's LIBRARY key). */
@@ -805,23 +815,57 @@ export class HifiLibrary extends LitElement {
   }
   /** Liked changed: its row appears in Sources after Stations (or goes, unless its column is open); an open Liked column follows. */
   private _lkChanged() {
+    this._listChanged(this._lkRow(), this._lk.data.items.length > 0, ['queue', 'rec', 'st'], this._cols.find((c) => c.lk), (c) => this._lkFill(c));
+  }
+  /** A list of the user's changed: its row in Sources comes after the rows `after`, or goes (unless `open`, its column, is there). */
+  private _listChanged(row: Item, has: boolean, after: Item['src'][], open: Col | undefined, fill: (c: Col) => void) {
     const c0 = this._cols[0];
     if (c0) {
-      const has = this._lk.data.items.length > 0, at = c0.items.findIndex((x) => x.src === 'lk');
+      const at = c0.items.findIndex((x) => x.src === row.src);
       let items = c0.items, sel = c0.sel;
       if (has && at < 0) {
-        const after = Math.max(...(['queue', 'rec', 'st'] as const).map((s) => c0.items.findIndex((x) => x.src === s))) + 1;
-        items = [...items]; items.splice(after, 0, this._lkRow());
-        if (sel !== undefined && sel >= after) sel++;
-      } else if (!has && at >= 0 && !this._cols.some((c) => c.lk)) {
-        items = items.filter((x) => x.src !== 'lk');
+        const to = Math.max(...after.map((s) => c0.items.findIndex((x) => x.src === s))) + 1;
+        items = [...items]; items.splice(to, 0, row);
+        if (sel !== undefined && sel >= to) sel++;
+      } else if (!has && at >= 0 && !open) {
+        items = items.filter((x) => x.src !== row.src);
         if (sel !== undefined && sel > at) sel--;
       }
-      const lc = this._cols.find((c) => c.lk);
-      if (lc) this._lkFill(lc);
+      if (open) fill(open);
       this._cols = [{ ...c0, items, sel }, ...this._cols.slice(1)];
     }
     this.dispatchEvent(new CustomEvent('hifi-refresh', { bubbles: true, composed: true }));
+  }
+
+  // ── heard on the radio ──
+  private _sgRow(): Item { return { src: 'sg', t: this.t('heard'), ic: 'mdi:radio-tower', nav: true }; }
+  songKept(k: string) { return isKept(this._sg.data, k); }
+  /** Keeps the song a station is playing, or takes it off (the player's Keep key, ✕ in the list); other cards on the page follow. */
+  async setSong(x: Omit<Song, 'at'>, on: boolean) {
+    let dropped = false;
+    const ok = await this._sg.change((d) => { const n = withSong(d, { ...x, at: Date.now() }, on, Date.now()); dropped = n.dropped; return n.d; }).then(() => true, () => false);
+    if (!ok) { this._say(this.t('not_saved'), false); return; }
+    if (on) this._say(this.t(dropped ? 'heard_full' : 'added_to', { name: this.t('heard') }), true);
+    this._sgChanged();
+    window.dispatchEvent(new CustomEvent('hifi-songs-sync', { detail: this }));
+  }
+  private _onSgSync = (e: Event) => { if ((e as CustomEvent).detail !== this) void this._sg.load().catch(() => null).then(() => this._sgChanged()); };
+  private _sgChanged() { this._listChanged(this._sgRow(), this._sg.data.items.length > 0, ['queue', 'rec', 'st', 'lk'], this._cols.find((c) => c.sg), (c) => this._sgFill(c)); }
+  private _sgFill(c: Col) {
+    const open = c.sel === undefined ? undefined : c.items[c.sel]?.id;
+    const l = this._sg.data.items, now = Date.now(), lang = this.t('lang_code');
+    const when = (at: number) => ago(at / 1000, now / 1000, lang) + (now - at < 1728e5 ? ` ${new Date(at).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })}` : '');
+    c.items = l.length ? l.map((x) => ({ src: 'sq' as const, id: x.k, t: x.t, s: [x.s, x.st].filter(Boolean).join(' · ') || undefined, note: x.at ? when(x.at) : undefined, ic: 'mdi:music-note', nav: true }))
+      : [{ kind: 'msg', t: this.t('heard_empty') }];
+    const at = open === undefined ? -1 : c.items.findIndex((x) => x.id === open);
+    c.sel = at < 0 ? undefined : at;
+  }
+  /** Find: the tracks that match a kept song; the user picks. */
+  private async _findSong(nc: Col, it: Item) {
+    const x = this._sg.data.items.find((y) => y.k === it.id) || { t: it.t };
+    nc.wide = true; nc.solo = true;
+    await this._searchInto(nc, songQuery(x), true);
+    if (!nc.items.length) nc.items = [{ kind: 'msg', t: this.t('song_not_found') }];
   }
   /**
    * The track playing, when the card knows it: on This browser the queue's track; on a speaker a track of the list it
@@ -978,6 +1022,7 @@ export class HifiLibrary extends LitElement {
     if (this._stList().length) items.push(this._stRow());
     this._lkP ??= this._lk.load().then(() => this._lkChanged(), () => undefined);
     if (this._lk.data.items.length) items.push(this._lkRow());
+    if (this._sg.data.items.length) items.push(this._sgRow());
     this._tpP ??= this._tp.load().then(() => this._tpChanged(), () => undefined);
     items.push(this._tpRow());
     const pins = (this.cfg.folders || []).filter((f) => f?.path);
@@ -1042,11 +1087,12 @@ export class HifiLibrary extends LitElement {
     if (!items.length) items.push({ kind: 'msg', t: this.t('nothing_here') });
     if (gen !== this._initGen) return;
     // the user may already have opened a pinned folder or searched while sources were being found: keep that
-    if (this._acted && this._cols.length > 1) { const sel = this._cols[0].sel, same = sel !== undefined && this._cols[0].items[sel]?.t === items[sel]?.t; this._cols = [{ ...this._cols[0], items, sel: same ? sel : undefined }, ...this._cols.slice(1)]; this._hereFor = undefined; void this._here(); this._stChanged(); this._lkChanged(); return; }
+    if (this._acted && this._cols.length > 1) { const sel = this._cols[0].sel, same = sel !== undefined && this._cols[0].items[sel]?.t === items[sel]?.t; this._cols = [{ ...this._cols[0], items, sel: same ? sel : undefined }, ...this._cols.slice(1)]; this._hereFor = undefined; void this._here(); this._stChanged(); this._lkChanged(); this._sgChanged(); return; }
     this._cols = [{ title: this.t('sources'), items }];
     this._hereFor = undefined; void this._here();
     this._stChanged();   // the stations may have been read meanwhile
     this._lkChanged();
+    this._sgChanged();
     if (this._acted) { this._pathReady = true; return; }
     // where the browser was last time (also after a reload), otherwise the start folder
     const path = this._load<Saved[]>(':path', []);
@@ -1110,6 +1156,12 @@ export class HifiLibrary extends LitElement {
       nc.lk = true; nc.wide = true;
       await this._lk.load().catch(() => null);
       this._lkFill(nc);
+    } else if (it.src === 'sg') {
+      nc.sg = true; nc.wide = true;
+      await this._sg.load().catch(() => null);
+      this._sgFill(nc);
+    } else if (it.src === 'sq') {
+      await this._findSong(nc, it);
     } else if (it.src === 'tp') {
       nc.wide = true;
       if (it.id) nc.tape = it.id; else nc.tapes = true;
@@ -1177,52 +1229,54 @@ export class HifiLibrary extends LitElement {
     this._acted = true;
     const nc: Col = { title: this.t('search_results', { term }), items: [], loading: true, wide: true };
     this._cols = [{ ...this._cols[0], sel: undefined }, nc];
-    const lt = term.toLowerCase();
-    try {
-      if (await this._maEntryId()) {
-        const r = await this._svc('music_assistant', 'search', { config_entry_id: this._maEntry, name: term, limit: 12 });
-        ([['artists', r?.artists], ['albums', r?.albums], ['tracks', r?.tracks], ['playlists', r?.playlists], ['radio', r?.radio]] as const)
-          .forEach(([h, list]) => { if (list?.length) { nc.items.push({ kind: 'head', t: this.t(h) }); list.forEach((x: any) => nc.items.push(this._maItem(x))); } });
-      }
-      if (this._want('jellyfin') && this._hasJH()) {
-        const [al, tr] = await Promise.all([
-          this._jh({ query: term, media_type: 'MusicAlbum', limit: 20, sort_by: 'SortName', sort_order: 'Ascending' }).catch(() => null),
-          this._jh({ query: term, media_type: 'Audio', limit: 30, sort_by: 'SortName', sort_order: 'Ascending' }).catch(() => null),
-        ]);
-        if (al?.items?.length) { nc.items.push({ kind: 'head', t: 'Jellyfin · ' + this.t('albums') }); al.items.forEach((x: any) => nc.items.push({ src: 'jh', jk: 'album', id: x.id, t: fixText(x.name).trim() || fixText(String(x.path || '').split('/').pop()), s: fixText(x.album_artist || x.artist_name), ic: 'mdi:album', img: x.image_url ? this._url(x.image_url) : undefined, nav: true, play: true })); }
-        if (tr?.items?.length) { nc.items.push({ kind: 'head', t: 'Jellyfin · ' + this.t('tracks') }); tr.items.forEach((x: any) => nc.items.push(this._jhTrack(x))); }
-        if (this._jhRoot) {
-          const hits: JhNode[] = [];
-          const walk = (n: JhNode) => n.dirs.forEach((d) => { if (hits.length < 20 && d.name.toLowerCase().includes(lt)) hits.push(d); walk(d); });
-          walk(this._jhRoot);
-          if (hits.length) { nc.items.push({ kind: 'head', t: 'Jellyfin · ' + this.t('folders') }); hits.forEach((d) => nc.items.push({ ...this._jhDir(d), s: d.rel })); }
-        }
-      }
-      // Radio Browser stations (through Home Assistant's integration), by name
-      if (this._want('radio') && this._hasRB) {
-        const ha = this._haRadio()!, want = normStation(term);
-        const lists = await Promise.all([...new Set(this._countries())].map((cc) => ha.country(cc)));
-        const seen = new Set<string>(), st: Item[] = [];
-        for (const n of lists.flat() as BrowseNode[]) {
-          if (st.length >= 20) break;
-          if (seen.has(n.media_content_id) || !normStation(n.title).includes(want)) continue;
-          seen.add(n.media_content_id); st.push({ ...this._msItem(n), ic: 'mdi:radio' });
-        }
-        if (st.length) { nc.items.push({ kind: 'head', t: this.t('radio_rb') }); nc.items.push(...st); }
-      }
-      // folders and files already seen (cache)
-      const hits: Item[] = [];
-      try {
-        const c = { ...JSON.parse(localStorage.getItem(CACHE) || '{}'), ...Object.fromEntries(MEM) };
-        for (const e of Object.values<any>(c)) for (const n of (e.n?.children || []) as BrowseNode[]) {
-          if (hits.length >= 40) break;
-          if (fixText(n.title).toLowerCase().includes(lt) && this._audioOnly(n) && !hits.some((h) => h.id === n.media_content_id)) hits.push(this._msItem(n));
-        }
-      } catch { /* no cache */ }
-      if (hits.length) { nc.items.push({ kind: 'head', t: this.t('folders') }); nc.items.push(...hits); }
-    } catch (e: any) { nc.err = String(e?.message || e); }
+    try { await this._searchInto(nc, { full: term, title: term }); } catch (e: any) { nc.err = String(e?.message || e); }
     nc.loading = false;
     this._cols = [...this._cols];
+  }
+  /** Fills a column with what matches: `full` in Music Assistant, `title` elsewhere. `tracks`: only tracks (no albums, stations, folders). */
+  private async _searchInto(nc: Col, q: { full: string; title: string }, tracks = false) {
+    const term = q.title, lt = term.toLowerCase();
+    if (await this._maEntryId()) {
+      const r = await this._svc('music_assistant', 'search', { config_entry_id: this._maEntry, name: q.full, limit: 12 });
+      (tracks ? [['tracks', r?.tracks] as const] : [['artists', r?.artists], ['albums', r?.albums], ['tracks', r?.tracks], ['playlists', r?.playlists], ['radio', r?.radio]] as const)
+        .forEach(([h, list]) => { if (list?.length) { nc.items.push({ kind: 'head', t: this.t(h) }); list.forEach((x: any) => nc.items.push(this._maItem(x))); } });
+    }
+    if (this._want('jellyfin') && this._hasJH()) {
+      const [al, tr] = await Promise.all([
+        tracks ? null : this._jh({ query: term, media_type: 'MusicAlbum', limit: 20, sort_by: 'SortName', sort_order: 'Ascending' }).catch(() => null),
+        this._jh({ query: term, media_type: 'Audio', limit: 30, sort_by: 'SortName', sort_order: 'Ascending' }).catch(() => null),
+      ]);
+      if (al?.items?.length) { nc.items.push({ kind: 'head', t: 'Jellyfin · ' + this.t('albums') }); al.items.forEach((x: any) => nc.items.push({ src: 'jh', jk: 'album', id: x.id, t: fixText(x.name).trim() || fixText(String(x.path || '').split('/').pop()), s: fixText(x.album_artist || x.artist_name), ic: 'mdi:album', img: x.image_url ? this._url(x.image_url) : undefined, nav: true, play: true })); }
+      if (tr?.items?.length) { nc.items.push({ kind: 'head', t: 'Jellyfin · ' + this.t('tracks') }); tr.items.forEach((x: any) => nc.items.push(this._jhTrack(x))); }
+      if (this._jhRoot && !tracks) {
+        const hits: JhNode[] = [];
+        const walk = (n: JhNode) => n.dirs.forEach((d) => { if (hits.length < 20 && d.name.toLowerCase().includes(lt)) hits.push(d); walk(d); });
+        walk(this._jhRoot);
+        if (hits.length) { nc.items.push({ kind: 'head', t: 'Jellyfin · ' + this.t('folders') }); hits.forEach((d) => nc.items.push({ ...this._jhDir(d), s: d.rel })); }
+      }
+    }
+    // Radio Browser stations (through Home Assistant's integration), by name
+    if (!tracks && this._want('radio') && this._hasRB) {
+      const ha = this._haRadio()!, want = normStation(term);
+      const lists = await Promise.all([...new Set(this._countries())].map((cc) => ha.country(cc)));
+      const seen = new Set<string>(), st: Item[] = [];
+      for (const n of lists.flat() as BrowseNode[]) {
+        if (st.length >= 20) break;
+        if (seen.has(n.media_content_id) || !normStation(n.title).includes(want)) continue;
+        seen.add(n.media_content_id); st.push({ ...this._msItem(n), ic: 'mdi:radio' });
+      }
+      if (st.length) { nc.items.push({ kind: 'head', t: this.t('radio_rb') }); nc.items.push(...st); }
+    }
+    // folders and files already seen (cache)
+    const hits: Item[] = [];
+    try {
+      const c = { ...JSON.parse(localStorage.getItem(CACHE) || '{}'), ...Object.fromEntries(MEM) };
+      for (const e of Object.values<any>(c)) for (const n of (e.n?.children || []) as BrowseNode[]) {
+        if (hits.length >= 40) break;
+        if (fixText(n.title).toLowerCase().includes(lt) && this._audioOnly(n) && (!tracks || (n.can_play && !n.can_expand)) && !hits.some((h) => h.id === n.media_content_id)) hits.push(this._msItem(n));
+      }
+    } catch { /* no cache */ }
+    if (hits.length) { nc.items.push({ kind: 'head', t: this.t('folders') }); nc.items.push(...hits); }
   }
 
   // ── playback ──
@@ -1735,6 +1789,8 @@ export class HifiLibrary extends LitElement {
                   <button type="button" class="rq" title=${t('move_up')} aria-label="${t('move_up')} ${it.t}" ?disabled=${it.qi! <= WebPlayer.idx + 1} @click=${(e: Event) => this._qAct(e, () => WebPlayer.move(it.qi!, -1))}>↑</button>
                   <button type="button" class="rq" title=${t('move_down')} aria-label="${t('move_down')} ${it.t}" ?disabled=${it.qi! >= WebPlayer.queue.length - 1} @click=${(e: Event) => this._qAct(e, () => WebPlayer.move(it.qi!, 1))}>↓</button>`}
                   <button type="button" class="rq" title=${t('remove')} aria-label="${t('remove')} ${it.t}" @click=${(e: Event) => this._qAct(e, () => WebPlayer.remove(it.qi!))}>✕</button></span>`
+                : c.sg ? html`<span class="acts qa"><button type="button" class="pa" aria-label="${t('find')} ${it.t}" @click=${(e: Event) => { e.stopPropagation(); void this._openRow(ci, ri); }}>⌕ ${t('find').toLocaleUpperCase('el')}</button>
+                  <button type="button" class="rq" title=${t('remove')} aria-label="${t('remove')} ${it.t}" @click=${(e: Event) => { e.stopPropagation(); void this.setSong({ k: it.id!, t: it.t }, false); }}>✕</button></span>`
                 : c.tape ? ((id: string, n: number, k: string) => html`<span class="acts qa">${this._playKey(it, c, byName)}
                   <button type="button" class="rq" title=${t('move_up')} aria-label="${t('move_up')} ${it.t}" ?disabled=${ri === 0} @click=${(e: Event) => { e.stopPropagation(); void this._tpDo((d) => moveInTape(d, id, ri, k, -1, Date.now())); }}>↑</button>
                   <button type="button" class="rq" title=${t('move_down')} aria-label="${t('move_down')} ${it.t}" ?disabled=${ri >= n - 1} @click=${(e: Event) => { e.stopPropagation(); void this._tpDo((d) => moveInTape(d, id, ri, k, 1, Date.now())); }}>↓</button>

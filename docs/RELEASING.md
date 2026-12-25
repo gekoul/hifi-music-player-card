@@ -13,6 +13,7 @@
 3. `npm run build` (the version is baked into `dist/`), `npm test`, then `npm run size -- --update`: the card's growth is
    counted from this release's size until the next one (`size-budget.json`). Commit `dist/` and `size-budget.json` with the rest.
    The release's pull request changes the version, so CI checks every theme in full and pictures all of them.
+   When a theme's look changed, take the README's pictures again: `node scripts/pictures.mjs` (after the build).
 4. Open a PR; wait for Validate; merge (squash).
 5. The **Release** workflow (on `package.json` changes on `main`) sees an untagged version, runs the tests again, tags `vX.Y.Z` and publishes a GitHub release with every `dist/*.js` (the card and each theme file, `hifi-theme-<id>.<hash>.js`; HACS installs all of a release's files, flat, next to each other) and generated notes.
 6. Check: the release exists, is (or is not) a pre-release as intended, and its asset reports the right version (`console.info` banner, `MUSIC-PLAYER-CARD`, in the browser console).

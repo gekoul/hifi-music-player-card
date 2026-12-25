@@ -4,10 +4,16 @@
 
 A Home Assistant dashboard card with eight hi-fi themes, automatic player discovery and a built-in media browser. Pick a theme from the menu on the card.
 
-![Streamer theme](images/streamer.png)
-![VU Console theme](images/console.png)
-![Helm theme](images/helm.png)
-![Reel Deck theme](images/reel.png)
+![Streamer theme, with the spectrum and level meters moving to the music](images/streamer.png)
+
+| | |
+| --- | --- |
+| **VU Console**<br>![VU Console theme](images/console.png) | **Helm**<br>![Helm theme](images/helm.png) |
+| **Reel Deck**<br>![Reel Deck theme](images/reel.png) | **Cassette Deck**<br>![Cassette Deck theme](images/cassette.png) |
+| **Winamp**<br>![Winamp theme](images/winamp.png) | **Aura**<br>![Aura theme](images/aura.png) |
+| **Turntable**<br>![Turntable theme](images/vinyl.png) | **Streamer, light**<br>![Streamer theme in light mode](images/light.png) |
+
+The spectrum and the meters in these pictures show the real levels of music playing in the browser. Speakers don't report levels to Home Assistant: see [`visualizer`](#controls-and-behaviour) for what the card shows then.
 
 - Works with **every `media_player`** in Home Assistant, including the players Music Assistant creates. The card finds them by itself, or you choose and name them in the editor.
 - Shows only the controls each player supports: no dead buttons.
@@ -16,6 +22,7 @@ A Home Assistant dashboard card with eight hi-fi themes, automatic player discov
 - **This browser** output: plays on the device showing the dashboard, with real level meters and spectrum, a queue, Shuffle and Repeat, gapless playback and optional crossfade, and controls on the lock screen and media keys. The queue is still there after a reload. Radio stations included.
 - **Song on air**: a station playing on This browser shows the song it sends (where the station allows a web page to ask), as speakers already do.
 - **Radio mode**: when a live stream gives no real audio levels, the meters show real stream information instead of staying dark: buffer health, bitrate, station, clock and time on air.
+- **Keep the song you heard on the radio**: **♪+** saves the song a station is playing to a list of your own, and **Find** looks it up in your music later.
 - **Echo speakers**: radio stations, and a mix like a song, album or artist, through Alexa when Music Assistant's Alexa skill isn't set up. The card tells you what Alexa really started.
 - **Speakers**: play on several speakers together, or move the music to another speaker. **Up next** shows the queue. **♡** adds the playing track to your **Liked** (and Music Assistant favourites), or the playing station to your **Stations**. **My mixtapes**: your own lists of tracks from any source.
 - Lays itself out for any width: wide, compact (tablets) and mini (phones), with tap areas of at least 44 px on tablets and phones.
@@ -92,10 +99,10 @@ Everything can be set in the visual editor (edit the dashboard, click the card, 
 | **VU Console** | Brushed aluminium, two needle VU meters, a display window, your brand and model text on the face. |
 | **Helm** | Retro-futuristic control panel: coloured side blocks (output, volume, kHz, bit, kbps), pill keys, a segmented volume bar. Long titles wrap onto two lines; blocks without a value stay plain colour. |
 | **Reel Deck** | An open-reel tape deck: two metal reels that turn while it plays (the reel with less tape turns faster), tape packs that move from the left reel to the right as the track plays, a hand-written masking-tape label, a tape counter (seconds played), two VU meters and lever keys. The reels stand still with reduced motion. |
-| **Winamp** | A retro desktop player with green text and classic transport controls. |
+| **Winamp** | A retro desktop player: green text, classic transport keys, a small spectrum in the display and a large one, green to red, in the equalizer window. |
 | **Turntable** | A vinyl player with a record and tonearm. |
 | **Cassette Deck** | A cassette deck: the tape winding behind a metal lid, vertical level bars, keys with lamps and a volume slider. |
-| **Aura** | A glass-style player with cyan and pink accents. |
+| **Aura** | A glass-style player that glows in cyan and pink, with a wide spectrum under the title. |
 
 Every theme has dark and light colours: `mode: light`, or `mode: auto` to follow Home Assistant's dark / light setting (the light VU Console has a silver face, the light Helm a warm paper background, the light Reel Deck a silver face). The media browser follows.
 
@@ -104,6 +111,10 @@ Every theme has dark and light colours: `mode: light`, or `mode: auto` to follow
 - **Mechanical keys** (VU Console, Reel Deck): the keys travel deeper and spring back. PLAY stays down while playing or paused, PAUSE stays down while paused, STOP springs back. On phones that support it a key press gives a short vibration (`haptics: false` turns it off).
 - **Track changes** are animated in each theme's way: Streamer crossfades the cover and slides the new title in; VU Console wipes the display across with a scan line; Helm sweeps colour blocks over the title and pulls them back on the new one; Reel Deck peels the old tape label off and sticks a new one on. `transitions: false` or reduced motion turns them off.
 - **Spectrum styles**: `spectrum_style: led` draws rows of LED dots, `mirror` a line mirrored around the centre; `bars` is the default.
+
+| `led` | On a tablet |
+| --- | --- |
+| ![Spectrum as LED dots](images/led.png) | ![Streamer on a tablet](images/tablet.png) |
 
 The **theme menu** (top right of the card) switches between them; each browser remembers its choice. The menu lists the card's **pinned** themes (`themes`; by default the eight built-in ones), the last three picked on this browser that aren't pinned (**Recent**), and **All themes…**, which opens the theme gallery: every theme as a tile, with a search and style filters (full screen on a phone). `theme_gallery: false` keeps the card to its pinned themes; `theme_switch: false` hides the menu. Each theme has its own layout for wide cards, tablets (compact) and phones (mini).
 
@@ -213,6 +224,9 @@ YAML reference. All of it is also in the editor.
 - It opens where you left it, also after a reload. **History** at the top of Sources lists the albums, folders, playlists and stations you played: **Recent** (last played first), **This week** and **This month** (most played first), each with its number of plays and when it was last played. It is kept with your Home Assistant user, so it is the same on your phone, tablet and computer and on every card; another user has their own. Only what is started from the card counts (a track counts as its album or folder). When Home Assistant can't be reached, plays are kept in this browser and added later. **Clear history** empties it (tap twice). **Stations**, below it, lists your favourite stations from every source (Music Assistant, Radio Browser, a speaker's presets), each with its logo and where it came from; a ♡ on any station row adds or removes it. It is kept with your Home Assistant user too, and Music Assistant's own station favourites join it.
 - **Liked** lists the tracks you liked with the ♡ on a track row (folders, Jellyfin, Music Assistant, a speaker's library, search, Up next), newest first, up to 1,000. **My mixtapes** holds your own lists: **Save as mixtape** on This browser's Up next, or the add key on a track row (into a mixtape, or a new one). Inside a mixtape: ▶, ↑ ↓, ✕, **Rename** and **Delete** (tap twice). Up to 50 mixtapes and 3,000 tracks in all. Both are kept with your Home Assistant user, like History.
 - Play all, Shuffle or a row's ▶ in Liked or a mixtape play on the selected output what it can: This browser plays folder and Jellyfin tracks; a Music Assistant player also Music Assistant tracks; any speaker its own library. The rest are skipped, and the card says how many. Saving into Music Assistant or Jellyfin playlists isn't possible through Home Assistant, so mixtapes live in the card.
+- **Heard on the radio** lists the songs you kept with **♪+** while a station played them, newest first, up to 500, with the station and the time. **Find** (or a tap on the song) looks it up in Music Assistant, Jellyfin and the folders you have opened, and lists the tracks that match, for you to choose; ✕ takes the song off. Kept with your Home Assistant user, like Liked.
+
+![Heard on the radio, with Find](images/heard.png)
 - Fold away groups of Sources you don't use by clicking their heading; the card remembers it.
 - Click a folder, album or playlist to open it in the next column; click a track to play it.
 - Hover a row for **▶** (play), **⤵** (play next) and **+** (add to queue). Play next and the queue appear when the player supports them. On touch screens ▶ is always shown, also on album and folder rows, so they play without opening them.
@@ -235,7 +249,7 @@ The **⧉ Speakers** button next to the outputs (it shows only when there is som
 
 ## Favourites
 
-On Music Assistant players the card shows **♡** (a heart above the title in Streamer, a FAVOURITE / FAV key in VU Console, Helm and Reel Deck). It adds the playing track or station to Music Assistant's favourites, through the player's *Favorite current song* button, and turns into **♥**. For a station the card knows (played from the card, or in your Stations), on any speaker, ♡ adds it to or removes it from your **Stations** instead. For a track the card knows (played from the card, or in Liked), ♡ adds it to your **Liked** and, on a Music Assistant player, to Music Assistant's favourites too; ♥ takes it off Liked only (Home Assistant can't remove a Music Assistant favourite).
+On Music Assistant players the card shows **♡** (a heart above the title in Streamer, a FAVOURITE / FAV key in VU Console, Helm and Reel Deck; the other themes have it in their tablet and phone layouts). It adds the playing track or station to Music Assistant's favourites, through the player's *Favorite current song* button, and turns into **♥**. For a station the card knows (played from the card, or in your Stations), on any speaker, ♡ adds it to or removes it from your **Stations** instead. For a track the card knows (played from the card, or in Liked), ♡ adds it to your **Liked** and, on a Music Assistant player, to Music Assistant's favourites too; ♥ takes it off Liked only (Home Assistant can't remove a Music Assistant favourite).
 
 ### How it finds your music
 
@@ -297,12 +311,16 @@ In this browser the buttons are **Try again**, **Other stream** and **Play on** 
 
 A radio stream from another server plays in the browser without levels (the server sends no CORS headers), and speakers never report levels. Rather than dark or made-up meters, the card then shows what is really known about the stream. It switches on when a live stream (no duration) plays and no levels arrive for 2 seconds; music with real levels keeps the real meters.
 
+**♪+ keeps the song.** While the station sends the name of the song, a ♪+ key (KEEP in VU Console, Helm, Reel Deck and Winamp) adds it to **Heard on the radio** in the library; tap it again to take it off. The key is there only when a song is known: on speakers when the player reports one, in This browser when the station lets a web page read it.
+
 | Theme | Spectrum | Meters | Times |
 | --- | --- | --- | --- |
 | **Streamer** | Buffer health: one bar per second for the last 2 minutes, red where the stream stalled | **KB** row: bitrate (of 320 kbps). **BF** row: buffer fill, with a mark at the lowest point of the last minute. A line under it says the values in words | Time on air on the left, the clock on the right |
 | **VU Console** | A tuner dial with your presets and a glowing pointer on the station | Left needle **SIGNAL** (buffer health 0–5); right needle **KBPS** (32–320). Same faces, radio scales | The display reads like a radio: song title (scrolling when long), `PS` station name and preset, clock and time on air, `RDS` |
 | **Helm** | Buffer health in the Helm colours | **KB** / **BF** rows | Big clock, **ON AIR** time below it; the **KBPS** side block shows the stream bitrate |
 | **Reel Deck** | (no spectrum) | **SIGNAL** and **KBPS** needles, as in VU Console; the tape packs stay half way | The clock, time on air below it; the counter counts the seconds on air |
+| **Cassette Deck** | (no spectrum) | The two level bars become **SIGNAL** and **KBPS**; the tape packs stay half way | Time on air on the left, the clock on the right |
+| **Winamp**, **Aura** | Buffer health, as in Streamer | (none) | Time on air, and the clock |
 
 Where the information comes from:
 
@@ -314,9 +332,11 @@ Where the information comes from:
 Turn it off with `radio_mode: off`.
 
 ![Radio mode, Streamer](images/radio-streamer.png)
-![Radio mode, VU Console](images/radio-console.png)
-![Radio mode, Helm](images/radio-helm.png)
-![Radio mode, Reel Deck](images/radio-reel.png)
+
+| | |
+| --- | --- |
+| ![Radio mode, VU Console](images/radio-console.png) | ![Radio mode, Helm](images/radio-helm.png) |
+| ![Radio mode, Reel Deck](images/radio-reel.png) | ![Radio mode, Cassette Deck](images/radio-cassette.png) |
 
 ## Echo speakers
 
