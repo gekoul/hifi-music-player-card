@@ -96,6 +96,8 @@ interface Ls { get(k: string): string | null; set(k: string, v: string): void; d
 export class StationStore<T> {
   /** the last list read or written */
   data: SData<T> = empty<T>();
+  /** the list was read from Home Assistant (or from this browser's copy of it) on this page */
+  private loaded = false;
   constructor(private ws: Ws, private ls: Ls) {}
   /** calls of every store on the page (every card) run one after another, so none writes over another's change */
   private static q: Promise<unknown> = Promise.resolve();
@@ -110,10 +112,11 @@ export class StationStore<T> {
   private async _load(): Promise<SData<T>> {
     const loc = this.local();
     let u: SData<T>;
-    try { u = await this.read(); } catch { return (this.data = loc ?? this.data); }
+    try { u = await this.read(); } catch { if (loc) this.loaded = true; return (this.data = loc ?? this.data); }
     if (loc) {
       try { if (loc.t > u.t) { await this.write(loc); u = loc; } this.ls.del(LOCAL_KEY); } catch { /* stays in this browser */ }
     }
+    this.loaded = true;
     return (this.data = u);
   }
 
@@ -126,7 +129,10 @@ export class StationStore<T> {
       d = f(loc && loc.t > u.t ? loc : u);
       await this.write(d);
       if (loc) this.ls.del(LOCAL_KEY);
-    } catch {
+      this.loaded = true;
+    } catch (e) {
+      // never read: a change now would be kept as the whole list and later replace the real one
+      if (!this.loaded && !loc) throw e;
       d = f(loc && loc.t > this.data.t ? loc : this.data);
       try { this.ls.set(LOCAL_KEY, JSON.stringify(d)); } catch { /* full or blocked */ }
     }

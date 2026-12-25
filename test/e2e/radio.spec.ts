@@ -93,3 +93,15 @@ test('a Music Assistant station that fails on a speaker plays from its own strea
   await expect.poll(async () => (await calls(page)).filter((c: any[]) => c[1] === 'play_media').map((c: any[]) => c[2].media_id)).toEqual(['library://radio/7', 'https://stream.example/ha-rock.mp3']);
   await expect.poll(() => toast(page)).toContain('Sent to');
 });
+
+test('a station still being looked up does not take over from what was started meanwhile', async ({ page }) => {
+  await page.route('**/media/**', (r) => r.fulfill({ status: 200, contentType: 'audio/wav', body: '' }));
+  await load(page);
+  await openMaRadio(page);
+  await page.evaluate(() => { (window as any).rbDelay = 1200; });
+  await lib(page, `(L) => L.querySelector('.r[data-c="1"] .rp').click()`);
+  await expect.poll(() => phase(page)).toContain('Rock FM');
+  await page.evaluate(() => (window as any).__hifiWebPlayer.load([{ url: '/media/A.wav', title: 'Track A' }]));
+  await page.waitForTimeout(2000);
+  expect((await cur(page)).title).toBe('Track A');
+});

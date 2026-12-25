@@ -72,3 +72,17 @@ test('Plex library through its player, without movies', async ({ page }) => {
   expect(col).toContain('Music');
   expect(col).not.toContain('Movies');
 });
+
+test('the open folder is still remembered after coming back to the dashboard view', async ({ page }) => {
+  await load(page);
+  await openLibrary(page);
+  const path = () => page.evaluate(() => { const k = Object.keys(localStorage).find((x) => x.endsWith(':path')); return k ? JSON.parse(localStorage.getItem(k) || '[]').map((x: any) => x.t) : []; });
+  await expect.poll(path).toEqual(['Multimedia']);
+  // Home Assistant builds the card again: it carries on with the columns it had
+  await page.evaluate(() => { const w = window as any, old = w.el, p = old.parentElement, e = document.createElement('hifi-music-player-card') as any;
+    e.setConfig(old._config); old.remove(); e.hass = w.hass; p.appendChild(e); w.el = e; });
+  await page.waitForFunction(() => (window as any).el.shadowRoot?.querySelector('hifi-library')?.shadowRoot?.querySelectorAll('.col').length >= 2);
+  await expect.poll(() => lib<string>(page, `(L) => L.querySelector('.col').innerText`)).toContain('Plex');   // the sources were found again
+  await clickRow(page, 1, 'Dire Straits');
+  await expect.poll(path).toEqual(['Multimedia', 'Dire Straits']);
+});

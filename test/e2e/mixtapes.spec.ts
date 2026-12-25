@@ -245,3 +245,11 @@ test('Retry after a list play plays that list again', async ({ page }) => {
   await page.evaluate(`${L}.replay()`);
   await expect.poll(() => page.evaluate(() => (window as any).__hifiWebPlayer.queue.map((x: any) => x.title))).toEqual([A.t, B.t]);
 });
+
+test('a mixtape that could not be saved says so, not that the mixtapes are full', async ({ page }) => {
+  await page.addInitScript(() => { (window as any).userDataFails = true; });
+  await load(page);
+  await openLibrary(page);
+  const said = await lib<string>(page, `async (L) => { const h = L.host; h._naming = { ci: 0, kind: 'new', refs: [] }; await h._nameDone('Road trip'); return h._toast.text; }`);
+  expect(said).toBe('Not saved: no connection yet. Try again in a moment.');
+});
