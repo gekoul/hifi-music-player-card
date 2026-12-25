@@ -27,32 +27,40 @@ of through Home Assistant.
 
 1. **Sleep timer.** Stop after 15, 30 or 60 minutes, at the end of the track or at the end of the album, with a gentle
    fade-out. Works on This browser and on speakers (on speakers, the card lowers the volume and stops the player).
-2. **Equaliser and loudness on This browser.** A small equaliser (bass, mid, treble or a few bands) and a loudness
-   switch, done in the browser's own audio processing, so what you hear is what the controls show. Not for speakers:
-   the card can't change their sound.
 
 ### Library
 
-3. **Playlists from the card.** Built in 1.11.0 as **Liked tracks and mixtapes** (see Already built).
+2. **Playlists from the card.** Built in 1.11.0 as **Liked tracks and mixtapes** (see Already built).
 
 ### Speakers and rooms
 
-4. **Listening presets.** One tap starts a saved combination: which speakers play together, a station or playlist and
+3. **Listening presets.** One tap starts a saved combination: which speakers play together, a station or playlist and
    the volume ("Dinner", "Morning", "Party"). Set up in the card's editor.
-5. **Per-speaker volume and lip-sync offset in the Speakers panel.** Each speaker in a group gets its own volume
+4. **Per-speaker volume and lip-sync offset in the Speakers panel.** Each speaker in a group gets its own volume
    slider, and, where the speaker supports it, a delay setting to line it up with a TV or another room.
 
 ### Look
 
-6. **Colours taken from the album cover.** The theme's accent colour follows the artwork of the track that is playing,
-   within the theme's own style and still readable in dark and light mode. Can be turned off.
-7. **Shuffle and Repeat in every theme and on phones.** Turntable, Cassette Deck and Aura, and the phone layout of
+5. **Shuffle and Repeat in every theme and on phones.** Turntable, Cassette Deck and Aura, and the phone layout of
    every theme, get Shuffle and Repeat keys (today only Streamer, VU Console, Helm, Reel Deck and Winamp show them, on
    wider screens).
-8. **Pictures on the theme gallery tiles.** Each tile in **All themes…** shows a small picture of the theme instead of
-   its colours only.
-9. **A new theme.** Say in the forum which style you would like (a jukebox, a car stereo, an e-ink panel, a pocket
+6. **A new theme.** Say in the forum which style you would like (a jukebox, a car stereo, an e-ink panel, a pocket
    radio, …); the most wanted style becomes the next built-in theme.
+
+## Being built
+
+This was on the list and is being built now, so it is not in the vote:
+
+- **Equaliser and loudness on This browser.** A small equaliser (bass, mid, treble or a few bands) and a loudness
+  switch, done in the browser's own audio processing, so what you hear is what the controls show. Not for speakers:
+  the card can't change their sound.
+
+## Dropped
+
+These were in the first list and won't be built; votes for them in the poll don't count:
+
+- **Colours taken from the album cover.**
+- **Pictures on the theme gallery tiles.**
 
 ## Set aside
 
