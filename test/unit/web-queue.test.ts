@@ -474,3 +474,80 @@ describe('1.6.1: a silent stream during a crossfade', () => {
     expect(WP.media().src).toBe('http://ha.local/t1.flac');
   });
 });
+
+describe('the end of the queue, and tracks added by hand', () => {
+  beforeEach(() => { WP = new WebPlayerImpl(); });
+  const start = () => { const a = WP.media(); a.fire('playing'); return a; };
+
+  it('removing the playing track when it is the last one stops the music', () => {
+    WP.load(list(2), 1); const a = start();
+    WP.remove(1);
+    expect(a.paused).toBe(true);
+    expect(a.getAttribute('src')).toBeNull();
+    expect(WP.state().state).toBe('idle');
+    expect(titles()).toEqual(['T0']);
+  });
+
+  it('removing it with Repeat all goes on with the first track', () => {
+    WP.load(list(2), 1); start(); WP.setRepeat('all');
+    WP.remove(1);
+    expect(WP.cur().title).toBe('T0');
+    expect(WP.media().paused).toBe(false);
+  });
+
+  it('Play after the queue ended starts it again from the first track', () => {
+    WP.load(list(2), 1); const a = start(); a.fire('ended');
+    expect(WP.state().state).toBe('idle');
+    WP.cmd('play');
+    expect(WP.cur().title).toBe('T0');
+    expect(WP.media().paused).toBe(false);
+  });
+
+  it('a track added after the queue ended plays', () => {
+    const g = WP.load(list(1), 0); start().fire('ended');
+    WP.append(g, { url: 'http://ha.local/new.flac', title: 'NEW' });
+    expect(WP.cur().title).toBe('NEW');
+    expect(WP.media().src).toBe('http://ha.local/new.flac');
+    expect(WP.media().paused).toBe(false);
+  });
+
+  it('Play next puts a track right after the playing one, Add to queue at the end', () => {
+    const g = WP.load(list(3), 0); start();
+    WP.append(g, { url: 'http://ha.local/a.flac', title: 'ADD' });
+    WP.append(g, { url: 'http://ha.local/n.flac', title: 'NEXT' }, false, true);
+    expect(titles()).toEqual(['T0', 'NEXT', 'T1', 'T2', 'ADD']);
+    // and it stays there when shuffle is turned on and off again
+    WP.setShuffle(true); WP.setShuffle(false);
+    expect(titles()).toEqual(['T0', 'NEXT', 'T1', 'T2', 'ADD']);
+  });
+});
+
+describe('a track paused before it started', () => {
+  beforeEach(() => { vi.useFakeTimers(); WP = new WebPlayerImpl(); WP.timeoutS = 20; });
+  afterEach(() => vi.useRealTimers());
+
+  it('does not time out while it is paused; Play connects again', () => {
+    WP.load(list(1), 0); WP.media().fire('loadedmetadata');
+    WP.cmd('pause');
+    vi.advanceTimersByTime(25000);
+    expect(WP.failed).toBe(false);
+    expect(WP.phase).toBeNull();
+    expect(WP.state().state).toBe('paused');
+    WP.cmd('play');
+    expect(WP.phase.kind).toBe('connecting');
+    vi.advanceTimersByTime(25000);
+    expect(WP.phase).toMatchObject({ kind: 'failed', cause: 'timeout' });
+  });
+
+  it('is shown as paused, not as timed out, when the browser refuses to start it', async () => {
+    const play = FakeAudio.prototype.play;
+    FakeAudio.prototype.play = function () { return Promise.reject(new Error('NotAllowedError')); };
+    try {
+      WP.load(list(1), 0);
+      await vi.advanceTimersByTimeAsync(25000);
+      expect(WP.failed).toBe(false);
+      expect(WP.phase).toBeNull();
+      expect(WP.state().state).toBe('paused');
+    } finally { FakeAudio.prototype.play = play; }
+  });
+});
