@@ -511,6 +511,25 @@ describe('the end of the queue, and tracks added by hand', () => {
     expect(WP.media().paused).toBe(false);
   });
 
+  // the queue is over, but no track ended: the element was emptied, so its own `ended` says nothing
+  for (const next of [false, true]) it(`a track added after the playing last one was removed plays (${next ? 'Play next' : 'Add to queue'})`, () => {
+    const g = WP.load(list(2), 1); start();
+    WP.remove(1);
+    WP.append(g, { url: 'http://ha.local/new.flac', title: 'NEW' }, false, next);
+    expect(titles()).toEqual(['T0', 'NEW']);
+    expect(WP.cur().title).toBe('NEW');
+    expect(WP.media().src).toBe('http://ha.local/new.flac');
+    expect(WP.media().paused).toBe(false);
+  });
+
+  it('the same when the only track was removed', () => {
+    const g = WP.load(list(1), 0); start();
+    WP.remove(0);
+    WP.append(g, { url: 'http://ha.local/new.flac', title: 'NEW' });
+    expect(WP.media().src).toBe('http://ha.local/new.flac');
+    expect(WP.media().paused).toBe(false);
+  });
+
   it('Play next puts a track right after the playing one, Add to queue at the end', () => {
     const g = WP.load(list(3), 0); start();
     WP.append(g, { url: 'http://ha.local/a.flac', title: 'ADD' });

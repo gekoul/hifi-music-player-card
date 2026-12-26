@@ -272,12 +272,14 @@ export class WebPlayerImpl {
     if (gen !== this.gen || !t?.url) return;
     // tracks added by hand stay after the list when shuffle is turned off; one added to play next stays after the playing track
     const tr = { ...t, cross: t.cross ?? isCross(t.url), ord: t.ord ?? (next && this.cur() ? (this.cur()!.ord ?? 0) + 0.5 : 1e6 + this.seq++) };
+    // the queue is over: its last track ended, or was taken out while it played (then the element is empty, not `ended`)
+    const over = this.idx >= this.queue.length;
     this.dirty = true;
     if (next) this.queue.splice(Math.min(this.idx + 1, this.queue.length), 0, tr);
     else if (fill && this.shuffle) { const lo = this.idx + 1, at = lo + Math.floor(Math.random() * (this.queue.length - lo + 1)); this.queue.splice(at, 0, tr); }
     else this.queue.push(tr);
-    // the queue had ended: the new track plays
-    if (this.idx >= this.queue.length - 1 && this.media().ended) { this.idx = this.queue.length - 2; this.next(); } else this.requeue();
+    // then the new track plays
+    if (over) { this.idx = this.queue.length - 2; this.next(); } else this.requeue();
     this.emit();
   }
   /**
