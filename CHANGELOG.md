@@ -2,6 +2,13 @@
 
 ## 1.15.1
 
+Fixes for the library:
+
+- Your **stations** can't be replaced by a single station any more when Home Assistant doesn't answer while the card starts: a station can't be added until the list has been read, and the card says so.
+- A station that is still being looked up for This browser no longer takes over from something you started meanwhile.
+- The folder you are in is remembered again after you leave the dashboard view and come back.
+- A new mixtape that couldn't be saved says "Not saved", not "Mixtapes are full".
+
 Fixes for This browser:
 
 - **Add to queue** and **Play next** work on every row of a folder, not only the first. **Play next** puts the track right after the one playing.

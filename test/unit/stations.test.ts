@@ -154,6 +154,21 @@ describe('station store', () => {
   });
 });
 
+describe('a change before the list was ever read', () => {
+  it('is refused, so it cannot replace the user\'s list later', async () => {
+    const f = fakeWs(), ls = fakeLs();
+    f.data[STATIONS_KEY] = { v: 1, t: NOW, items: [rb('Rock FM'), rb('Lampsi')], hidden: [] };
+    const s = new StationStore<It>(f.ws, ls);
+    f.failNext(2);
+    await s.load();
+    await expect(s.set(rb('Kiss').k, { t: 'Kiss' }, [], true)).rejects.toThrow();
+    expect(ls.m.size).toBe(0);
+    expect(ks((await s.load()).items)).toEqual(['Rock FM', 'Lampsi']);
+    await s.set(rb('Kiss').k, { t: 'Kiss' }, [], true);
+    expect(ks((f.data[STATIONS_KEY] as SData<It>).items)).toEqual(['Rock FM', 'Lampsi', 'Kiss']);
+  });
+});
+
 describe('finding a station in Radio Browser (through Home Assistant)', () => {
   const node = (title: string, id: string, thumbnail?: string) => ({ title, media_content_id: 'media-source://radio_browser/' + id, thumbnail });
   const ha = (lists: Record<string, ReturnType<typeof node>[]>) => ({ resolve: async () => null, country: async (cc: string) => { if (cc === 'XX') throw new Error('down'); return lists[cc] || []; } });
