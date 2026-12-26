@@ -266,16 +266,18 @@ export class WebPlayerImpl {
   }
   /**
    * Adds a track to the end. `fill`: the rest of a list being loaded track by track, which in
-   * shuffle mode goes to a random place among the tracks still to come.
+   * shuffle mode goes to a random place among the tracks still to come. `next`: right after the playing track.
    */
-  append(gen: number, t: Track, fill = false) {
+  append(gen: number, t: Track, fill = false, next = false) {
     if (gen !== this.gen || !t?.url) return;
-    // tracks added by hand stay after the list when shuffle is turned off
-    const tr = { ...t, cross: t.cross ?? isCross(t.url), ord: t.ord ?? 1e6 + this.seq++ };
+    // tracks added by hand stay after the list when shuffle is turned off; one added to play next stays after the playing track
+    const tr = { ...t, cross: t.cross ?? isCross(t.url), ord: t.ord ?? (next && this.cur() ? (this.cur()!.ord ?? 0) + 0.5 : 1e6 + this.seq++) };
     this.dirty = true;
-    if (fill && this.shuffle) { const lo = this.idx + 1, at = lo + Math.floor(Math.random() * (this.queue.length - lo + 1)); this.queue.splice(at, 0, tr); }
+    if (next) this.queue.splice(Math.min(this.idx + 1, this.queue.length), 0, tr);
+    else if (fill && this.shuffle) { const lo = this.idx + 1, at = lo + Math.floor(Math.random() * (this.queue.length - lo + 1)); this.queue.splice(at, 0, tr); }
     else this.queue.push(tr);
-    if (this.idx >= this.queue.length - 1 && this.media().ended) this.next(); else this.requeue();
+    // the queue had ended: the new track plays
+    if (this.idx >= this.queue.length - 1 && this.media().ended) { this.idx = this.queue.length - 2; this.next(); } else this.requeue();
     this.emit();
   }
   /**
@@ -412,6 +414,8 @@ export class WebPlayerImpl {
     if (this.active?.paused && this.stopped) { this.phase = null; return; }
     // looking a station up: count the seconds, but the time limit is for loading an address, which hasn't begun
     if (this.lookup) { this.emit(); return; }
+    // paused before it started (by hand, or the browser refused to start it): nothing is loading against the clock
+    if (this.active?.paused) { this.phase = null; this.emit(); return; }
     const b = this.buffer();
     if (p.kind === 'buffering' && b) p.ready = b.ahead;
     if (Date.now() - this.addrT0 > this.timeoutS * 1000) {
@@ -462,7 +466,17 @@ export class WebPlayerImpl {
     if (i < 0 || i >= this.queue.length) return;
     this.dirty = true;
     this.endFade();
-    if (i === this.idx) { this.queue.splice(i, 1); this.idx--; this.next(); return; }
+    if (i === this.idx) {
+      this.queue.splice(i, 1); this.idx--;
+      // nothing comes after it: the music stops, as at the end of the queue
+      if (this.idx + 1 >= this.queue.length && (this.repeat !== 'all' || !this.queue.length)) {
+        this.dropPrepared();
+        if (this.active) this.release(this.active);
+        this.idx = this.queue.length; this.phase = null;
+        this.emit(); return;
+      }
+      this.next(); return;
+    }
     this.queue.splice(i, 1);
     if (i < this.idx) this.idx--;
     this.requeue();
@@ -501,7 +515,18 @@ export class WebPlayerImpl {
     }
     // Play after a failure (or a failed load stopped by hand): start the track again, fresh address included
     if (k === 'play' && this.cur() && (this.failed || a.error)) { this.retry(); return; }
-    if (k === 'play') { const c = this.cur(); if (c) { if (this.analysed(a)) this.graph(); if (this.stopped && c.cross) a.src = c.url; a.play().catch(() => {}); } }
+    // Play after the queue ended: from its first track
+    if (k === 'play' && !this.cur() && this.queue.length) { this.fails = 0; this.idx = -1; this.next(); return; }
+    if (k === 'play') {
+      const c = this.cur();
+      if (c) {
+        if (this.analysed(a)) this.graph();
+        if (this.stopped && c.cross) a.src = c.url;
+        // it was paused before it started: connecting counts from now
+        if (!this.played && !this.phase) { this.addrT0 = Date.now(); this.phase = { kind: 'connecting', t0: Date.now(), title: c.title, more: !!c.alt?.length }; }
+        a.play().catch(() => this.emit());
+      }
+    }
     else if (k === 'pause') a.pause();
     else if (k === 'stop') { this.phase = null; this.dropPrepared(); a.pause(); try { if (this.cur()?.cross) { a.removeAttribute('src'); a.load(); } else a.currentTime = 0; } catch { /* not seekable */ } this.stopped = true; this.emit(); return; }
     else if (k === 'next') { this.fails = 0; this.next(); }

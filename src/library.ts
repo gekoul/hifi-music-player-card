@@ -679,7 +679,8 @@ export class HifiLibrary extends LitElement {
   }
   /** Adds a station to the user's stations (`on`) or removes it (the player's ♡ key too); other cards on the page follow. */
   async setStation(k: string, it: Saved, on: boolean) {
-    await this._st.set(k, it, this._maFav, on).catch(() => null);
+    const ok = await this._st.set(k, it, this._maFav, on).then(() => true, () => false);
+    if (!ok) this._say(this.t('not_saved'), false);
     this._stChanged();
     window.dispatchEvent(new CustomEvent('hifi-stations-sync', { detail: this }));
   }
@@ -917,11 +918,12 @@ export class HifiLibrary extends LitElement {
   }
   private _onTpSync = (e: Event) => { if ((e as CustomEvent).detail !== this) void this._tp.load().catch(() => null).then(() => this._tpChanged()); };
   /** One change to the mixtapes; other cards on the page follow. */
-  private async _tpDo(f: (d: Tapes) => Tapes) {
+  private async _tpDo(f: (d: Tapes) => Tapes): Promise<boolean> {
     const ok = await this._tp.change(f).then(() => true, () => false);
-    if (!ok) { this._say(this.t('not_saved'), false); return; }
+    if (!ok) { this._say(this.t('not_saved'), false); return false; }
     this._tpChanged();
     window.dispatchEvent(new CustomEvent('hifi-tapes-sync', { detail: this }));
+    return true;
   }
   /** Opens the name field in column `ci`, and puts the cursor in it. */
   private _askName(n: NonNullable<HifiLibrary['_naming']>) {
@@ -938,7 +940,7 @@ export class HifiLibrary extends LitElement {
     if (n.kind === 'rename') { await this._tpDo((d) => renameTape(d, n.id!, name, Date.now())); return; }
     let id: string | null = null;
     await this._tp.load().catch(() => null);
-    await this._tpDo((d) => { const r = newTape(d, name, n.refs || [], Date.now()); id = r.id; return r.d; });
+    if (!(await this._tpDo((d) => { const r = newTape(d, name, n.refs || [], Date.now()); id = r.id; return r.d; }))) return;
     this._say(id ? this.t('added_to', { name }) : this.t('mixtapes_full'), !!id);
   }
   private async _openMenu(ci: number, r: TrackRef, title: string) {
@@ -949,7 +951,7 @@ export class HifiLibrary extends LitElement {
   private async _addTo(id: string, r: TrackRef) {
     this._menu = undefined;
     let ok = false;
-    await this._tpDo((d) => { const x = addToTape(d, id, [r], Date.now()); ok = x.ok; return x.d; });
+    if (!(await this._tpDo((d) => { const x = addToTape(d, id, [r], Date.now()); ok = x.ok; return x.d; }))) return;
     this._say(ok ? this.t('added_to', { name: this._tapeOf(id)?.name || '' }) : this.t('mixtapes_full'), ok);
   }
   /** First tap: ask once more (4 s). Second tap: the mixtape is deleted. */
@@ -1109,7 +1111,7 @@ export class HifiLibrary extends LitElement {
     if (!items.length) items.push({ kind: 'msg', t: this.t('nothing_here') });
     if (gen !== this._initGen) return;
     // the user may already have opened a pinned folder or searched while sources were being found: keep that
-    if (this._acted && this._cols.length > 1) { const sel = this._cols[0].sel, same = sel !== undefined && this._cols[0].items[sel]?.t === items[sel]?.t; this._cols = [{ ...this._cols[0], items, sel: same ? sel : undefined }, ...this._cols.slice(1)]; this._hereFor = undefined; void this._here(); this._stChanged(); this._lkChanged(); this._sgChanged(); return; }
+    if (this._acted && this._cols.length > 1) { this._pathReady = true; const sel = this._cols[0].sel, same = sel !== undefined && this._cols[0].items[sel]?.t === items[sel]?.t; this._cols = [{ ...this._cols[0], items, sel: same ? sel : undefined }, ...this._cols.slice(1)]; this._hereFor = undefined; void this._here(); this._stChanged(); this._lkChanged(); this._sgChanged(); return; }
     this._cols = [{ title: this.t('sources'), items }];
     this._hereFor = undefined; void this._here();
     this._stChanged();   // the stations may have been read meanwhile
@@ -1376,14 +1378,14 @@ export class HifiLibrary extends LitElement {
         let start = 0;
         if (it.nav) list = await this._files(it);
         else { const sib = (col?.items || []).filter((x) => x.src === 'ms' && x.play && !x.nav); start = Math.max(0, sib.indexOf(it)); list = sib.length ? sib : [it]; }
-        if (enqueue) list = [it];
+        if (enqueue) { list = [it]; start = 0; }
         // the list keeps its own order (for Shuffle off); in shuffle mode the player picks the order, from a random first track
         if (mix) start = Math.floor(Math.random() * list.length);
         if (!list.length) throw new Error(t('nothing_here'));
         const first = await this._resolve(list[start]);
         if (first) first.ord = start;
         if (!first) throw new Error(t('browser_cant'));
-        if (enqueue) { WebPlayer.append(WebPlayer.gen, first); this._say(t('queued_on', { output: name, title: it.t }), true); return; }
+        if (enqueue) { WebPlayer.append(WebPlayer.gen, first, false, enqueue === 'next'); this._say(t('queued_on', { output: name, title: it.t }), true); return; }
         if (/^media-source:\/\/radio_browser\//.test(list[start].id || '')) first.live = true;
         const gen = WebPlayer.load([first]);
         this._watch(gen, it.t);
@@ -1583,7 +1585,7 @@ export class HifiLibrary extends LitElement {
       const q = (x: Item) => this._jhQ(x);
       let list = tracks.filter((x) => x.url);
       if (!list.length) throw new Error(t('browser_cant'));
-      if (enqueue) { WebPlayer.append(WebPlayer.gen, q(it.jk === 'track' ? it : list[0])); this._say(t('queued_on', { output: name, title: it.t }), true); return; }
+      if (enqueue) { WebPlayer.append(WebPlayer.gen, q(it.jk === 'track' ? it : list[0]), false, enqueue === 'next'); this._say(t('queued_on', { output: name, title: it.t }), true); return; }
       if (order) WebPlayer.setShuffle(mix);
       if (mix) start = Math.floor(Math.random() * list.length);
       WebPlayer.load(list.map(q), Math.min(start, list.length - 1));
@@ -1607,7 +1609,10 @@ export class HifiLibrary extends LitElement {
     const t = this.t;
     // the player shows "Connecting" from now on, also while the station is looked up
     WebPlayer.preparing(it.t);
+    const asked = WebPlayer.gen;
     const urls = await radioStreams({ uri: it.id, name: it.t, img: it.img }, this._haRadio(), this._countries());
+    // something else was started while the station was looked up
+    if (asked !== WebPlayer.gen) return;
     if (!urls.length) { WebPlayer.failLookup(it.t); return; }
     const gen = WebPlayer.load([{ id: it.id, url: urls[0], alt: urls.slice(1), title: it.t, artist: t('live_radio'), art: it.img, cross: true, live: true }]);
     // every address failed: look the station up again next time instead of using the kept addresses
