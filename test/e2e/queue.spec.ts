@@ -43,3 +43,17 @@ test('Up next on a Music Assistant player: now, next, how many more, and Clear t
   await expect.poll(async () => (await calls(page)).map((c: any[]) => c[1])).toContain('clear_playlist');
   await expect.poll(() => col(page)).toContain('Nothing queued');
 });
+
+test('Add to queue and Play next on This browser work from any row of a folder', async ({ page }) => {
+  const body = wav();
+  await page.route('**/media/**', (r) => r.fulfill({ status: 200, contentType: 'audio/wav', body: body as any }));
+  await load(page);
+  await page.evaluate(() => [...(window as any).el.shadowRoot.querySelectorAll('.ob')].find((b: any) => b.textContent.includes('browser')).click());
+  await page.evaluate(() => (window as any).__hifiWebPlayer.load(['A', 'B'].map((t) => ({ url: `/media/${t}.wav`, title: `Track ${t}` }))));
+  await openLibrary(page);
+  await clickRow(page, 1, 'Dire Straits');
+  await lib(page, `(L) => L.querySelector('.r[data-c="2"][data-r="2"] [title="Add to queue"]').click()`);
+  await expect.poll(() => wp(page)).toEqual({ idx: 0, titles: ['Track A', 'Track B', '03 So Far Away.mp3'] });
+  await lib(page, `(L) => L.querySelector('.r[data-c="2"][data-r="1"] [title="Play next"]').click()`);
+  await expect.poll(() => wp(page)).toEqual({ idx: 0, titles: ['Track A', '02 Walk of Life.mp3', 'Track B', '03 So Far Away.mp3'] });
+});

@@ -9,6 +9,13 @@ Fixes for the library:
 - The folder you are in is remembered again after you leave the dashboard view and come back.
 - A new mixtape that couldn't be saved says "Not saved", not "Mixtapes are full".
 
+Fixes for This browser:
+
+- **Add to queue** and **Play next** work on every row of a folder, not only the first. **Play next** puts the track right after the one playing.
+- Removing the playing track from Up next when it is the last one stops the music, instead of leaving it playing under another title.
+- After the queue has ended, **Play** starts it again from the first track, and a track added then plays.
+- A track that is paused before it starts, or that the browser doesn't let start by itself, is shown as paused, not as "timed out".
+
 ## 1.15.0 — 2026-12-25
 
 **Your mixtapes are cassettes now, and This browser has an equaliser.**
