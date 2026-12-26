@@ -16,6 +16,8 @@ describe('translations', () => {
   it('picks the language from Home Assistant, and falls back to English', () => {
     expect(localizer({ locale: { language: 'de-AT' } } as any)('library')).toBe('Mediathek');
     expect(localizer({ locale: { language: 'fr' } } as any)('playing_on', { output: 'Salon', title: 'X' })).toBe('Lecture sur Salon : X');
+    // a title is put in as it is: `$` has no special meaning
+    expect(localizer(undefined, 'en')('playing_on', { output: 'Kitchen', title: 'Cash $$ Money $& more' })).toBe('Playing on Kitchen: Cash $$ Money $& more');
     expect(localizer({ locale: { language: 'xx' } } as any)('library')).toBe('Library');
   });
 });

@@ -57,3 +57,14 @@ test('coming back to the page shows the same folder with the playing track', asy
   await expect.poll(() => nowRow(page)).toBe('Money for Nothing');
   expect(await lib<string>(page, `(L) => [...L.querySelectorAll('.col')].pop().querySelector('.r.sel .rn')?.textContent`)).toBe('Money for Nothing');
 });
+
+test('a cover that fails to load does not hide the covers of the tracks after it', async ({ page }) => {
+  await load(page, { transitions: false }, 700);
+  const set = (pic: string, title: string) => page.evaluate(([p, t]) => { const w = window as any, id = 'media_player.wiim_pro_6a20', s = w.hass.states[id];
+    w.hass = { ...w.hass, states: { ...w.hass.states, [id]: { ...s, attributes: { ...s.attributes, entity_picture: p, media_title: t } } } }; w.el.hass = w.hass; }, [pic, title]);
+  const shown = () => page.evaluate(() => { const i = (window as any).el.shadowRoot.querySelectorAll('.cp-art img'), x = i[i.length - 1] as HTMLImageElement; return !!x && x.offsetWidth > 0; });
+  await set('http://localhost:8790/stream/404', 'Broken cover');
+  await expect.poll(shown).toBe(false);
+  await set('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'Good cover');
+  await expect.poll(shown).toBe(true);
+});

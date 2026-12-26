@@ -1,4 +1,5 @@
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { live } from 'lit/directives/live.js';
 import { buildOutputs } from './discovery';
 import { F } from './features';
 import { BROWSER_CAPS, caps, controlCaps, type Caps } from './features';
@@ -471,7 +472,7 @@ export class HifiMusicPlayerCard extends LitElement {
       <div class="spk-in ${this._theme}">
         <div class="spk-h"><b>${t('speakers')}</b><button type="button" class="dlg-x" aria-label=${t('close')} @click=${close}>✕</button></div>
         ${join.length ? html`<div class="spk-s">${t('play_together', { output: vm.outName(o) })}</div>
-          ${join.map((x) => { const on = mem.includes(x.entity!); return html`<label class="spk-r"><input type="checkbox" .checked=${on} @change=${(e: Event) => this._join(o, x, (e.target as HTMLInputElement).checked)}><span>${vm.outName(x)}</span>${x.area ? html`<small>${x.area}</small>` : nothing}</label>`; })}` : nothing}
+          ${join.map((x) => { const on = mem.includes(x.entity!); return html`<label class="spk-r"><input type="checkbox" .checked=${live(on)} @change=${(e: Event) => this._join(o, x, (e.target as HTMLInputElement).checked)}><span>${vm.outName(x)}</span>${x.area ? html`<small>${x.area}</small>` : nothing}</label>`; })}` : nothing}
         ${move.length && vm.status !== 'idle' ? html`<div class="spk-s">${t('move_to')}</div>
           <div class="spk-m">${move.map((x) => html`<button type="button" class="spk-b" @click=${() => this._move(o, x)}>${vm.outName(x)}</button>`)}</div>` : nothing}
         ${this._spkMsg ? html`<div class="spk-err" role="alert">${this._spkMsg}</div>` : nothing}

@@ -15,7 +15,7 @@ export function localizer(hass?: HomeAssistant, forced?: string) {
   const table = LANGS[lang] || en;
   return (key: Key, vars?: Record<string, string | number>) => {
     let s = table[key] ?? (en as Record<string, string>)[key] ?? key;
-    if (vars) for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, String(v));
+    if (vars) for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, () => String(v));
     return s;
   };
 }

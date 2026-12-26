@@ -32,7 +32,7 @@ const sel = (options: [string, string][]) => ({ select: { mode: 'dropdown', opti
 /** Every theme as [id, English name], in menu order (the editor is in English; the names are the translations' `en` entries). */
 const THEME_NAMES = (): [string, string][] => CATALOGUE.map((x) => [x.id, LANGS.en[x.id] || x.id]);
 /** The editor's texts for the theme gallery: the English translations the card's gallery uses. */
-const EN = ((k: string, p?: Record<string, string>) => Object.entries(p || {}).reduce((s, [a, b]) => s.replace(`{${a}}`, b), (LANGS.en as Record<string, string>)[k] || k)) as unknown as Localize;
+const EN = ((k: string, p?: Record<string, string>) => Object.entries(p || {}).reduce((s, [a, b]) => s.replace(`{${a}}`, () => b), (LANGS.en as Record<string, string>)[k] || k)) as unknown as Localize;
 const PIN = html`<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M15 3l6 6-2.5.8-4 4 .7 4.7-2 2-4-4-5.2 5.2-1-1L8.2 15.5l-4-4 2-2 4.7.7 4-4z"/></svg>`;
 /** Arrow keys between the gallery's tiles (up and down by a row of the grid). */
 const tileKeys = (e: KeyboardEvent) => {

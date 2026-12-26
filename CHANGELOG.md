@@ -2,6 +2,12 @@
 
 ## 1.15.1
 
+Fixes:
+
+- A cover or a station logo that fails to load no longer hides the pictures that come after it (the cover in the compact player and the wall view; the rows of the library).
+- Messages show a title with `$` in it as it is.
+- In the Speakers panel, a speaker that could not join is no longer left ticked.
+
 Fixes for the library:
 
 - Your **stations** can't be replaced by a single station any more when Home Assistant doesn't answer while the card starts: a station can't be added until the list has been read, and the card says so.
