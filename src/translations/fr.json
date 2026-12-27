@@ -61,6 +61,8 @@
   "queued_on": "Ajouté sur {output} : {title}",
   "cant_play": "{output} ne peut pas lire « {title} » : {error}",
   "browser_cant": "Cet élément ne peut pas être lu dans le navigateur",
+  "service_cant_browser": "{service} ne peut pas être lu dans ce navigateur. Choisissez une enceinte.",
+  "my_library": "Ma bibliothèque",
   "load_more": "Charger plus…",
   "pinned": "Épinglés",
   "folders": "Dossiers",

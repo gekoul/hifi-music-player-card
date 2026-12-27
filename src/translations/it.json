@@ -61,6 +61,8 @@
   "queued_on": "Aggiunto su {output}: {title}",
   "cant_play": "{output} non può riprodurre «{title}»: {error}",
   "browser_cant": "Questo elemento non si può riprodurre nel browser",
+  "service_cant_browser": "{service} non si può riprodurre in questo browser. Scegli un altoparlante.",
+  "my_library": "La mia libreria",
   "load_more": "Carica altro…",
   "pinned": "Fissati",
   "folders": "Cartelle",

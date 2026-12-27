@@ -12,6 +12,7 @@ import { formatBadges, fromJellyHA, fromPath, type AudioFormat } from './quality
 import { THEMES } from './themes/registry';
 import { adoptCss, codeOf } from './themes/loader';
 import { needsFresh } from './signed';
+import { serviceName, serviceOf, sourceOf } from './sources';
 import { StationStore, findStation, initials, isOn, isStation, listed, stationKey, type SEntry } from './stations';
 import {
   LIKED_KEY, PAPERS, TAPES_KEY, UserList, addToTape, canPlay, deleteTape, isLiked, moveInTape, newTape, normTitle, removeFromTape, renameTape, runChanged, runOf, sameTrack, setPaper, setRun,
@@ -49,6 +50,8 @@ interface Item {
   albumId?: string;   // JellyHA album of a track: fresh addresses are fetched per album
   album?: string;
   fmt?: AudioFormat;
+  /** a search result: the service it comes from (sources.ts) */
+  sv?: string;
   /** the selected speaker's own content (On this player: presets, favourites): plays on that speaker only */
   dev?: boolean;
 }
@@ -84,6 +87,8 @@ interface Col {
   tapes?: boolean;
   /** a mixtape's column: its id */
   tape?: string;
+  /** search results: only those of this service are shown */
+  flt?: string;
 }
 interface BrowseNode {
   title: string;
@@ -1301,6 +1306,16 @@ export class HifiLibrary extends LitElement {
       }
     } catch { /* no cache */ }
     if (hits.length) { nc.items.push({ kind: 'head', t: this.t('folders') }); nc.items.push(...hits); }
+    for (const x of nc.items) if (!x.kind) x.sv = x.src === 'ma' ? serviceOf(x.id) : x.src === 'jh' ? 'jellyfin' : sourceOf(x.id);
+  }
+  /** A service as the card shows it. */
+  private _svName(sv: string) { return sv === 'library' ? this.t('my_library') : sv === 'folders' ? this.t('folders') : serviceName(sv); }
+  /** The buttons above search results from more than one service: All, and one for each service. */
+  private _filters(c: Col) {
+    const all = [...new Set(c.items.map((x) => x.sv).filter(Boolean))] as string[];
+    if (all.length < 2) return nothing;
+    return [undefined, ...all].map((sv) => html`<button type="button" class="pa fl" aria-pressed=${c.flt === sv ? 'true' : 'false'}
+      @click=${() => { c.flt = sv; this._cols = [...this._cols]; }}>${(sv ? this._svName(sv) : this.t('gallery_any')).toLocaleUpperCase('el')}</button>`);
   }
 
   // ── playback ──
@@ -1330,6 +1345,8 @@ export class HifiLibrary extends LitElement {
     const out = this.output, t = this.t;
     if (!out || !this.hass) return;
     if (it.src === 'wq') { WebPlayer.jump(it.qi!); this._refreshQueue(); return; }
+    // filtered search results: only the rows shown follow
+    if (col?.flt) { const f = col.flt; col = { ...col, items: col.items.filter((x) => x.sv === f) }; }
     if (!enqueue && out.entity) setRun(out.entity, null);   // a mixtape sets it again (_playList)
     // an Echo that plays by request: Alexa gets a name instead of the music
     if (this._byName()) {
@@ -1371,6 +1388,9 @@ export class HifiLibrary extends LitElement {
       if (it.src === 'jh') { await this._playJH(it, enqueue, col, order); return; }
       if (out.browser && it.src === 'ma' && it.ctype === 'radio') { await this._playRadio(it); return; }
       if (out.browser) {
+        const sv = it.src === 'ma' ? serviceOf(it.id) : 'library';
+        // (Jellyfin does play here, through JellyHA: no word against it)
+        if (!['library', 'folders', 'jellyfin'].includes(sv)) { this._say(t('service_cant_browser', { service: serviceName(sv) }), false); return; }
         if (it.src !== 'ms') throw new Error(t('browser_cant'));
         // Shuffle play turns shuffle on, Play all turns it off; a single row leaves it as it is
         if (order && !enqueue) WebPlayer.setShuffle(mix);
@@ -1788,12 +1808,17 @@ export class HifiLibrary extends LitElement {
   }
   private _col(c: Col, ci: number, list: boolean, last: boolean) {
     const t = this.t, byName = this._byName();
-    const count = c.items.filter((x) => !x.kind).length;
+    const count = c.items.filter((x) => !x.kind && (!c.flt || x.sv === c.flt)).length;
     // rows under a folded heading of the Sources column are not drawn
     let shut = false;
     const hidden = c.items.map((x) => { if (x.kind === 'head') { shut = ci === 0 && this._fold.has(x.t); return false; } return shut; });
+    // a filter hides the other services' rows, and the headings left without rows (row numbers stay the same)
+    if (c.flt) for (let i = c.items.length - 1, any = false; i >= 0; i--) {
+      if (c.items[i].kind) { hidden[i] = !any; any = false; } else if (c.items[i].sv === c.flt) any = true; else hidden[i] = true;
+    }
+    const filters = this._filters(c);
     return html`<div class="col ${c.wide || list ? 'wide' : ''} ${last ? 'last' : ''}" role="list" aria-label=${c.title}>
-      <div class="ch ${c.hist ? 'hh' : ''}">
+      <div class="ch ${c.hist || filters !== nothing ? 'hh' : ''}">
         ${list && ci > 0 ? html`<button type="button" class="back" aria-label=${t('back')} @click=${() => { this._cols = this._cols.slice(0, ci); }}>‹</button>` : nothing}
         <span class="ct">${c.title}</span>${ci && count ? html`<span class="cn">${count}${c.paged?.more ? '+' : ''}</span>` : nothing}
         ${c.clear ? html`<button type="button" class="pa" @click=${() => { void this.hass!.callService('media_player', 'clear_playlist', { entity_id: c.clear }).then(() => this._refreshQueue()); }}>${t('clear_queue').toLocaleUpperCase('el')}</button>` : nothing}
@@ -1801,6 +1826,7 @@ export class HifiLibrary extends LitElement {
           <button type="button" class="pa" @click=${() => this._histClear()}>${(Date.now() < this._hClear ? t('clear_history_confirm') : t('clear_history')).toLocaleUpperCase('el')}</button>` : nothing}
         ${c.playAll ? html`<button type="button" class="pa" title=${t('play_all')} @click=${() => this._play(c.playAll!, undefined, c, 'inorder')}>▶ ${t('play_all').toLocaleUpperCase('el')}</button>
           <button type="button" class="pa" title=${t('shuffle_play')} aria-label="${t('shuffle_play')} ${c.title}" @click=${() => this._play(c.playAll!, undefined, c, 'shuffle')}>⇄ ${t('shuffle').toLocaleUpperCase('el')}</button>` : nothing}
+        ${filters}
         ${ci ? this._tapeKeys(c, ci) : nothing}
         ${this._nameField(ci)}
       </div>
@@ -1815,7 +1841,7 @@ export class HifiLibrary extends LitElement {
               : html`<div class="r ${it.mclass === 'directory' ? 'dir' : ''} ${c.sel === ri ? 'sel' : ''} ${this._isNow(it) ? 'now' : ''}" role="listitem" tabindex="0" aria-current=${this._isNow(it) ? 'true' : c.sel === ri ? 'step' : 'false'}
                   title=${[it.t, it.s].filter(Boolean).join(' — ')} data-c=${ci} data-r=${ri} @click=${() => this._openRow(ci, ri)}>
                 <span class="ri">${c.st ? html`<span class="ini">${initials(it.t)}</span>` : html`<ha-icon icon=${it.ic || 'mdi:music'}></ha-icon>`}${it.img ? html`<img src=${it.img} loading="lazy" alt="" @error=${(e: Event) => { (e.target as HTMLElement).style.visibility = 'hidden'; }} @load=${(e: Event) => { (e.target as HTMLElement).style.visibility = ''; }}>` : nothing}</span>
-                <span class="rt"><span class="rn">${it.t}</span>${it.s || it.note ? html`<span class="rs">${[it.s, it.note].filter(Boolean).join(' · ')}</span>` : nothing}</span>
+                <span class="rt"><span class="rn">${it.t}</span>${it.s || it.note || (list && it.sv) ? html`<span class="rs">${[list && it.sv && this._svName(it.sv), it.s, it.note].filter(Boolean).join(' · ')}</span>` : nothing}</span>
                 ${this._isNow(it) ? html`<span class="eq" aria-label=${t('playing')}><i></i><i></i><i></i></span>` : nothing}
                 ${it.src === 'wq' ? html`<span class="acts qa">${it.qi === WebPlayer.idx ? nothing : html`<button type="button" class="rp" title=${t('play')} aria-label="${t('play')} ${it.t}" @click=${(e: Event) => this._qAct(e, () => WebPlayer.jump(it.qi!))}>▶</button>
                   <button type="button" class="rq" title=${t('move_up')} aria-label="${t('move_up')} ${it.t}" ?disabled=${it.qi! <= WebPlayer.idx + 1} @click=${(e: Event) => this._qAct(e, () => WebPlayer.move(it.qi!, -1))}>↑</button>
@@ -1833,6 +1859,7 @@ export class HifiLibrary extends LitElement {
                   <button type="button" class="rq" title=${t('add_queue')} aria-label="${t('add_queue')} ${it.t}" @click=${(e: Event) => { e.stopPropagation(); void this._play(it, 'add', c); }}>+</button>` : nothing}</span>` : nothing}
                 ${ci && this._isSt(it, c) ? this._heart(it) : nothing}
                 ${((r) => (r ? this._likeBtn(it, r) : nothing))(ci && !c.hist && !this._isSt(it, c) ? this._ref(it) : null)}
+                ${it.sv && !list ? html`<span class="qt sv ${it.sv === 'library' || it.sv === 'folders' ? '' : 'svc'}">${this._svName(it.sv)}</span>` : nothing}
                 ${this.quality && it.fmt?.codec && !it.nav ? html`<span class="qt" title=${[it.fmt.codec, ...formatBadges(it.fmt)].join(' · ')}>${it.fmt.codec}${it.fmt.hires ? html`<b>HR</b>` : nothing}</span>` : nothing}
                 ${it.dur ? html`<span class="rd">${fmt(it.dur)}</span>` : it.nav ? html`<span class="rc">›</span>` : nothing}
               </div>`)}
@@ -1929,6 +1956,7 @@ button:focus-visible,.r:focus-visible,input:focus-visible{outline:2px solid #7dd
 .rs{font-size:10px;color:#808080;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .qt{flex:none;font:700 8px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;color:#8b949e;border:1px solid #3a3d42;border-radius:3px;padding:1px 4px;display:flex;gap:3px}
 .qt b{color:var(--acc);font-weight:700}
+.qt.sv{font:600 10px var(--hf,Inter,Roboto,system-ui,sans-serif);letter-spacing:0;padding:2px 6px;white-space:nowrap}.qt.svc{color:var(--acc);border-color:var(--acc)}
 .rd{font-size:10px;color:#6f6f6f;font-family:ui-monospace,Menlo,Consolas,monospace}
 .rc{color:#555;font-size:14px;width:10px;text-align:center}
 .rq:disabled{opacity:.3;cursor:default}
@@ -1964,6 +1992,8 @@ button:focus-visible,.r:focus-visible,input:focus-visible{outline:2px solid #7dd
 .lib.lt .acts{background:linear-gradient(90deg,transparent,#f1f3f5 16px)}
 .lib.lt .rp,.lib.lt .rq,.lib.lt.helm .rp,.lib.lt.helm .rq{background:#fff}.lib.lt .rq{border-color:#b8bec5;color:#4a5158}
 .lib.lt .msg{color:#6b737d}.lib.lt .cn{color:#8a929a}.lib.lt .qt{color:#4a5158;border-color:#c3c8ce}
+/* the accent is too pale for small text on a light background: darker, unless it is the background */
+.lib.lt .pa:not(:hover,[aria-pressed="true"]),.lib.lt .qt.svc{color:color-mix(in srgb,var(--acc) 42%,#000);border-color:color-mix(in srgb,var(--acc) 70%,#000)}
 .lib.lt .rows::-webkit-scrollbar-thumb,.lib.lt .mill::-webkit-scrollbar-thumb{background:#c9ced4}
 .lib.lt .echo{background:rgba(255,176,46,.15)}
 .lib.lt .ri{background:#e3e6ea}.lib.lt .r.dir .ri{background:none}.lib.lt .ri ha-icon{color:#5b636c}

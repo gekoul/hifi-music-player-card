@@ -61,6 +61,8 @@
   "queued_on": "Añadido en {output}: {title}",
   "cant_play": "{output} no puede reproducir «{title}»: {error}",
   "browser_cant": "Este elemento no se puede reproducir en el navegador",
+  "service_cant_browser": "{service} no se puede reproducir en este navegador. Elige un altavoz.",
+  "my_library": "Mi biblioteca",
   "load_more": "Cargar más…",
   "pinned": "Fijados",
   "folders": "Carpetas",
