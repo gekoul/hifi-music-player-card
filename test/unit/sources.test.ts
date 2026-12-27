@@ -21,7 +21,7 @@ describe('service names', () => {
     ['some_new_service', 'Some new service'], ['constructor', 'Constructor']])('%s is shown as %s', (id, n) => expect(serviceName(id)).toBe(n));
 });
 describe('refresh_minutes', () => {
-  it.each([[undefined, 60], [null, 60], ['', 60], ['abc', 60], [NaN, 60], [0, 0], ['0', 0], [-5, 0], [15, 15], ['30', 30], [5000, 1440], [Infinity, 60]])(
+  it.each([[undefined, 60], [null, 60], ['', 60], ['abc', 60], [NaN, 60], [0, 0], ['0', 0], [-5, 0], [0.1, 1], [15, 15], ['30', 30], [5000, 1440], [Infinity, 60]])(
     '%s is %s', (v, n) => expect(refreshMinutes(v)).toBe(n));
 });
 describe('merging the rows of Sources', () => {

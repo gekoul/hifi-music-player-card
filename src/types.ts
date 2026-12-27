@@ -81,6 +81,8 @@ export interface LibraryConfig {
   view?: 'columns' | 'list';
   audio_only?: boolean;
   cache_hours?: number;
+  /** minutes between checks for new sources while the library is open (60; 0 = no timer) */
+  refresh_minutes?: number;
 }
 
 export interface CardConfig {

@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.16.0 — 2026-12-27
+
+**Search tells you where the music comes from, and new sources appear by themselves.**
+
+Search:
+
+- Every result has a small tag with its source: Tidal, Spotify, Radio Browser, Jellyfin, your folders, or **My library** for what you have saved in Music Assistant. On phones and narrow cards the source is on the second line.
+- When the results come from more than one place, buttons above them show one source at a time. Playing a song then queues only the songs you see.
+- The same tags and buttons are there when you look up a song you kept from the radio.
+- A song from a streaming service can't play on This browser. The card now says so by name: "Tidal can't play in this browser. Choose a speaker."
+
+Sources:
+
+- The list of sources keeps itself up to date. Until now a new one could take up to 12 hours to appear, and a tablet on the wall didn't see it before the page was loaded again.
+- The card checks when you open the library or come back to the page after more than 5 minutes, and every 60 minutes while the library is open. Set your own time in the editor (**Check for new sources every**), or with `library.refresh_minutes`; `0` turns the timer off.
+- What you have open and selected stays as it is, and a source that is slow to answer is not removed.
+
+Fixes:
+
+- In light mode, the small buttons in the library (Play all, Shuffle, and Recent, Week and Month in History) are dark enough to read.
+- In the Helm theme, the text of a pressed button in the library can be read.
+
 ## 1.15.1 — 2026-12-26
 
 Fixes:

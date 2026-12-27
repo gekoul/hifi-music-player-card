@@ -109,7 +109,6 @@ for (const mode of ['dark', 'light']) for (const theme of ['streamer', 'console'
     if (mode === 'light') await page.evaluate(() => { document.body.style.background = '#f4f5f7'; });
     await openLibrary(page);
     await search(page);
-    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/${theme}-${mode}.png`, fullPage: true });
     const low = await lib<string[]>(page, `(L) => {
       const cv = document.createElement('canvas'); cv.width = cv.height = 1; const g = cv.getContext('2d', { willReadFrequently: true });
       const rgb = (c, over) => { g.clearRect(0, 0, 1, 1); if (over) { g.fillStyle = over; g.fillRect(0, 0, 1, 1); } g.fillStyle = c; g.fillRect(0, 0, 1, 1); return [...g.getImageData(0, 0, 1, 1).data]; };

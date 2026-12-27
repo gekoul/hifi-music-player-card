@@ -1040,6 +1040,9 @@ export class HifiMusicPlayerCard extends LitElement {
     if (ch.size !== 1 || !ch.has('hass')) return true;
     const old = ch.get('hass') as HomeAssistant | undefined, h = this.hass;
     if (!old || !h || old.language !== h.language || old.locale?.language !== h.locale?.language || old.themes?.darkMode !== h.themes?.darkMode) return true;
+    // what the library looks for sources in: Home Assistant started or connected again, integrations added or removed
+    const a = old as any, b = h as any;
+    if (a.connected !== b.connected || a.config?.state !== b.config?.state || a.services !== b.services || a.entities !== b.entities) return true;
     const ids = this._outputs.map((o) => o.entity).filter(Boolean) as string[];
     if (this._config.output_helper) ids.push(this._config.output_helper);
     ids.push(...this._twins());

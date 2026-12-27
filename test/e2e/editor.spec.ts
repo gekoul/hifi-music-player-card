@@ -72,3 +72,20 @@ test('the music service for mixes on an Echo: Spotify writes nothing, another on
   await pick('SPOTIFY');
   expect(await page.evaluate(() => 'alexa_music' in (window as any).edCfg)).toBe(false);
 });
+
+test('the check for new sources: 60 minutes shown, and only another number is written', async ({ page }) => {
+  await editor(page, { library: { height: 500 } });
+  await q(page, `[...R.querySelectorAll('.seg button')].find((b) => b.textContent.includes('All settings')).click()`);
+  await expect.poll(() => q(page, `R.querySelectorAll('.tabs button').length`)).toBe(5);
+  await q(page, `[...R.querySelectorAll('.tabs button')].find((b) => /library|media/i.test(b.textContent)).click()`);
+  await page.waitForTimeout(100);
+  const form = `[...R.querySelectorAll('ha-form')].find((f) => f.schema?.some((s) => s.name === 'refresh_minutes'))`;
+  expect(await q(page, `${form}.data.refresh_minutes`)).toBe(60);
+  const set = (v: string) => q(page, `(() => { const f = ${form}; f.dispatchEvent(new CustomEvent('value-changed', { detail: { value: { ...f.data, ${v} } } })); })()`);
+  await set('height: 450');
+  await expect.poll(() => page.evaluate(() => (window as any).edCfg.library)).toEqual({ height: 450 });
+  await set('refresh_minutes: 0');
+  await expect.poll(() => page.evaluate(() => (window as any).edCfg.library)).toEqual({ height: 450, refresh_minutes: 0 });
+  await set('refresh_minutes: 60');
+  await expect.poll(() => page.evaluate(() => (window as any).edCfg.library)).toEqual({ height: 450 });
+});

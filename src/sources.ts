@@ -24,10 +24,10 @@ export function serviceName(id: string): string {
   return NAMES.get(id) || s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-/** `library.refresh_minutes`: 60 unless set, 0 = no timer. */
+/** `library.refresh_minutes`: 60 unless set, 0 = no timer, else from 1 minute to a day. */
 export function refreshMinutes(v: unknown): number {
   const n = v === null || v === '' ? NaN : Number(v);
-  return Number.isFinite(n) ? Math.min(1440, Math.max(0, n)) : 60;
+  return Number.isFinite(n) ? (n > 0 ? Math.min(1440, Math.max(1, n)) : 0) : 60;
 }
 
 interface Row { kind?: string; src?: string; id?: string; jk?: string; entity?: string; t: string }
