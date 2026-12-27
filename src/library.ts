@@ -227,7 +227,7 @@ export class HifiLibrary extends LitElement {
     // follow when the track changes, and once the columns have loaded (after opening, or coming back to the page)
     if (ch.has('now') || ch.has('_cols') || ch.has('_open')) this._followNow();
     if (ch.has('now') || ch.has('output')) this._refreshQueue();
-    if (ch.has('now') || ch.has('output') || (ch.has('hass') && this._pending?.watch)) this._confirm();
+    if (ch.has('now') || ch.has('output') || (ch.has('hass') && this._pending)) this._confirm();
   }
 
   private _open = false;
@@ -1476,12 +1476,13 @@ export class HifiLibrary extends LitElement {
     if (!enqueue) this._playGen++;   // stops a folder that is still being queued
     const name = this.outName, mix = order === 'shuffle';
     const echo = !out.browser && isEcho(this.hass, out.entity);
+    const was = this._was();   // before the request: a quick speaker plays before Home Assistant answers it
     // speakers that shuffle by themselves: set it before playing a whole list
     const setShuffle = async (on: boolean) => {
       if (order && !out.browser && this.caps?.shuffle) await this.hass!.callService('media_player', 'shuffle_set', { entity_id: out.entity, shuffle: on }).catch(() => {});
     };
     try {
-      if (it.src === 'jh') { await this._playJH(it, enqueue, col, order); return; }
+      if (it.src === 'jh') { await this._playJH(it, enqueue, col, order, was); return; }
       if (out.browser && it.src === 'ma' && it.ctype === 'radio') { await this._playRadio(it); return; }
       if (out.browser) {
         const sv = it.src === 'ma' ? serviceOf(it.id) : 'library';
@@ -1543,7 +1544,7 @@ export class HifiLibrary extends LitElement {
         });
       }
       if (enqueue) this._say(t('queued_on', { output: name, title: it.t }), true);
-      else this._sent(it.t, mix);
+      else this._sent(it.t, mix, was);
     } catch (e: any) {
       // an Echo that refuses Music Assistant: no Alexa skill. Remember it and ask Alexa for a station
       if (echo && !e?.echo && refused(e)) {
@@ -1600,7 +1601,7 @@ export class HifiLibrary extends LitElement {
       type = this.alexaMusic;
     }
     // what plays now is read before the request, so the answer can't be missed
-    this._sent(it.t, false, name, twin.entity, what);
+    this._sent(it.t, false, { key: this._heard(twin.entity) }, name, twin.entity, what);
     const p = this._pending!;
     p.phrase = phrase;
     try {
@@ -1685,7 +1686,7 @@ export class HifiLibrary extends LitElement {
       this._say(t('cant_play', { output: this.outName, title, error: String(e?.message || e) }), false);
     }
   }
-  private async _playJH(it: Item, enqueue: 'next' | 'add' | undefined, col?: Col, order?: 'shuffle' | 'inorder') {
+  private async _playJH(it: Item, enqueue: 'next' | 'add' | undefined, col?: Col, order?: 'shuffle' | 'inorder', was = this._was()) {
     const out = this.output!, t = this.t, name = this.outName, mix = order === 'shuffle';
     let tracks: Item[] = [], start = 0;
     if (it.jk === 'track') {
@@ -1715,7 +1716,7 @@ export class HifiLibrary extends LitElement {
       if (mix && it.jk !== 'playlist' && !this.caps?.shuffle) { this._say(t('no_shuffle', { output: name }), false); return; }
     }
     if (out.browser) this._say(t(mix ? 'shuffling_on' : 'playing_on', { output: name, title: it.t }), true);
-    else this._sent(it.t, mix);
+    else this._sent(it.t, mix, was);
   }
   /**
    * Music Assistant radio on "This browser": Music Assistant only streams to its own players,
@@ -1764,7 +1765,7 @@ export class HifiLibrary extends LitElement {
    * A speaker was asked to play: say "Sent to …" now, and "Playing on …" once the speaker reports it plays.
    * If nothing changes on the speaker for a while, say so (the command was accepted but nothing started).
    */
-  private _pending?: { title: string; before: string; out: string; name: string; mix: boolean; tm: number; watch?: string; ask?: 'station' | 'mix'; again?: boolean; settle?: number; heard?: string; phrase?: string };
+  private _pending?: { title: string; before: string; since?: string; late?: boolean; out: string; name: string; mix: boolean; tm: number; watch?: string; ask?: 'station' | 'mix'; again?: boolean; settle?: number; heard?: string; phrase?: string };
   /** What an Echo plays, as Alexa reports it ('' when it doesn't play). */
   private _heard(id: string) {
     const st = this.hass?.states[id], a = st?.attributes;
@@ -1775,10 +1776,13 @@ export class HifiLibrary extends LitElement {
     if (p) { clearTimeout(p.tm); clearTimeout(p.settle); }
     this._pending = undefined; this._phaseOut(null);
   }
-  /** `watch`: an Echo's own player, asked for `ask` by name: what it reports then is checked against `title`. */
-  private _sent(title: string, mix: boolean, name = this.outName, watch?: string, ask?: 'station' | 'mix') {
-    const n = this.now;
-    const before = watch ? this._heard(watch) : n ? `${n.id || ''}|${n.title || ''}` : '';
+  /** What the speaker plays, and since when it is in its state: read before a request, to tell its answer from what was on already. */
+  private _was() {
+    const n = this.now, e = this.output?.entity;
+    return { key: n ? `${n.id || ''}|${n.title || ''}` : '', since: e ? this.hass?.states[e]?.last_changed : undefined };
+  }
+  /** `was`: _was() from before the request. `watch`: an Echo's own player, asked for `ask` by name: what it reports then is checked against `title`. */
+  private _sent(title: string, mix: boolean, was: { key: string; since?: string }, name = this.outName, watch?: string, ask?: 'station' | 'mix') {
     if (this._pending) { clearTimeout(this._pending.tm); clearTimeout(this._pending.settle); }
     const tm = window.setTimeout(() => {
       const p = this._pending;
@@ -1786,12 +1790,14 @@ export class HifiLibrary extends LitElement {
       // the station that was asked for was already playing
       if (p.watch && this._isAsked(p.watch, title)) { this._drop(); this._say(this.t('playing_on', { output: name, title }), true); return; }
       clearTimeout(p.settle);
-      this._pending = undefined;
+      // a speaker can still start after this: the message goes away then
+      if (p.watch) this._pending = undefined; else p.late = true;
       this._phaseOut({ kind: 'failed', t0: Date.now(), title, cause: 'speaker', detail: ask === 'station' ? this.t('echo_maybe') : undefined });
     }, 20000);
-    this._pending = { title, before, out: this.output?.id || '', name, mix, tm, watch, ask };
+    this._pending = { title, before: was.key, since: was.since, out: this.output?.id || '', name, mix, tm, watch, ask };
     this._phaseOut({ kind: 'connecting', t0: Date.now(), title });
     this._say(this.t('sent_to', { output: name, title }), true);
+    if (!watch) this._confirm();   // it may play already
   }
   /** Does the Echo play the station that was asked for? (its name can be in either line) */
   private _isAsked(id: string, title: string) { return this._heard(id).split('|').some((x) => !!x && sameStation(title, x, this._pending?.phrase)); }
@@ -1822,10 +1828,12 @@ export class HifiLibrary extends LitElement {
     if (this.output?.id !== p.out) { this._drop(); return; }
     if (p.watch) { this._confirmEcho(p); return; }
     if (!n) return;
-    const key = `${n.id || ''}|${n.title || ''}`;
-    if (key === p.before && normTitle(n.title) !== normTitle(p.title)) return;
+    // the same music as before the request counts when it was asked for by that title, or when the speaker started it again
+    // (a station asked for while it is on: its title is the song on air)
+    const { key, since } = this._was(), again = !!since && since !== p.since && this.hass?.states[this.output!.entity!]?.state === 'playing';
+    if (key === p.before && !again && normTitle(n.title) !== normTitle(p.title)) return;
     this._drop();
-    this._say(this.t(p.mix ? 'shuffling_on' : 'playing_on', { output: p.name, title: n.title || p.title }), true);
+    if (!p.late) this._say(this.t(p.mix ? 'shuffling_on' : 'playing_on', { output: p.name, title: n.title || p.title }), true);
   }
   private _say(text: string, ok: boolean) {
     this._toast = { text, ok };

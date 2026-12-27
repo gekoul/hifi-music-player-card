@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.16.1 — 2026-12-27
+
+Fixes for speakers:
+
+- The card no longer says that a speaker "didn't start" a station or a song while it is playing. This happened when the speaker started before Home Assistant had answered the card, and when you chose the station that was already on.
+- When a speaker needs more than 20 seconds to start, the message goes away by itself once the music plays.
+
 ## 1.16.0 — 2026-12-27
 
 **Search tells you where the music comes from, and new sources appear by themselves.**
