@@ -218,6 +218,7 @@ YAML reference. All of it is also in the editor.
 | `library.view` | `columns` | `columns` or `list` (phones always use list) |
 | `library.audio_only` | `true` | Hide video and image files |
 | `library.cache_hours` | `12` | How long folder listings are cached in the browser |
+| `library.refresh_minutes` | `60` | Minutes between checks for new sources while the library is open (`0`: no timer, see [How it finds your music](#how-it-finds-your-music)) |
 
 ## Using the media browser
 
@@ -236,7 +237,7 @@ YAML reference. All of it is also in the editor.
 - Hover a row for **▶** (play), **⤵** (play next) and **+** (add to queue). Play next and the queue appear when the player supports them. On touch screens ▶ is always shown, also on album and folder rows, so they play without opening them.
 - **Play all** and **Shuffle** above a list play the whole folder, album or playlist, in order or shuffled. On players that shuffle by themselves, and on This browser, Shuffle turns the player's shuffle on and Play all turns it off, so the player's Shuffle key shows which one is playing.
 - The track that is playing is highlighted with a small equaliser, and the browser follows it when the next track starts.
-- **Search** looks in Music Assistant, Jellyfin, Radio Browser stations and the folders already opened.
+- **Search** looks in Music Assistant, Jellyfin, Radio Browser stations and the folders already opened. A small tag on each result says where it comes from (Tidal, Spotify, Radio Browser, My library…), and with results from more than one place, buttons above them show one at a time. They filter what the search found: Music Assistant gives up to 12 results of each kind from all its services together. **My library** is what is saved in Music Assistant, from any service: Home Assistant doesn't say which.
 - On speakers the card first says **Sent to …**, then **Playing on …** once the speaker reports the new track. If nothing starts within 20 seconds, it says so.
 - Keyboard: arrow keys move between rows and columns, Enter plays. On the player, Tab goes theme menu → seek bar (← → to skip, Home / End) → transport → volume (arrow keys) → outputs → media browser.
 - **Wall-tablet mode** (`wall_mode: 2`, for example): after that many minutes without a touch anywhere on the page, while music plays, the card shows a full-screen now-playing view for a tablet on the wall: the artwork in the middle, title and artist, the player's name, a clock, and big keys for volume, previous, play/pause and next. The keys act and the view stays; a tap anywhere else (or Escape) closes it, and it comes back after another wait. It closes on its own when the player stops. It is the same for every theme; in light mode it uses your Home Assistant theme's colours.
@@ -264,6 +265,8 @@ The drawer looks at what your Home Assistant already has and lists only music. N
 3. **Music Assistant**: favourites, recently added, artists, albums, playlists and radio stations.
 4. **JellyHA**: your Jellyfin music as its real folder tree, plus playlists.
 5. **On this player**: the selected output's own content, such as WiiM or Sonos presets, favourites and queue. It changes with the output.
+
+The list keeps itself up to date: when you open the library, or come back to the page, after more than 5 minutes, and every `library.refresh_minutes` (60) while the library is open and the page is visible. A source you add or remove in Home Assistant appears or goes by itself, and what you have open stays open. A source that doesn't answer stays in the list.
 
 Use `library.sources` to limit the list, by the keys above (`folders`, `music_assistant`, `jellyfin`, `radio`, `dlna`) or by any integration name (`plex`, `sonos`, `kodi`, …).
 

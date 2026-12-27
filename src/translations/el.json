@@ -61,6 +61,8 @@
   "queued_on": "Προστέθηκε σε {output}: {title}",
   "cant_play": "Το {output} δεν μπορεί να παίξει «{title}»: {error}",
   "browser_cant": "Αυτό δεν παίζει στον browser",
+  "service_cant_browser": "Το {service} δεν παίζει σε αυτόν τον browser. Διάλεξε ένα ηχείο.",
+  "my_library": "Η βιβλιοθήκη μου",
   "load_more": "Περισσότερα…",
   "pinned": "Αγαπημένοι φάκελοι",
   "folders": "Φάκελοι",

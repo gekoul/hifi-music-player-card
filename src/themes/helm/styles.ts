@@ -103,7 +103,7 @@ export const libStyles = css`
 .lib.helm .ct,.lib.helm .hd{color:#cc99ff;letter-spacing:.14em}
 .lib.helm .rn{color:#ffcc99;font-size:14px;letter-spacing:.04em}
 .lib.helm .r.sel{background:linear-gradient(90deg,rgba(255,156,58,.25),transparent);border-left-color:#ff9c3a}
-.lib.helm .pa{border-color:#ff9c3a;color:#ff9c3a}
+.lib.helm .pa{border-color:#ff9c3a}.lib.helm .pa:not(:hover,[aria-pressed="true"]){color:#ff9c3a}
 .lib.helm .acts{background:linear-gradient(90deg,transparent,#000 16px)}
 .lib.helm .rp,.lib.helm .rq{background:#000}
 .lib.lt.helm{background:#f3eee6}

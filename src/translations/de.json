@@ -61,6 +61,8 @@
   "queued_on": "Auf {output} hinzugefügt: {title}",
   "cant_play": "{output} kann „{title}“ nicht abspielen: {error}",
   "browser_cant": "Dieser Eintrag kann nicht im Browser abgespielt werden",
+  "service_cant_browser": "{service} kann in diesem Browser nicht abgespielt werden. Wähle einen Lautsprecher.",
+  "my_library": "Meine Mediathek",
   "load_more": "Mehr laden…",
   "pinned": "Angeheftet",
   "folders": "Ordner",

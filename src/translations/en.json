@@ -61,6 +61,8 @@
   "queued_on": "Added on {output}: {title}",
   "cant_play": "{output} can't play \"{title}\": {error}",
   "browser_cant": "This item can't play in the browser",
+  "service_cant_browser": "{service} can't play in this browser. Choose a speaker.",
+  "my_library": "My library",
   "load_more": "Load more…",
   "pinned": "Pinned",
   "folders": "Folders",

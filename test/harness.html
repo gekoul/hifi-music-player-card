@@ -50,6 +50,7 @@ const tree = {
   'media-source://radio_browser': { title: 'Radio Browser', children: [node('Greece', 'media-source://radio_browser/country/GR', 'directory', true, false)] },
   'ms/ds': { title: 'Dire Straits', children: [node('01 Money for Nothing.mp3', 'ms/ds/1', 'music', false, true), node('02 Walk of Life.mp3', 'ms/ds/2', 'music', false, true), node('03 So Far Away.mp3', 'ms/ds/3', 'music', false, true)] },
 };
+window.tree = tree; window.treeNode = node;
 window.calls = [];
 const devices = {};
 if (q.has('group')) {
@@ -100,6 +101,8 @@ const hass = {
       return { title: 'Greece', children: [node('Rock FM 96.9', 'media-source://radio_browser/rb-rock', 'music', false, true, { thumbnail: 'https://img.example/rockfm969logo.png' }), node('Classic Rock', 'media-source://radio_browser/rb-classic', 'music', false, true)] };
     }
     window.calls.push(['ws', m.type, m]);
+    // window.wsHook(m): a test's own answer (or error); undefined: the usual one
+    if (window.wsHook) { const r = await window.wsHook(m); if (r !== undefined) return r; }
     if (m.type === 'media_source/browse_media') { const n = tree[m.media_content_id]; if (!n) throw new Error('not found'); return { ...n, media_content_id: m.media_content_id, media_class: 'directory', can_expand: true, can_play: false }; }
     if (m.type === 'media_player/browse_media') {
       if (m.entity_id === 'media_player.plex_office' && m.media_content_id === 'plex://album/1') return { title: 'Abbey Road', children: [node('Come Together', 'plex://track/1', 'track', false, true)] };

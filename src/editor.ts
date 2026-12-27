@@ -19,7 +19,7 @@ const LABELS: Record<string, string> = {
   enabled: 'Show the media browser', sources: 'Sources (empty = all found)', start: 'Start folder (media-source path)', open: 'Drawer on load', height: 'Drawer height (px)',
   alexa_fallback: 'Echo speakers without Music Assistant\'s Alexa skill: play stations and mixes through Alexa',
   alexa_music: 'Music service for mixes on an Echo (linked in the Alexa app; you can type another one\'s id, such as DEEZER)',
-  view: 'View', audio_only: 'Hide video and image files', cache_hours: 'Cache the folder tree for (hours)',
+  view: 'View', audio_only: 'Hide video and image files', cache_hours: 'Cache the folder tree for (hours)', refresh_minutes: 'Check for new sources every (minutes; 0 = no timer)',
   theme: 'Theme', themes: 'Pinned themes, at the top of the theme menu (none ticked = the eight built-in)', theme_switch: 'Show the theme menu', theme_gallery: 'Offer every theme (All themes… in the menu)', remember_theme: 'Remember the theme per browser', mode: 'Colours (all themes)', accent: 'Accent colour (hex)',
   brand: 'Brand text (Console, top left)', model: 'Model text (Console, top right)', background: 'Background', fonts: 'Fonts', placeholder_art: 'Placeholder artwork URL',
   layout: 'Layout', max_height: 'Maximum height (px)', idle_text: 'Text when nothing plays', wall_mode: 'Wall tablet: full-screen view after minutes without a touch (0 = off)',
@@ -173,7 +173,7 @@ export class HifiMusicPlayerCardEditor extends LitElement {
   }
   private _library() {
     const l = this._config.library;
-    const on = l !== false, data = { enabled: on, ...(typeof l === 'object' ? l : {}) } as Record<string, any>;
+    const on = l !== false, data = { enabled: on, refresh_minutes: 60, ...(typeof l === 'object' ? l : {}) } as Record<string, any>;
     const srcs = Array.isArray(data.sources) ? data.sources : [];
     return html`${this._form({ ...data, sources: srcs }, [
       { name: 'enabled', selector: { boolean: {} } },
@@ -187,12 +187,13 @@ export class HifiMusicPlayerCardEditor extends LitElement {
         { name: 'height', selector: { number: { min: 200, max: 1200, step: 10, mode: 'box' } } },
         { name: 'audio_only', selector: { boolean: {} } },
         { name: 'cache_hours', selector: { number: { min: 0, max: 168, mode: 'box' } } },
+        { name: 'refresh_minutes', selector: { number: { min: 0, max: 1440, mode: 'box' } } },
       ] : []),
     ], (v) => {
       const { enabled, ...rest } = v;
       if (!enabled) { this._set(['library'], false); return; }
       const clean: Record<string, any> = {};
-      for (const [k, x] of Object.entries(rest)) if (x !== undefined && x !== '' && !(Array.isArray(x) && !x.length)) clean[k] = x;
+      for (const [k, x] of Object.entries(rest)) if (!(k === 'refresh_minutes' && x === 60) && x !== undefined && x !== '' && !(Array.isArray(x) && !x.length)) clean[k] = x;
       this._set(['library'], Object.keys(clean).length ? clean : undefined);
     })}
     ${on ? this._folders() : nothing}

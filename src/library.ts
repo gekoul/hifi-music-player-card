@@ -12,6 +12,7 @@ import { formatBadges, fromJellyHA, fromPath, type AudioFormat } from './quality
 import { THEMES } from './themes/registry';
 import { adoptCss, codeOf } from './themes/loader';
 import { needsFresh } from './signed';
+import { mergeRows, refreshMinutes, serviceName, serviceOf, sourceOf } from './sources';
 import { StationStore, findStation, initials, isOn, isStation, listed, stationKey, type SEntry } from './stations';
 import {
   LIKED_KEY, PAPERS, TAPES_KEY, UserList, addToTape, canPlay, deleteTape, isLiked, moveInTape, newTape, normTitle, removeFromTape, renameTape, runChanged, runOf, sameTrack, setPaper, setRun,
@@ -49,6 +50,10 @@ interface Item {
   albumId?: string;   // JellyHA album of a track: fresh addresses are fetched per album
   album?: string;
   fmt?: AudioFormat;
+  /** a search result: the service it comes from (sources.ts) */
+  sv?: string;
+  /** a row of Sources that Home Assistant decides: the part of `_collect` it comes from */
+  from?: string;
   /** the selected speaker's own content (On this player: presets, favourites): plays on that speaker only */
   dev?: boolean;
 }
@@ -84,6 +89,8 @@ interface Col {
   tapes?: boolean;
   /** a mixtape's column: its id */
   tape?: string;
+  /** search results: only those of this service are shown */
+  flt?: string;
 }
 interface BrowseNode {
   title: string;
@@ -133,6 +140,10 @@ const RB_COUNTRIES: Map<string, Promise<any[]>> = (window as any).__hifiRbCountr
 const NAV: Map<string, Col[]> = (window as any).__hifiLibNav || ((window as any).__hifiLibNav = new Map());
 /** A song as written on a cover: a file's name without its ending and track number. */
 const coverTitle = (s: string) => s.replace(/^(?:\d{1,3}[\s.\-_)]+)?(.+)\.(mp3|flac|m4a|aac|ogg|opus|wav|wma|alac|aiff?)$/i, '$1');
+/** Sources are asked for again when the library is opened or shown after this long (ms). */
+const STALE = 5 * 60e3;
+/** An answer, or an error when it takes too long. */
+const inTime = <T>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 const START_NAMES = /^(multimedia|music|μουσική|musik|musique|música)$/i;
 
 export class HifiLibrary extends LitElement {
@@ -238,11 +249,15 @@ export class HifiLibrary extends LitElement {
     window.addEventListener('hifi-liked-sync', this._onLkSync);
     window.addEventListener('hifi-tapes-sync', this._onTpSync);
     window.addEventListener('hifi-songs-sync', this._onSgSync);
+    document.addEventListener('visibilitychange', this._onSeen);
+    this._onSeen();
   }
   override disconnectedCallback() {
     super.disconnectedCallback(); this._ro?.disconnect();
     window.removeEventListener('hifi-stations-sync', this._onStSync); window.removeEventListener('hifi-liked-sync', this._onLkSync); window.removeEventListener('hifi-tapes-sync', this._onTpSync);
     window.removeEventListener('hifi-songs-sync', this._onSgSync);
+    document.removeEventListener('visibilitychange', this._onSeen);
+    clearTimeout(this._tick);
   }
   /** A fresh address for a saved browser-player track whose address was refused (folder or Jellyfin item). */
   async lookUp(ref: NonNullable<Track['ref']>): Promise<string | undefined> {
@@ -284,7 +299,7 @@ export class HifiLibrary extends LitElement {
   private _toggle() {
     this._open = !this._open;
     LS.set(this.storeKey + ':open', this._open ? '1' : '0');
-    if (this._open && !this._inited) this._init();
+    if (this._open && !this._inited) this._init(); else void this._check();
   }
 
   // ── helpers ──
@@ -358,7 +373,7 @@ export class HifiLibrary extends LitElement {
    * One entity per integration is probed; an integration is kept when its root lists something
    * other than apps, TV inputs or Home Assistant's own media sources (which are listed already).
    */
-  private async _playerLibraries(msDomains: Set<string>, jh: boolean): Promise<Item[]> {
+  private async _playerLibraries(msDomains: Set<string>, jh: boolean, old: Item[]): Promise<Item[]> {
     const SKIP = new Set(['music_assistant', 'browser_mod', 'group', 'universal', 'media_extractor']);
     if (jh) SKIP.add('jellyha');
     const byPlatform = new Map<string, string[]>();
@@ -373,16 +388,17 @@ export class HifiLibrary extends LitElement {
     for (const [p, l] of [...byPlatform]) if (!SERVER_LIBS.has(p) && l.length > 1) byPlatform.delete(p);
     const NOT_LIB = new Set(['app', 'channel', 'url', 'game', 'video', 'movie', 'tv_show', 'image']);
     const probe = async (platform: string, ents: string[]): Promise<Item | null> => {
+      const from = `p:${platform}`;
       const order = [...ents].sort((a, b) => Number(this.hass!.states[a]?.state === 'unavailable') - Number(this.hass!.states[b]?.state === 'unavailable'));
       for (const ent of order.slice(0, 2)) {
         try {
-          const n = await Promise.race([this._browseEntity(ent), new Promise<never>((_, rej) => setTimeout(() => rej(new Error('timeout')), 5000))]);
+          const n = await inTime(this._browseEntity(ent), 5000);
           const kids = (n.children || []).filter((c) => !c.media_content_id.startsWith('media-source://') && !NOT_LIB.has(c.media_class) && this._audioOnly(c));
           if (!kids.length) return null;
-          return { src: 'pb', entity: ent, t: PLATFORM_NAME[platform] || platform.replace(/_/g, ' ').replace(/\b\w/g, (m) => m.toLocaleUpperCase('el')), ic: PLATFORM_ICON[platform] || 'mdi:library-shelves', nav: true };
+          return { from, src: 'pb', entity: ent, t: PLATFORM_NAME[platform] || platform.replace(/_/g, ' ').replace(/\b\w/g, (m) => m.toLocaleUpperCase('el')), ic: PLATFORM_ICON[platform] || 'mdi:library-shelves', nav: true };
         } catch { /* try the next entity */ }
       }
-      return null;
+      return old.find((x) => x.from === from) || null;   // no answer: as it was
     };
     const found = await Promise.all([...byPlatform.entries()].map(([p, e]) => probe(p, e)));
     return found.filter((x): x is Item => !!x).sort((a, b) => a.t.localeCompare(b.t));
@@ -450,7 +466,7 @@ export class HifiLibrary extends LitElement {
     const o = this.output;
     if (!this._cols.length || !o || this._hereFor === o.id) return;
     this._hereFor = o.id;
-    const root = this._cols[0];
+    let root = this._cols[0];
     const drop = () => { root.items = root.items.filter((x) => !(x as any).here); };
     if (o.browser || o.ma || !o.entity) { drop(); this._cols = [...this._cols]; return; }
     const st = this.hass!.states[o.entity];
@@ -460,7 +476,8 @@ export class HifiLibrary extends LitElement {
       const n = await this._browseEntity(o.entity);
       ok = (n.children || []).some((c) => !c.media_content_id.startsWith('media-source://') && !['app', 'game', 'url'].includes(c.media_class) && this._audioOnly(c));
     } catch { ok = false; }
-    if (this._hereFor !== o.id) return;
+    if (this._hereFor !== o.id || !this._cols.length) return;
+    root = this._cols[0];   // it may be another one by now
     const before = root.items.length, selItem = root.sel !== undefined ? root.items[root.sel] : undefined;
     const wasHere = !!(selItem as any)?.here;
     drop();
@@ -513,8 +530,10 @@ export class HifiLibrary extends LitElement {
     return (this._jhRoot = root);
   }
 
-  private async _maEntryId(): Promise<string | null> {
-    if (this._maEntry !== undefined) return this._maEntry;
+  /** Music Assistant's config entry; `fresh`: asked again, and the known one stays when there is no answer. */
+  private async _maEntryId(fresh = false): Promise<string | null> {
+    if (this._maEntry !== undefined && !fresh) return this._maEntry;
+    const was = this._maEntry ?? null;
     const ents = Object.values(this.hass!.entities || {}).filter((e) => e.platform === 'music_assistant' && e.entity_id.startsWith('media_player.'));
     this._maBrowse = ents[0]?.entity_id;
     if (!ents.length) return (this._maEntry = null);
@@ -522,7 +541,7 @@ export class HifiLibrary extends LitElement {
       const r = await this._ws<any[]>({ type: 'config_entries/get', domain: 'music_assistant' });
       this._maEntry = r?.find((e) => e.state === 'loaded')?.entry_id || r?.[0]?.entry_id || null;
     } catch {
-      try { const r = await this._ws<any>({ type: 'config/entity_registry/get', entity_id: ents[0].entity_id }); this._maEntry = r?.config_entry_id || null; } catch { this._maEntry = null; }
+      try { const r = await this._ws<any>({ type: 'config/entity_registry/get', entity_id: ents[0].entity_id }); this._maEntry = r?.config_entry_id || was; } catch { this._maEntry = was; }
     }
     return this._maEntry ?? null;
   }
@@ -1030,8 +1049,13 @@ export class HifiLibrary extends LitElement {
   private _hasRB = false;
   private _initGen = 0;
   private async _init() {
-    this._inited = true;
-    const gen = ++this._initGen;
+    this._inited = true; this._ready = false;
+    const gen = ++this._initGen, up = this._haUp();
+    try { await this._build(gen); } finally {
+      if (gen === this._initGen) { this._ready = true; this._checked = up ? MEM.get('media-source://')?.t ?? Date.now() : 0; void this._check(); }
+    }
+  }
+  private async _build(gen: number) {
     this._acted = false;
     // coming back to the page: show the columns the browser had, while the sources are found again
     const back = (NAV.get(this.storeKey) || []).filter((c) => !c.loading);
@@ -1055,56 +1079,10 @@ export class HifiLibrary extends LitElement {
       pins.forEach((p) => items.push({ src: 'ms', id: p.path, t: p.name || p.path.split('/').pop() || p.path, ic: 'mdi:folder-star', nav: true, play: true, mclass: 'directory' }));
     }
     if (!this._acted) this._cols = [{ title: this.t('sources'), items: [...items, { kind: 'msg', t: this.t('loading') }] }];
-    let root: BrowseNode | null = null;
-    try { root = await this._browseMS('media-source://'); } catch { root = null; }
-    // every top-level source has media_class "app": filter by source id only
-    const kids = (root?.children || []).filter((n) => !NOT_MUSIC_SOURCE.test(n.media_content_id));
-    // Local media: list its folders directly
-    const local = kids.find((n) => SOURCE_KEYS.folders.test(n.media_content_id));
-    let startItem: Item | undefined;
-    if (local && this._want('folders')) {
-      try {
-        const ln = await this._browseMS(local.media_content_id);
-        let dirs = (ln.children || []).filter((n) => this._audioOnly(n));
-        // a single media dir: show what is inside it
-        if (dirs.length === 1 && dirs[0].can_expand) { const inner = await this._browseMS(dirs[0].media_content_id); dirs = (inner.children || []).filter((n) => this._audioOnly(n)); }
-        if (dirs.length) {
-          items.push({ kind: 'head', t: this.t('folders') });
-          dirs.forEach((n) => { const it = this._msItem(n); items.push(it); if (!startItem && START_NAMES.test(it.t)) startItem = it; });
-        }
-      } catch { /* no local media */ }
-    }
-    // Music Assistant library
-    if (this._want('music_assistant') && await this._maEntryId()) {
-      items.push({ kind: 'head', t: this.t('ma_library') });
-      ([['fav', 'mdi:heart', 'favourites'], ['recent', 'mdi:new-box', 'recent'], ['artist', 'mdi:account-music', 'artists'], ['album', 'mdi:album', 'albums'],
-        ['playlist', 'mdi:playlist-music', 'playlists'], ['radio', 'mdi:radio', 'radio_ma']] as const)
-        .forEach(([k, ic, l]) => items.push({ src: 'sec', id: k, t: this.t(l), ic, nav: true }));
-    }
-    // Other libraries (Jellyfin, DLNA servers, Radio Browser, Plex, …)
-    const others = kids.filter((n) => !SOURCE_KEYS.folders.test(n.media_content_id)).filter((n) => {
-      const k = Object.entries(SOURCE_KEYS).find(([, re]) => re.test(n.media_content_id))?.[0];
-      const dom = n.media_content_id.replace('media-source://', '').split('/')[0];
-      return (k && this._want(k)) || this._want(dom) || (this.cfg.sources !== 'auto' && !!this.cfg.sources?.includes(n.media_content_id));
-    });
-    const jhOn = this._want('jellyfin') && this._hasJH();
-    const msDomains = new Set(others.map((n) => n.media_content_id.replace('media-source://', '').split('/')[0]));
-    this._hasRB = kids.some((n) => SOURCE_KEYS.radio.test(n.media_content_id));
-    const jh = jhOn;
-    // JellyHA's own media source duplicates "Jellyfin · Folders": leave it out when the folders are there
-    if (jh) others.splice(0, others.length, ...others.filter((n) => !/^media-source:\/\/jellyha(\/|$)/.test(n.media_content_id)));
-    // libraries reached through an integration's players (Plex, Sonos, Kodi, Squeezebox, Emby, Spotify, Roon, …)
-    const players = await this._playerLibraries(msDomains, jh);
-    let jhTree: Item | undefined;
-    if (others.length || players.length || jh) {
-      items.push({ kind: 'head', t: this.t('library') });
-      if (jh) {
-        jhTree = { src: 'jh', jk: 'tree', t: 'Jellyfin · ' + this.t('folders'), ic: 'mdi:folder-music', nav: true };
-        items.push(jhTree, { src: 'jh', jk: 'playlists', t: 'Jellyfin · ' + this.t('playlists'), ic: 'mdi:playlist-music', nav: true });
-      }
-      others.forEach((n) => { const rb = n.media_content_id.includes('radio_browser'); items.push({ ...this._msItem(n), ...(rb ? { t: this.t('radio_rb') } : {}), ic: rb ? 'mdi:radio' : 'mdi:bookshelf', play: false }); });
-      items.push(...players);
-    }
+    const got = await this._collect();
+    items.push(...got.items);
+    let startItem = got.startItem;
+    const jhTree = got.jhTree;
     // only open a start folder that has something in it; otherwise Jellyfin folders
     if (startItem) { try { const n = await this._browseMS(startItem.id!); if (!(n.children || []).some((x) => this._audioOnly(x))) startItem = undefined; } catch { startItem = undefined; } }
     if (!startItem && jhTree) startItem = jhTree;
@@ -1125,6 +1103,129 @@ export class HifiLibrary extends LitElement {
     const start = this.cfg.start;
     if (start) { const it: Item = { src: 'ms', id: start, t: start.split('/').pop() || start, nav: true, play: true, mclass: 'directory' }; await this._push(0, it); }
     else if (startItem) { this._cols[0].sel = items.indexOf(startItem); await this._push(0, startItem); }
+  }
+
+  /**
+   * The rows of Sources that Home Assistant decides, from Folders down. `fresh`: everything is asked again, not taken
+   * from the cache; a part that doesn't answer keeps its rows of `old`.
+   */
+  private async _collect(fresh = false, old: Item[] = []) {
+    const items: Item[] = [], kept = (from: string) => old.filter((x) => x.from === from);
+    const put = (from: string, ...l: Item[]) => { l.forEach((x) => { x.from = from; }); items.push(...l); };
+    const ask = (id: string) => (fresh ? inTime(this._browseMS(id, true), 10e3) : this._browseMS(id));
+    let root: BrowseNode | null = null;
+    try { root = await ask('media-source://'); } catch { root = null; }
+    // every top-level source has media_class "app": filter by source id only
+    const kids = (root?.children || []).filter((n) => !NOT_MUSIC_SOURCE.test(n.media_content_id));
+    // Local media: list its folders directly
+    const local = kids.find((n) => SOURCE_KEYS.folders.test(n.media_content_id));
+    let startItem: Item | undefined;
+    if (!root) items.push(...kept('folders'));
+    else if (local && this._want('folders')) {
+      try {
+        const ln = await ask(local.media_content_id);
+        let dirs = (ln.children || []).filter((n) => this._audioOnly(n));
+        // a single media dir: show what is inside it
+        if (dirs.length === 1 && dirs[0].can_expand) { const inner = await ask(dirs[0].media_content_id); dirs = (inner.children || []).filter((n) => this._audioOnly(n)); }
+        if (dirs.length) {
+          put('folders', { kind: 'head', t: this.t('folders') });
+          dirs.forEach((n) => { const it = this._msItem(n); put('folders', it); if (!startItem && START_NAMES.test(it.t)) startItem = it; });
+        }
+      } catch { items.push(...kept('folders')); /* no local media */ }
+    }
+    // Music Assistant library
+    if (this._want('music_assistant') && await this._maEntryId(fresh)) {
+      put('ma', { kind: 'head', t: this.t('ma_library') });
+      ([['fav', 'mdi:heart', 'favourites'], ['recent', 'mdi:new-box', 'recent'], ['artist', 'mdi:account-music', 'artists'], ['album', 'mdi:album', 'albums'],
+        ['playlist', 'mdi:playlist-music', 'playlists'], ['radio', 'mdi:radio', 'radio_ma']] as const)
+        .forEach(([k, ic, l]) => put('ma', { src: 'sec', id: k, t: this.t(l), ic, nav: true }));
+    }
+    // Other libraries (Jellyfin, DLNA servers, Radio Browser, Plex, …)
+    const others = kids.filter((n) => !SOURCE_KEYS.folders.test(n.media_content_id)).filter((n) => {
+      const k = Object.entries(SOURCE_KEYS).find(([, re]) => re.test(n.media_content_id))?.[0];
+      const dom = n.media_content_id.replace('media-source://', '').split('/')[0];
+      return (k && this._want(k)) || this._want(dom) || (this.cfg.sources !== 'auto' && !!this.cfg.sources?.includes(n.media_content_id));
+    });
+    const jhOn = this._want('jellyfin') && this._hasJH();
+    const msDomains = new Set([...others.map((n) => n.media_content_id), ...(root ? [] : kept('ms').map((x) => x.id!))].map((id) => id.replace('media-source://', '').split('/')[0]));
+    if (root || !fresh) this._hasRB = kids.some((n) => SOURCE_KEYS.radio.test(n.media_content_id));
+    const jh = jhOn;
+    // JellyHA's own media source duplicates "Jellyfin · Folders": leave it out when the folders are there
+    if (jh) others.splice(0, others.length, ...others.filter((n) => !/^media-source:\/\/jellyha(\/|$)/.test(n.media_content_id)));
+    // libraries reached through an integration's players (Plex, Sonos, Kodi, Squeezebox, Emby, Spotify, Roon, …)
+    const players = await this._playerLibraries(msDomains, jh, old);
+    const ms = root ? others.map((n): Item => { const rb = n.media_content_id.includes('radio_browser'); return { ...this._msItem(n), ...(rb ? { t: this.t('radio_rb') } : {}), ic: rb ? 'mdi:radio' : 'mdi:bookshelf', play: false }; }) : kept('ms');
+    let jhTree: Item | undefined;
+    if (ms.length || players.length || jh) {
+      put('lib', { kind: 'head', t: this.t('library') });
+      if (jh) {
+        jhTree = { src: 'jh', jk: 'tree', t: 'Jellyfin · ' + this.t('folders'), ic: 'mdi:folder-music', nav: true };
+        put('jh', jhTree, { src: 'jh', jk: 'playlists', t: 'Jellyfin · ' + this.t('playlists'), ic: 'mdi:playlist-music', nav: true });
+      }
+      put('ms', ...ms);
+      items.push(...players);
+    }
+    return { items, startItem, jhTree };
+  }
+
+  // ── keeping Sources up to date ──
+  /** the first list is there; when Home Assistant was last asked for it; a check is running */
+  private _ready = false;
+  private _checked = 0;
+  private _checking = false;
+  private _tick?: number;
+  private _onSeen = () => { void this._check(); };
+  /** Home Assistant is connected and has finished starting. */
+  private _haUp() { const h = this.hass as any; return h.connected !== false && (!h.config?.state || h.config.state === 'RUNNING'); }
+  /**
+   * Asks Home Assistant for the sources again, while the library can be seen: when the last time is more than 5 minutes
+   * ago, or when the timer says so (`due`). Sets the timer for the next time (`library.refresh_minutes`).
+   */
+  private async _check(due = false) {
+    clearTimeout(this._tick);
+    if (!this._ready || this._checking || !this._open || !this.isConnected || document.visibilityState === 'hidden') return;
+    if (!due && Date.now() - this._checked <= STALE) {
+      const m = refreshMinutes(this.cfg.refresh_minutes);
+      if (m) this._tick = window.setTimeout(() => void this._check(true), Math.max(1000, this._checked + m * 60e3 - Date.now()));
+      return;
+    }
+    // Home Assistant is starting or can't be reached: its sources would seem to be gone. Later
+    if (!this._haUp()) { this._tick = window.setTimeout(() => void this._check(), 60e3); return; }
+    const gen = this._initGen;
+    this._checking = true;
+    try {
+      const got = await this._collect(true, (this._cols[0]?.items || []).filter((x) => x.from));
+      if (gen === this._initGen) this._update(got.items);
+    } catch { /* as it was */ } finally {
+      this._checking = false;
+      if (gen === this._initGen) this._checked = Date.now();
+      void this._check();
+    }
+  }
+  /** Puts the sources found into the first column. What the user has open, selected or in view stays where it is. */
+  private _update(next: Item[]) {
+    const c0 = this._cols[0];
+    if (!c0) return;
+    const { rows, changed } = mergeRows(c0.items.filter((x) => x.from), next);
+    if (!changed) return;
+    const was = c0.items, sel = c0.sel === undefined ? undefined : was[c0.sel];
+    const row = (x?: Item) => (x ? this.renderRoot.querySelector<HTMLElement>(`[data-c="0"][data-r="${this._cols[0].items.indexOf(x)}"]`) : null);
+    const active = (this.renderRoot as ShadowRoot).activeElement?.closest<HTMLElement>('[data-c="0"][data-r]');
+    const focus = active ? was[+active.dataset.r!] : undefined;
+    c0.items = [...was.filter((x) => !x.from), ...rows];
+    // the row that must not move: the focused, the selected, else the first one in view
+    const box = this.renderRoot.querySelector('[data-c="0"]')?.closest<HTMLElement>('.rows');
+    const top = (e: HTMLElement) => e.getBoundingClientRect().top - box!.getBoundingClientRect().top;
+    const seen = box ? [...box.querySelectorAll<HTMLElement>('[data-r]')].filter((e) => top(e) + e.offsetHeight > 0 && top(e) < box.clientHeight).map((e) => ({ x: was[+e.dataset.r!], y: top(e) })).filter(({ x }) => c0.items.includes(x)) : [];
+    const hold = seen.find(({ x }) => x === focus) || seen.find(({ x }) => x === sel) || seen[0];
+    const at = sel ? c0.items.indexOf(sel) : -1;
+    c0.sel = at < 0 ? undefined : at;
+    this._cols = [...this._cols];
+    void this.updateComplete.then(() => {
+      const h = row(hold?.x);
+      if (h && box) box.scrollTop += top(h) - hold!.y;
+      if (focus) row(focus)?.focus({ preventScroll: true });
+    });
   }
 
   // ── columns ──
@@ -1301,6 +1402,16 @@ export class HifiLibrary extends LitElement {
       }
     } catch { /* no cache */ }
     if (hits.length) { nc.items.push({ kind: 'head', t: this.t('folders') }); nc.items.push(...hits); }
+    for (const x of nc.items) if (!x.kind) x.sv = x.src === 'ma' ? serviceOf(x.id) : x.src === 'jh' ? 'jellyfin' : sourceOf(x.id);
+  }
+  /** A service as the card shows it. */
+  private _svName(sv: string) { return sv === 'library' ? this.t('my_library') : sv === 'folders' ? this.t('folders') : serviceName(sv); }
+  /** The buttons above search results from more than one service: All, and one for each service. */
+  private _filters(c: Col) {
+    const all = [...new Set(c.items.map((x) => x.sv).filter(Boolean))] as string[];
+    if (all.length < 2) return nothing;
+    return [undefined, ...all].map((sv) => html`<button type="button" class="pa fl" aria-pressed=${c.flt === sv ? 'true' : 'false'}
+      @click=${() => { c.flt = sv; this._cols = [...this._cols]; }}>${(sv ? this._svName(sv) : this.t('gallery_any')).toLocaleUpperCase('el')}</button>`);
   }
 
   // ── playback ──
@@ -1330,6 +1441,8 @@ export class HifiLibrary extends LitElement {
     const out = this.output, t = this.t;
     if (!out || !this.hass) return;
     if (it.src === 'wq') { WebPlayer.jump(it.qi!); this._refreshQueue(); return; }
+    // filtered search results: only the rows shown follow
+    if (col?.flt) { const f = col.flt; col = { ...col, items: col.items.filter((x) => x.sv === f) }; }
     if (!enqueue && out.entity) setRun(out.entity, null);   // a mixtape sets it again (_playList)
     // an Echo that plays by request: Alexa gets a name instead of the music
     if (this._byName()) {
@@ -1371,6 +1484,9 @@ export class HifiLibrary extends LitElement {
       if (it.src === 'jh') { await this._playJH(it, enqueue, col, order); return; }
       if (out.browser && it.src === 'ma' && it.ctype === 'radio') { await this._playRadio(it); return; }
       if (out.browser) {
+        const sv = it.src === 'ma' ? serviceOf(it.id) : 'library';
+        // (Jellyfin does play here, through JellyHA: no word against it)
+        if (!['library', 'folders', 'jellyfin'].includes(sv)) { this._say(t('service_cant_browser', { service: serviceName(sv) }), false); return; }
         if (it.src !== 'ms') throw new Error(t('browser_cant'));
         // Shuffle play turns shuffle on, Play all turns it off; a single row leaves it as it is
         if (order && !enqueue) WebPlayer.setShuffle(mix);
@@ -1788,12 +1904,17 @@ export class HifiLibrary extends LitElement {
   }
   private _col(c: Col, ci: number, list: boolean, last: boolean) {
     const t = this.t, byName = this._byName();
-    const count = c.items.filter((x) => !x.kind).length;
+    const count = c.items.filter((x) => !x.kind && (!c.flt || x.sv === c.flt)).length;
     // rows under a folded heading of the Sources column are not drawn
     let shut = false;
     const hidden = c.items.map((x) => { if (x.kind === 'head') { shut = ci === 0 && this._fold.has(x.t); return false; } return shut; });
+    // a filter hides the other services' rows, and the headings left without rows (row numbers stay the same)
+    if (c.flt) for (let i = c.items.length - 1, any = false; i >= 0; i--) {
+      if (c.items[i].kind) { hidden[i] = !any; any = false; } else if (c.items[i].sv === c.flt) any = true; else hidden[i] = true;
+    }
+    const filters = this._filters(c);
     return html`<div class="col ${c.wide || list ? 'wide' : ''} ${last ? 'last' : ''}" role="list" aria-label=${c.title}>
-      <div class="ch ${c.hist ? 'hh' : ''}">
+      <div class="ch ${c.hist || filters !== nothing ? 'hh' : ''}">
         ${list && ci > 0 ? html`<button type="button" class="back" aria-label=${t('back')} @click=${() => { this._cols = this._cols.slice(0, ci); }}>‹</button>` : nothing}
         <span class="ct">${c.title}</span>${ci && count ? html`<span class="cn">${count}${c.paged?.more ? '+' : ''}</span>` : nothing}
         ${c.clear ? html`<button type="button" class="pa" @click=${() => { void this.hass!.callService('media_player', 'clear_playlist', { entity_id: c.clear }).then(() => this._refreshQueue()); }}>${t('clear_queue').toLocaleUpperCase('el')}</button>` : nothing}
@@ -1801,6 +1922,7 @@ export class HifiLibrary extends LitElement {
           <button type="button" class="pa" @click=${() => this._histClear()}>${(Date.now() < this._hClear ? t('clear_history_confirm') : t('clear_history')).toLocaleUpperCase('el')}</button>` : nothing}
         ${c.playAll ? html`<button type="button" class="pa" title=${t('play_all')} @click=${() => this._play(c.playAll!, undefined, c, 'inorder')}>▶ ${t('play_all').toLocaleUpperCase('el')}</button>
           <button type="button" class="pa" title=${t('shuffle_play')} aria-label="${t('shuffle_play')} ${c.title}" @click=${() => this._play(c.playAll!, undefined, c, 'shuffle')}>⇄ ${t('shuffle').toLocaleUpperCase('el')}</button>` : nothing}
+        ${filters}
         ${ci ? this._tapeKeys(c, ci) : nothing}
         ${this._nameField(ci)}
       </div>
@@ -1810,12 +1932,12 @@ export class HifiLibrary extends LitElement {
         ${c.loading ? html`<div class="msg">${t('loading')}</div>` : c.err ? html`<div class="msg">${t('could_not_load', { error: c.err })}</div>`
           : !c.items.length ? html`<div class="msg">${t('nothing_here')}</div>`
             : c.items.map((it, ri) => hidden[ri] ? nothing : it.kind === 'head' ? (ci === 0
-              ? html`<button type="button" class="hd hb" aria-expanded=${!this._fold.has(it.t)} @click=${() => this._toggleFold(it.t)}><span class="hc ${this._fold.has(it.t) ? 'shut' : ''}">▾</span>${it.t.toLocaleUpperCase('el')}</button>`
+              ? html`<button type="button" class="hd hb" data-c=${ci} data-r=${ri} aria-expanded=${!this._fold.has(it.t)} @click=${() => this._toggleFold(it.t)}><span class="hc ${this._fold.has(it.t) ? 'shut' : ''}">▾</span>${it.t.toLocaleUpperCase('el')}</button>`
               : html`<div class="hd">${it.t.toLocaleUpperCase('el')}</div>`) : it.kind === 'msg' ? html`<div class="msg">${it.t}</div>`
               : html`<div class="r ${it.mclass === 'directory' ? 'dir' : ''} ${c.sel === ri ? 'sel' : ''} ${this._isNow(it) ? 'now' : ''}" role="listitem" tabindex="0" aria-current=${this._isNow(it) ? 'true' : c.sel === ri ? 'step' : 'false'}
                   title=${[it.t, it.s].filter(Boolean).join(' — ')} data-c=${ci} data-r=${ri} @click=${() => this._openRow(ci, ri)}>
                 <span class="ri">${c.st ? html`<span class="ini">${initials(it.t)}</span>` : html`<ha-icon icon=${it.ic || 'mdi:music'}></ha-icon>`}${it.img ? html`<img src=${it.img} loading="lazy" alt="" @error=${(e: Event) => { (e.target as HTMLElement).style.visibility = 'hidden'; }} @load=${(e: Event) => { (e.target as HTMLElement).style.visibility = ''; }}>` : nothing}</span>
-                <span class="rt"><span class="rn">${it.t}</span>${it.s || it.note ? html`<span class="rs">${[it.s, it.note].filter(Boolean).join(' · ')}</span>` : nothing}</span>
+                <span class="rt"><span class="rn">${it.t}</span>${it.s || it.note || (list && it.sv) ? html`<span class="rs">${[list && it.sv && this._svName(it.sv), it.s, it.note].filter(Boolean).join(' · ')}</span>` : nothing}</span>
                 ${this._isNow(it) ? html`<span class="eq" aria-label=${t('playing')}><i></i><i></i><i></i></span>` : nothing}
                 ${it.src === 'wq' ? html`<span class="acts qa">${it.qi === WebPlayer.idx ? nothing : html`<button type="button" class="rp" title=${t('play')} aria-label="${t('play')} ${it.t}" @click=${(e: Event) => this._qAct(e, () => WebPlayer.jump(it.qi!))}>▶</button>
                   <button type="button" class="rq" title=${t('move_up')} aria-label="${t('move_up')} ${it.t}" ?disabled=${it.qi! <= WebPlayer.idx + 1} @click=${(e: Event) => this._qAct(e, () => WebPlayer.move(it.qi!, -1))}>↑</button>
@@ -1833,6 +1955,7 @@ export class HifiLibrary extends LitElement {
                   <button type="button" class="rq" title=${t('add_queue')} aria-label="${t('add_queue')} ${it.t}" @click=${(e: Event) => { e.stopPropagation(); void this._play(it, 'add', c); }}>+</button>` : nothing}</span>` : nothing}
                 ${ci && this._isSt(it, c) ? this._heart(it) : nothing}
                 ${((r) => (r ? this._likeBtn(it, r) : nothing))(ci && !c.hist && !this._isSt(it, c) ? this._ref(it) : null)}
+                ${it.sv && !list ? html`<span class="qt sv ${it.sv === 'library' || it.sv === 'folders' ? '' : 'svc'}">${this._svName(it.sv)}</span>` : nothing}
                 ${this.quality && it.fmt?.codec && !it.nav ? html`<span class="qt" title=${[it.fmt.codec, ...formatBadges(it.fmt)].join(' · ')}>${it.fmt.codec}${it.fmt.hires ? html`<b>HR</b>` : nothing}</span>` : nothing}
                 ${it.dur ? html`<span class="rd">${fmt(it.dur)}</span>` : it.nav ? html`<span class="rc">›</span>` : nothing}
               </div>`)}
@@ -1929,6 +2052,7 @@ button:focus-visible,.r:focus-visible,input:focus-visible{outline:2px solid #7dd
 .rs{font-size:10px;color:#808080;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .qt{flex:none;font:700 8px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;color:#8b949e;border:1px solid #3a3d42;border-radius:3px;padding:1px 4px;display:flex;gap:3px}
 .qt b{color:var(--acc);font-weight:700}
+.qt.sv{font:600 10px var(--hf,Inter,Roboto,system-ui,sans-serif);letter-spacing:0;padding:2px 6px;white-space:nowrap}.qt.svc{color:var(--acc);border-color:var(--acc)}
 .rd{font-size:10px;color:#6f6f6f;font-family:ui-monospace,Menlo,Consolas,monospace}
 .rc{color:#555;font-size:14px;width:10px;text-align:center}
 .rq:disabled{opacity:.3;cursor:default}
@@ -1964,6 +2088,8 @@ button:focus-visible,.r:focus-visible,input:focus-visible{outline:2px solid #7dd
 .lib.lt .acts{background:linear-gradient(90deg,transparent,#f1f3f5 16px)}
 .lib.lt .rp,.lib.lt .rq,.lib.lt.helm .rp,.lib.lt.helm .rq{background:#fff}.lib.lt .rq{border-color:#b8bec5;color:#4a5158}
 .lib.lt .msg{color:#6b737d}.lib.lt .cn{color:#8a929a}.lib.lt .qt{color:#4a5158;border-color:#c3c8ce}
+/* the accent is too pale for small text on a light background: darker, unless it is the background */
+.lib.lt .pa:not(:hover,[aria-pressed="true"]),.lib.lt .qt.svc{color:color-mix(in srgb,var(--acc) 42%,#000);border-color:color-mix(in srgb,var(--acc) 70%,#000)}
 .lib.lt .rows::-webkit-scrollbar-thumb,.lib.lt .mill::-webkit-scrollbar-thumb{background:#c9ced4}
 .lib.lt .echo{background:rgba(255,176,46,.15)}
 .lib.lt .ri{background:#e3e6ea}.lib.lt .r.dir .ri{background:none}.lib.lt .ri ha-icon{color:#5b636c}
