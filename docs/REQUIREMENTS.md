@@ -41,6 +41,11 @@ A Home Assistant dashboard card for playing music that looks and works like prem
 | 2026-12-16 | Listening history (1.7.0, idea 6; plan `docs/plans/1.7.0-history.md`): **kept with the Home Assistant user** in the frontend's per-user data, not per browser (follows the person across devices and cards) and not from Home Assistant's recorded history (10 days by default, can't see This browser). Only plays started from the card count, a track as its album or folder. Plays kept 35 days, 200 entries. The old Recently played list moves in once, without dates. Lyrics (idea 5) dropped: it would send each track to an outside service. |
 | 2026-12-25 | Keep the song you heard on the radio (1.14.0; plan `docs/plans/1.14.0-radio-songs.md`): **a list of its own** (not Liked: a song from the radio is only a text and can't play), 500 songs per Home Assistant user; **Find** searches and the user picks the match, the card never picks one itself |
 | 2026-12-25 | Mixtapes as a cassette, and the equaliser (1.15.0; plan `docs/plans/1.15.0-cassette-and-equaliser.md`): the two sides are **worked out** from the mixtape, only the paper colour is stored; a speaker's label is known only to the browser that started the mixtape. The equaliser is for This browser only, kept per device |
+| 2026-12-24 | Echo speakers without Music Assistant's skill (1.13.0; plan `docs/plans/1.13.0-echo.md`): through Alexa Devices or Alexa Media Player, **a request by name only** (nobody can send sound to an Echo). An Echo is listed once; the card names what Alexa really started and never retries by itself. Option `alexa_music` (Spotify by default, `none` for radio only). |
+| 2026-12-25 | Bitrate of a station on a speaker (1.13.1): from Music Assistant's queue, else the Radio Browser directory entry of the stream's address. It is the station's own bitrate, not a measurement. Stations started outside Music Assistant show none. |
+| 2026-12-25 | Dropped from the ideas: colours taken from the album cover, and pictures on the theme gallery tiles (the colour swatches stay). |
+| 2026-12-27 | Where search results come from, and sources that stay up to date (1.16.0; plan `docs/plans/1.16.0-source-labels-design.md`): **a tag on each row and filter buttons**, not results grouped by service. A filter shows only what the search found. The sources are checked when the library opens or the page comes back (after 5 minutes, fixed) and every `library.refresh_minutes` (60 by default, the user's choice); **a failed check removes nothing**. Music Assistant's services as rows in Sources wait for Home Assistant 2027.1. |
+| 2026-12-27 | "Didn't start" on a speaker (1.16.1): what the speaker plays is read **before** the request, so a speaker that answers quickly, or the station already on, counts as started. After 20 seconds the message shows, and goes away by itself if the music starts later. |
 
 ## Functional requirements
 
@@ -62,12 +67,18 @@ A Home Assistant dashboard card for playing music that looks and works like prem
   - VU Console: SIGNAL (buffer, or LINK on speakers) and KBPS needle meters on the same faces, a preset tuner dial, a radio-style display (song, `PS` station, clock, on-air time, RDS).
   - Helm: buffer health in Helm colours, KB / BF rows, big clock with ON AIR, KBPS side block.
   - Reel Deck: SIGNAL and KBPS needles as VU Console, clock with on-air time, the counter counts seconds on air.
-  - Bitrate/codec for browser radio from the Radio Browser directory entry of the stream address; speakers report none, so the KBPS meter stays at rest.
+  - Bitrate/codec for browser radio from the Radio Browser directory entry of the stream address; on a Music Assistant player the bitrate, codec and sample rate come from Music Assistant (else the same directory). Other speakers report none, so the KBPS meter stays at rest.
 
 ### Media browser
 - Sources found automatically: HA media sources (folders, Samba/NFS through HA storage, Radio Browser, DLNA, Jellyfin/JellyHA), libraries reached through integrations' players (Plex, Sonos, Kodi, …), Music Assistant, "On this player".
-- Finder-style columns (list on phones), Play / Play next / Add to queue / Play all / Shuffle, Up next queue, Recently played, search (Music Assistant, Jellyfin, Radio Browser, opened folders), remembered place.
+- Finder-style columns (list on phones), Play / Play next / Add to queue / Play all / Shuffle, Up next queue, search (Music Assistant, Jellyfin, Radio Browser, opened folders), remembered place.
+- Search results carry the service they come from, with a button per service when there are two or more.
+- The Sources list keeps itself up to date without moving what the user has open.
+- Kept with the Home Assistant user, so each person has their own on every device: History (recent, this week, this month), Stations with logos, Liked, My mixtapes, Heard on the radio (♪+ keeps the song a station sends; Find looks it up).
 - In the Cassette Deck theme a mixtape is a cassette: cover, two sides, Flip; the cassette turns over when the side changes.
+
+### Wall tablet
+- `wall_mode` (minutes): while music plays and nobody touches the page, a full-screen view with the artwork, title, clock and a few big keys; a tap outside the keys closes it.
 
 ### Editor
 - Visual editor with a Basic page and All settings (Players, Library, Look, Layout, Controls); every YAML option is reachable.

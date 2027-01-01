@@ -59,9 +59,9 @@ The harness: `http://localhost:8790/test/harness.html?w=1200&cfg=<url-encoded JS
 
 ## Where things stand (update this section when it changes)
 
-- Current release: **v1.5.0** (2026-12-13): many themes (short menu, theme gallery, editor theme picker, themes outside the card file loaded when picked, checks at scale and size budget). v1.4.0 (2026-12-11): themes as modules, theme contract. v1.3.0 (2026-12-05): Winamp, Turntable, Cassette Deck, Aura. v1.0.0 (2026-12-01) was the first stable.
+- Current release: **v1.16.1** (2026-12-27). Since 1.5.0: browser player (1.6), history (1.7), stations (1.8), wall tablet (1.9), song titles (1.10), Liked and mixtapes (1.11), Cassette Deck redrawn (1.12), Echo (1.13), songs from the radio (1.14), mixtapes as a cassette and the equaliser (1.15), search tags and sources that stay up to date (1.16). Each has a plan in `docs/plans/`; the decisions are in `docs/REQUIREMENTS.md`.
+- Next: the forum vote closes on 10 January 2027; then the open ideas in `docs/IDEAS.md` are looked at again. Set for later: "Music services" in Sources, on Home Assistant 2027.1 (`docs/plans/1.16.0-source-labels-design.md`, Later).
 - In the HACS default list (now called "Marketplace") since 2026-12-11.
 - No theme ships as a file of its own yet; when the first does, check that HACS serves it from `/hacsfiles/` to `import()` (docs/plans/1.5.0-many-themes.md §8).
-- Open: tile pictures in the gallery; GitHub description (text in `docs/RELEASING.md`).
-- Publicity plan: Home Assistant forum thread in "Share your Projects!", Music Assistant community, r/homeassistant; README GIFs of the themes.
+- Publicity: see `docs/RELEASING.md` (the forum thread is open).
 - Untested players: Sonos, Cast, DLNA, HEOS, MusicCast, Bluesound, Spotify, Apple TV, Kodi, Plex (see COMPATIBILITY.md).
